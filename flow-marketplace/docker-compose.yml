@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: flow_marketplace
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./packages/marketplace/database/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketplace"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching and queues
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Activepieces API
+  activepieces-api:
+    build:
+      context: ./packages/activepieces
+      dockerfile: Dockerfile
+    environment:
+      - DATABASE_URL=postgresql://marketplace:marketplace_password@postgres:5432/flow_marketplace
+      - REDIS_URL=redis://redis:6379
+      - AP_FRONTEND_URL=http://localhost:3000
+      - AP_API_URL=http://localhost:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./packages/activepieces:/app
+    command: ["npm", "run", "start:api"]
+
+  # Activepieces Worker
+  activepieces-worker:
+    build:
+      context: ./packages/activepieces
+      dockerfile: Dockerfile
+    environment:
+      - DATABASE_URL=postgresql://marketplace:marketplace_password@postgres:5432/flow_marketplace
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./packages/activepieces:/app
+    command: ["npm", "run", "start:worker"]
+
+  # Marketplace API
+  marketplace-api:
+    build:
+      context: ./packages/marketplace
+      dockerfile: Dockerfile
+    environment:
+      - DATABASE_URL=postgresql://marketplace:marketplace_password@postgres:5432/flow_marketplace
+      - REDIS_URL=redis://redis:6379
+      - ACTIVEPIECES_API_URL=http://activepieces-api:8080
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      activepieces-api:
+        condition: service_started
+    volumes:
+      - ./packages/marketplace:/app
+
+  # Marketplace Frontend
+  marketplace-frontend:
+    build:
+      context: ./packages/marketplace
+      dockerfile: Dockerfile.frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_ACTIVEPIECES_URL=http://localhost:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      marketplace-api:
+        condition: service_started
+    volumes:
+      - ./packages/marketplace:/app
+
+volumes:
+  postgres_data:
+  redis_data:
+
+
+

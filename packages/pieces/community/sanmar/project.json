@@ -1,0 +1,41 @@
+{
+  "name": "pieces-sanmar",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/pieces/community/sanmar/src",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/packages/pieces/community/sanmar",
+        "tsConfig": "packages/pieces/community/sanmar/tsconfig.lib.json",
+        "packageJson": "packages/pieces/community/sanmar/package.json",
+        "main": "packages/pieces/community/sanmar/src/index.ts",
+        "assets": [
+          "packages/pieces/community/sanmar/*.md",
+          {
+            "input": "packages/pieces/community/sanmar/src/i18n",
+            "output": "./src/i18n",
+            "glob": "**/!(i18n.json)"
+          }
+        ],
+        "buildableProjectDepsInPackageJsonType": "dependencies",
+        "updateBuildableProjectDepsInPackageJson": true
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": [
+        "{options.outputFile}"
+      ]
+    }
+  },
+  "tags": []
+}
+
+
+
+

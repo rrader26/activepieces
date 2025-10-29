@@ -1,0 +1,169 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Marketplace Users
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  username          String   @unique
+  displayName       String?
+  avatarUrl         String?
+  bio               String?
+  isCreator         Boolean  @default(false)
+  isVerified        Boolean  @default(false)
+  stripeCustomerId  String?  @unique
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  createdFlows      Flow[]   @relation("FlowCreator")
+  purchases         Purchase[]
+  executions        FlowExecution[]
+  earnings          CreatorEarning[]
+
+  @@map("marketplace_users")
+}
+
+// Marketplace Flows
+model Flow {
+  id                    String   @id @default(cuid())
+  creatorId             String
+  activepiecesFlowId    String   @unique // Reference to Activepieces flow
+  title                 String
+  description           String?
+  category              String?
+  pricingModel          PricingModel @default(FREE)
+  price                 Decimal? @db.Decimal(10, 2)
+  status                FlowStatus @default(DRAFT)
+  tags                  String[]
+  thumbnailUrl          String?
+  executionCount        Int      @default(0)
+  rating                Float?   @default(0)
+  reviewCount           Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  creator               User     @relation("FlowCreator", fields: [creatorId], references: [id])
+  executions            FlowExecution[]
+  purchases             Purchase[]
+  reviews               FlowReview[]
+
+  @@map("marketplace_flows")
+}
+
+// Flow Executions
+model FlowExecution {
+  id                String   @id @default(cuid())
+  flowId            String
+  buyerId           String
+  activepiecesExecutionId String? // Reference to Activepieces execution
+  inputs            Json?
+  outputs           Json?
+  executionTimeMs   Int?
+  cost              Decimal? @db.Decimal(10, 2)
+  status            ExecutionStatus @default(PENDING)
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+  completedAt       DateTime?
+
+  // Relations
+  flow              Flow     @relation(fields: [flowId], references: [id])
+  buyer             User     @relation(fields: [buyerId], references: [id])
+
+  @@map("flow_executions")
+}
+
+// Purchases
+model Purchase {
+  id                String   @id @default(cuid())
+  flowId            String
+  buyerId            String
+  amount            Decimal  @db.Decimal(10, 2)
+  platformFee       Decimal  @db.Decimal(10, 2)
+  creatorRevenue    Decimal  @db.Decimal(10, 2)
+  stripePaymentIntentId String? @unique
+  status            PaymentStatus @default(PENDING)
+  createdAt         DateTime @default(now())
+  completedAt       DateTime?
+
+  // Relations
+  flow              Flow     @relation(fields: [flowId], references: [id])
+  buyer             User     @relation(fields: [buyerId], references: [id])
+
+  @@map("purchases")
+}
+
+// Creator Earnings
+model CreatorEarning {
+  id                String   @id @default(cuid())
+  creatorId         String
+  flowId            String
+  amount            Decimal  @db.Decimal(10, 2)
+  description       String?
+  createdAt         DateTime @default(now())
+
+  // Relations
+  creator           User     @relation(fields: [creatorId], references: [id])
+
+  @@map("creator_earnings")
+}
+
+// Flow Reviews
+model FlowReview {
+  id                String   @id @default(cuid())
+  flowId            String
+  reviewerId        String
+  rating            Int      // 1-5 stars
+  comment           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  flow              Flow     @relation(fields: [flowId], references: [id])
+
+  @@unique([flowId, reviewerId])
+  @@map("flow_reviews")
+}
+
+// Enums
+enum PricingModel {
+  FREE
+  ONE_TIME
+  PER_EXECUTION
+  SUBSCRIPTION
+}
+
+enum FlowStatus {
+  DRAFT
+  PUBLISHED
+  SUSPENDED
+  DELETED
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+
+

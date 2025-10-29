@@ -1,0 +1,24 @@
+{
+  "name": "test-piece",
+  "version": "0.1.0",
+  "description": "A simple test piece",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src/**/*",
+    "package.json"
+  ],
+  "keywords": [
+    "activepieces",
+    "test"
+  ],
+  "author": "Test",
+  "license": "MIT",
+  "dependencies": {},
+  "peerDependencies": {
+    "@activepieces/pieces-framework": ">=0.1.0",
+    "@activepieces/pieces-common": ">=0.1.0",
+    "@activepieces/shared": ">=0.1.0"
+  }
+}
+

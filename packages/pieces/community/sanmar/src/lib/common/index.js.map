@@ -1,0 +1,1 @@
+{"version":3,"file":"index.js","sourceRoot":"","sources":["../../../../../../../../packages/pieces/community/sanmar/src/lib/common/index.ts"],"names":[],"mappings":";;;;AAAA,kDAAwB;AACxB,wDAA8B;AAC9B,6CAA6C;AAApC,2GAAA,YAAY,OAAA","sourcesContent":["export * from './types';\nexport * from './http-client';\nexport { SanMarClient } from './http-client';\n"]}

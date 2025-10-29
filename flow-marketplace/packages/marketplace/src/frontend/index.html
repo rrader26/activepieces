@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flow Marketplace</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <i class="fas fa-cube text-2xl text-blue-600 mr-2"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">Flow Marketplace</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="loginBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                        Login
+                    </button>
+                    <button id="registerBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+                        Sign Up
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="gradient-bg text-white py-20">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <h2 class="text-5xl font-bold mb-6">Discover & Monetize Workflows</h2>
+            <p class="text-xl mb-8 max-w-3xl mx-auto">
+                Create, share, and monetize your automation workflows. Buy and sell flows from the community.
+            </p>
+            <div class="flex justify-center space-x-4">
+                <button class="bg-white text-blue-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition">
+                    Browse Flows
+                </button>
+                <button class="border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-blue-600 transition">
+                    Create Flow
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="py-8 bg-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex-1">
+                    <input type="text" id="searchInput" placeholder="Search flows..." 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <select id="categoryFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="">All Categories</option>
+                    <option value="automation">Automation</option>
+                    <option value="data">Data Processing</option>
+                    <option value="marketing">Marketing</option>
+                    <option value="productivity">Productivity</option>
+                </select>
+                <select id="pricingFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="">All Pricing</option>
+                    <option value="FREE">Free</option>
+                    <option value="ONE_TIME">One-time</option>
+                    <option value="PER_EXECUTION">Per Execution</option>
+                    <option value="SUBSCRIPTION">Subscription</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Flows Grid -->
+    <section class="py-12">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center mb-8">
+                <h3 class="text-3xl font-bold text-gray-800">Available Flows</h3>
+                <div class="flex items-center space-x-2">
+                    <span class="text-gray-600">Sort by:</span>
+                    <select id="sortBy" class="px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500">
+                        <option value="newest">Newest</option>
+                        <option value="popular">Most Popular</option>
+                        <option value="rating">Highest Rated</option>
+                        <option value="price">Price</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div id="flowsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Flow cards will be populated here -->
+            </div>
+            
+            <div id="loadingSpinner" class="text-center py-8 hidden">
+                <i class="fas fa-spinner fa-spin text-2xl text-blue-600"></i>
+                <p class="mt-2 text-gray-600">Loading flows...</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="py-16 bg-gray-100">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 text-center">
+                <div>
+                    <div class="text-4xl font-bold text-blue-600 mb-2" id="totalFlows">0</div>
+                    <div class="text-gray-600">Total Flows</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold text-green-600 mb-2" id="totalUsers">0</div>
+                    <div class="text-gray-600">Active Users</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold text-purple-600 mb-2" id="totalExecutions">0</div>
+                    <div class="text-gray-600">Executions</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold text-orange-600 mb-2" id="totalRevenue">$0</div>
+                    <div class="text-gray-600">Creator Earnings</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Marketplace</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-300 hover:text-white">Browse Flows</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Create Flow</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Pricing</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">For Creators</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-300 hover:text-white">How to Create</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Earnings</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Guidelines</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Support</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-300 hover:text-white">Help Center</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Contact Us</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Documentation</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Company</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-300 hover:text-white">About</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Privacy</a></li>
+                        <li><a href="#" class="text-gray-300 hover:text-white">Terms</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center">
+                <p class="text-gray-300">&copy; 2024 Flow Marketplace. Built on Activepieces.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-md w-full p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Login</h3>
+                    <button id="closeLoginModal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <form id="loginForm">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" id="loginEmail" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                        <input type="password" id="loginPassword" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition">
+                        Login
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div id="registerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-md w-full p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold">Sign Up</h3>
+                    <button id="closeRegisterModal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <form id="registerForm">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" id="registerEmail" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Username</label>
+                        <input type="text" id="registerUsername" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Display Name</label>
+                        <input type="text" id="registerDisplayName" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                        <input type="password" id="registerPassword" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-6">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="registerIsCreator" class="mr-2">
+                            <span class="text-sm text-gray-700">I want to create and sell flows</span>
+                        </label>
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 transition">
+                        Sign Up
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:3001';
+        
+        // Global state
+        let currentUser = null;
+        let flows = [];
+        
+        // DOM Elements
+        const flowsGrid = document.getElementById('flowsGrid');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const searchInput = document.getElementById('searchInput');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const pricingFilter = document.getElementById('pricingFilter');
+        const sortBy = document.getElementById('sortBy');
+        
+        // Modal elements
+        const loginModal = document.getElementById('loginModal');
+        const registerModal = document.getElementById('registerModal');
+        const loginBtn = document.getElementById('loginBtn');
+        const registerBtn = document.getElementById('registerBtn');
+        const closeLoginModal = document.getElementById('closeLoginModal');
+        const closeRegisterModal = document.getElementById('closeRegisterModal');
+        
+        // Event Listeners
+        loginBtn.addEventListener('click', () => loginModal.classList.remove('hidden'));
+        registerBtn.addEventListener('click', () => registerModal.classList.remove('hidden'));
+        closeLoginModal.addEventListener('click', () => loginModal.classList.add('hidden'));
+        closeRegisterModal.addEventListener('click', () => registerModal.classList.add('hidden'));
+        
+        // Close modals when clicking outside
+        loginModal.addEventListener('click', (e) => {
+            if (e.target === loginModal) loginModal.classList.add('hidden');
+        });
+        registerModal.addEventListener('click', (e) => {
+            if (e.target === registerModal) registerModal.classList.add('hidden');
+        });
+        
+        // Form submissions
+        document.getElementById('loginForm').addEventListener('submit', handleLogin);
+        document.getElementById('registerForm').addEventListener('submit', handleRegister);
+        
+        // Search and filter events
+        searchInput.addEventListener('input', loadFlows);
+        categoryFilter.addEventListener('change', loadFlows);
+        pricingFilter.addEventListener('change', loadFlows);
+        sortBy.addEventListener('change', loadFlows);
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFlows();
+            loadStats();
+        });
+        
+        // API Functions
+        async function apiCall(endpoint, options = {}) {
+            const url = `${API_BASE_URL}${endpoint}`;
+            const config = {
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(currentUser && { 'Authorization': `Bearer ${currentUser.token}` })
+                },
+                ...options
+            };
+            
+            try {
+                const response = await fetch(url, config);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'API call failed');
+                }
+                
+                return data;
+            } catch (error) {
+                console.error('API Error:', error);
+                throw error;
+            }
+        }
+        
+        // Authentication
+        async function handleLogin(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            try {
+                const response = await apiCall('/api/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ email, password })
+                });
+                
+                currentUser = response;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                
+                updateUI();
+                loginModal.classList.add('hidden');
+                showNotification('Login successful!', 'success');
+            } catch (error) {
+                showNotification(error.message, 'error');
+            }
+        }
+        
+        async function handleRegister(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('registerEmail').value;
+            const username = document.getElementById('registerUsername').value;
+            const displayName = document.getElementById('registerDisplayName').value;
+            const password = document.getElementById('registerPassword').value;
+            const isCreator = document.getElementById('registerIsCreator').checked;
+            
+            try {
+                const response = await apiCall('/api/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify({ email, username, displayName, password, isCreator })
+                });
+                
+                currentUser = response;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                
+                updateUI();
+                registerModal.classList.add('hidden');
+                showNotification('Registration successful!', 'success');
+            } catch (error) {
+                showNotification(error.message, 'error');
+            }
+        }
+        
+        // Load flows
+        async function loadFlows() {
+            loadingSpinner.classList.remove('hidden');
+            
+            try {
+                const params = new URLSearchParams();
+                if (searchInput.value) params.append('search', searchInput.value);
+                if (categoryFilter.value) params.append('category', categoryFilter.value);
+                if (pricingFilter.value) params.append('pricing', pricingFilter.value);
+                if (sortBy.value) params.append('sort', sortBy.value);
+                
+                const response = await apiCall(`/api/flows?${params}`);
+                flows = response.flows;
+                
+                renderFlows();
+            } catch (error) {
+                console.error('Error loading flows:', error);
+                showNotification('Failed to load flows', 'error');
+            } finally {
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+        
+        // Render flows
+        function renderFlows() {
+            flowsGrid.innerHTML = '';
+            
+            if (flows.length === 0) {
+                flowsGrid.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">No flows found</div>';
+                return;
+            }
+            
+            flows.forEach(flow => {
+                const flowCard = createFlowCard(flow);
+                flowsGrid.appendChild(flowCard);
+            });
+        }
+        
+        // Create flow card
+        function createFlowCard(flow) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-lg shadow-md card-hover overflow-hidden';
+            
+            const pricingText = flow.pricingModel === 'FREE' ? 'Free' : 
+                              flow.pricingModel === 'ONE_TIME' ? `$${flow.price}` :
+                              flow.pricingModel === 'PER_EXECUTION' ? `$${flow.price}/execution` :
+                              flow.pricingModel === 'SUBSCRIPTION' ? `$${flow.price}/month` : 'Free';
+            
+            card.innerHTML = `
+                <div class="h-48 bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
+                    <i class="fas fa-cube text-4xl text-white"></i>
+                </div>
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="text-lg font-semibold text-gray-800">${flow.title}</h4>
+                        <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">${pricingText}</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-4 line-clamp-2">${flow.description || 'No description available'}</p>
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center">
+                            <img src="${flow.creator.avatarUrl || 'https://via.placeholder.com/32'}" 
+                                 alt="${flow.creator.displayName}" class="w-8 h-8 rounded-full mr-2">
+                            <span class="text-sm text-gray-600">${flow.creator.displayName}</span>
+                        </div>
+                        <div class="flex items-center text-yellow-500">
+                            <i class="fas fa-star text-sm"></i>
+                            <span class="text-sm ml-1">${flow.rating || 0}</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-500">${flow._count.executions} executions</span>
+                        <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition"
+                                onclick="executeFlow('${flow.id}')">
+                            ${flow.pricingModel === 'FREE' ? 'Run Free' : 'Buy & Run'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+        
+        // Execute flow
+        async function executeFlow(flowId) {
+            if (!currentUser) {
+                showNotification('Please login to execute flows', 'error');
+                return;
+            }
+            
+            try {
+                const response = await apiCall(`/api/flows/${flowId}/execute`, {
+                    method: 'POST',
+                    body: JSON.stringify({ inputs: {} })
+                });
+                
+                if (response.requiresPayment) {
+                    showNotification('Payment required to execute this flow', 'info');
+                    // Handle payment flow here
+                } else {
+                    showNotification('Flow executed successfully!', 'success');
+                }
+            } catch (error) {
+                showNotification(error.message, 'error');
+            }
+        }
+        
+        // Load stats
+        async function loadStats() {
+            try {
+                const response = await apiCall('/api/analytics/marketplace');
+                document.getElementById('totalFlows').textContent = response.overview.totalFlows;
+                document.getElementById('totalUsers').textContent = response.overview.totalUsers;
+                document.getElementById('totalExecutions').textContent = response.overview.totalExecutions;
+                document.getElementById('totalRevenue').textContent = `$${response.overview.totalRevenue}`;
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+        
+        // Update UI based on auth state
+        function updateUI() {
+            if (currentUser) {
+                loginBtn.textContent = currentUser.user.displayName;
+                registerBtn.textContent = 'Logout';
+                registerBtn.onclick = logout;
+            } else {
+                loginBtn.textContent = 'Login';
+                registerBtn.textContent = 'Sign Up';
+                registerBtn.onclick = () => registerModal.classList.remove('hidden');
+            }
+        }
+        
+        // Logout
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('user');
+            updateUI();
+            showNotification('Logged out successfully', 'success');
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white z-50 ${
+                type === 'success' ? 'bg-green-500' :
+                type === 'error' ? 'bg-red-500' :
+                type === 'info' ? 'bg-blue-500' : 'bg-gray-500'
+            }`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+        
+        // Check for existing user on load
+        const savedUser = localStorage.getItem('user');
+        if (savedUser) {
+            currentUser = JSON.parse(savedUser);
+            updateUI();
+        }
+    </script>
+</body>
+</html>
+
+

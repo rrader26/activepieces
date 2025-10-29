@@ -1,0 +1,47 @@
+{
+  "name": "flow-marketplace",
+  "version": "1.0.0",
+  "description": "A marketplace platform for workflow automations built on Activepieces",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:marketplace\" \"npm run dev:activepieces\"",
+    "dev:marketplace": "cd packages/marketplace && npm run dev",
+    "dev:activepieces": "cd packages/activepieces && npm run dev",
+    "build": "npm run build:marketplace && npm run build:activepieces",
+    "build:marketplace": "cd packages/marketplace && npm run build",
+    "build:activepieces": "cd packages/activepieces && npm run build",
+    "test": "npm run test:marketplace && npm run test:activepieces",
+    "test:marketplace": "cd packages/marketplace && npm test",
+    "test:activepieces": "cd packages/activepieces && npm test",
+    "db:migrate": "cd packages/marketplace && npm run db:migrate",
+    "db:seed": "cd packages/marketplace && npm run db:seed",
+    "upgrade:activepieces": "./scripts/upgrade-activepieces.sh",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f"
+  },
+  "keywords": [
+    "workflow",
+    "automation",
+    "marketplace",
+    "activepieces",
+    "no-code"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.3.0",
+    "@types/node": "^20.10.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
+
+
+
