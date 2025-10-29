@@ -237,6 +237,64 @@ export class AuditLogger {
     }
 
     /**
+     * Log branding management events
+     */
+    async logCustomBrandingCreated(request: FastifyRequest, brandingId: string, platformName: string, additionalData?: Record<string, any>) {
+        try {
+            await customAuditLogService.logFromRequest(request, {
+                action: CustomAuditEventName.BRANDING_CREATED,
+                resource: 'branding',
+                resourceId: brandingId,
+                data: {
+                    platformName,
+                    ip: request.ip,
+                    userAgent: request.headers['user-agent'] as string,
+                    ...additionalData,
+                },
+            }, request.log)
+        } catch (error) {
+            request.log.error({ error }, 'Failed to log branding creation')
+        }
+    }
+
+    async logCustomBrandingUpdated(request: FastifyRequest, brandingId: string, platformName: string, updateType: string, additionalData?: Record<string, any>) {
+        try {
+            await customAuditLogService.logFromRequest(request, {
+                action: CustomAuditEventName.BRANDING_UPDATED,
+                resource: 'branding',
+                resourceId: brandingId,
+                data: {
+                    platformName,
+                    updateType,
+                    ip: request.ip,
+                    userAgent: request.headers['user-agent'] as string,
+                    ...additionalData,
+                },
+            }, request.log)
+        } catch (error) {
+            request.log.error({ error }, 'Failed to log branding update')
+        }
+    }
+
+    async logCustomBrandingDeleted(request: FastifyRequest, brandingId: string, platformName: string, additionalData?: Record<string, any>) {
+        try {
+            await customAuditLogService.logFromRequest(request, {
+                action: CustomAuditEventName.BRANDING_DELETED,
+                resource: 'branding',
+                resourceId: brandingId,
+                data: {
+                    platformName,
+                    ip: request.ip,
+                    userAgent: request.headers['user-agent'] as string,
+                    ...additionalData,
+                },
+            }, request.log)
+        } catch (error) {
+            request.log.error({ error }, 'Failed to log branding deletion')
+        }
+    }
+
+    /**
      * Log system events
      */
     async logSystemEvent(platformId: string, action: CustomAuditEventName, resource: string, data: Record<string, any>, logger?: any) {

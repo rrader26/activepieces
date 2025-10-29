@@ -41,6 +41,11 @@ export enum CustomAuditEventName {
     API_KEY_DELETED = 'api.key.deleted',
     API_KEY_USED = 'api.key.used',
     
+    // Branding Events
+    BRANDING_CREATED = 'branding.created',
+    BRANDING_UPDATED = 'branding.updated',
+    BRANDING_DELETED = 'branding.deleted',
+    
     // System Events
     SYSTEM_ERROR = 'system.error',
     SYSTEM_WARNING = 'system.warning',

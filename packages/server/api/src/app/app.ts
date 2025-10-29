@@ -93,6 +93,7 @@ import { jobQueueWorker } from './workers/queue/job-queue-worker'
 import { migrateQueuesAndRunConsumers, workerModule } from './workers/worker-module'
 import { customApiKeyModule } from './custom-features/api-keys/custom-api-key-module'
 import { customAuditLogModule } from './custom-features/audit-logs/custom-audit-log-module'
+import { customBrandingModule } from './custom-features/branding/custom-branding-module'
 import { customEventsHooksService } from './core/audit/custom-events-hooks-service'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
@@ -332,6 +333,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(queueMetricsModule)
             await app.register(customApiKeyModule)
             await app.register(customAuditLogModule)
+            await app.register(customBrandingModule)
             // Set our custom eventsHooks service for audit logging
             eventsHooks.set(customEventsHooksService)
             break

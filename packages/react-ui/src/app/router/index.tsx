@@ -12,6 +12,7 @@ import { EmbedPage } from '@/app/routes/embed';
 import AnalyticsPage from '@/app/routes/platform/analytics';
 import { CustomApiKeysPage } from '@/app/routes/custom/api-keys';
 import { CustomAuditLogsPage } from '@/app/routes/custom/audit-logs';
+import { CustomBrandingPage } from '@/app/routes/custom/branding';
 import AIProvidersPage from '@/app/routes/platform/setup/ai';
 import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
@@ -497,6 +498,16 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Audit Logs">
           <CustomAuditLogsPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/custom-branding',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Custom Branding">
+          <CustomBrandingPage />
         </PageTitle>
       </PlatformLayout>
     ),

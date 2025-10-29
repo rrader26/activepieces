@@ -1,0 +1,327 @@
+import {
+    FastifyPluginAsyncTypebox,
+    Type,
+} from '@fastify/type-provider-typebox'
+import { StatusCodes } from 'http-status-codes'
+import { customBrandingService, CreateCustomBrandingRequest, UpdateCustomBrandingRequest, CustomBrandingResponse } from './custom-branding-service'
+import { assertNotNullOrUndefined } from '@activepieces/shared'
+import { auditLogger } from '../../core/audit/audit-logger'
+
+const CreateCustomBrandingRequestSchema = Type.Object({
+    platformName: Type.String(),
+    primaryColor: Type.String(),
+    secondaryColor: Type.Optional(Type.String()),
+    accentColor: Type.Optional(Type.String()),
+    logoUrl: Type.Optional(Type.String()),
+    logoIconUrl: Type.Optional(Type.String()),
+    faviconUrl: Type.Optional(Type.String()),
+    backgroundImageUrl: Type.Optional(Type.String()),
+    customCss: Type.Optional(Type.String()),
+    smtpHost: Type.Optional(Type.String()),
+    smtpPort: Type.Optional(Type.Number()),
+    smtpUser: Type.Optional(Type.String()),
+    smtpPassword: Type.Optional(Type.String()),
+    smtpSenderEmail: Type.Optional(Type.String()),
+    smtpSenderName: Type.Optional(Type.String()),
+    smtpUseSSL: Type.Optional(Type.Boolean()),
+    smtpUseTLS: Type.Optional(Type.Boolean()),
+    customDomain: Type.Optional(Type.String()),
+    customDomainVerified: Type.Optional(Type.Boolean()),
+    showPoweredBy: Type.Optional(Type.Boolean()),
+    privacyPolicyUrl: Type.Optional(Type.String()),
+    termsOfServiceUrl: Type.Optional(Type.String()),
+    supportEmail: Type.Optional(Type.String()),
+    supportUrl: Type.Optional(Type.String()),
+})
+
+const UpdateCustomBrandingRequestSchema = Type.Object({
+    platformName: Type.Optional(Type.String()),
+    primaryColor: Type.Optional(Type.String()),
+    secondaryColor: Type.Optional(Type.String()),
+    accentColor: Type.Optional(Type.String()),
+    logoUrl: Type.Optional(Type.String()),
+    logoIconUrl: Type.Optional(Type.String()),
+    faviconUrl: Type.Optional(Type.String()),
+    backgroundImageUrl: Type.Optional(Type.String()),
+    customCss: Type.Optional(Type.String()),
+    smtpHost: Type.Optional(Type.String()),
+    smtpPort: Type.Optional(Type.Number()),
+    smtpUser: Type.Optional(Type.String()),
+    smtpPassword: Type.Optional(Type.String()),
+    smtpSenderEmail: Type.Optional(Type.String()),
+    smtpSenderName: Type.Optional(Type.String()),
+    smtpUseSSL: Type.Optional(Type.Boolean()),
+    smtpUseTLS: Type.Optional(Type.Boolean()),
+    customDomain: Type.Optional(Type.String()),
+    customDomainVerified: Type.Optional(Type.Boolean()),
+    showPoweredBy: Type.Optional(Type.Boolean()),
+    privacyPolicyUrl: Type.Optional(Type.String()),
+    termsOfServiceUrl: Type.Optional(Type.String()),
+    supportEmail: Type.Optional(Type.String()),
+    supportUrl: Type.Optional(Type.String()),
+})
+
+const CustomBrandingResponseSchema = Type.Object({
+    id: Type.String(),
+    platformId: Type.String(),
+    platformName: Type.String(),
+    primaryColor: Type.String(),
+    secondaryColor: Type.Optional(Type.String()),
+    accentColor: Type.Optional(Type.String()),
+    logoUrl: Type.Optional(Type.String()),
+    logoIconUrl: Type.Optional(Type.String()),
+    faviconUrl: Type.Optional(Type.String()),
+    backgroundImageUrl: Type.Optional(Type.String()),
+    customCss: Type.Optional(Type.String()),
+    smtpHost: Type.Optional(Type.String()),
+    smtpPort: Type.Optional(Type.Number()),
+    smtpUser: Type.Optional(Type.String()),
+    smtpSenderEmail: Type.Optional(Type.String()),
+    smtpSenderName: Type.Optional(Type.String()),
+    smtpUseSSL: Type.Optional(Type.Boolean()),
+    smtpUseTLS: Type.Optional(Type.Boolean()),
+    customDomain: Type.Optional(Type.String()),
+    customDomainVerified: Type.Optional(Type.Boolean()),
+    showPoweredBy: Type.Optional(Type.Boolean()),
+    privacyPolicyUrl: Type.Optional(Type.String()),
+    termsOfServiceUrl: Type.Optional(Type.String()),
+    supportEmail: Type.Optional(Type.String()),
+    supportUrl: Type.Optional(Type.String()),
+    isActive: Type.Boolean(),
+    created: Type.String({ format: 'date-time' }),
+    updated: Type.String({ format: 'date-time' }),
+})
+
+export const customBrandingController: FastifyPluginAsyncTypebox = async (app) => {
+    // Get branding for current platform
+    app.get('/', {
+        schema: {
+            response: {
+                [StatusCodes.OK]: Type.Union([
+                    CustomBrandingResponseSchema,
+                    Type.Null(),
+                ]),
+            },
+        },
+    }, async (request, reply) => {
+        const { platform } = request.principal
+        assertNotNullOrUndefined(platform, 'platform')
+
+        const branding = await customBrandingService.getByPlatformId(platform.id)
+        return reply.status(StatusCodes.OK).send(branding)
+    })
+
+    // Create branding for current platform
+    app.post('/', {
+        schema: {
+            body: CreateCustomBrandingRequestSchema,
+            response: {
+                [StatusCodes.CREATED]: CustomBrandingResponseSchema,
+            },
+        },
+    }, async (request, reply) => {
+        const { platform } = request.principal
+        assertNotNullOrUndefined(platform, 'platform')
+
+        const createRequest: CreateCustomBrandingRequest = {
+            platformId: platform.id,
+            platformName: request.body.platformName,
+            primaryColor: request.body.primaryColor,
+            secondaryColor: request.body.secondaryColor,
+            accentColor: request.body.accentColor,
+            logoUrl: request.body.logoUrl,
+            logoIconUrl: request.body.logoIconUrl,
+            faviconUrl: request.body.faviconUrl,
+            backgroundImageUrl: request.body.backgroundImageUrl,
+            customCss: request.body.customCss,
+            smtpHost: request.body.smtpHost,
+            smtpPort: request.body.smtpPort,
+            smtpUser: request.body.smtpUser,
+            smtpPassword: request.body.smtpPassword,
+            smtpSenderEmail: request.body.smtpSenderEmail,
+            smtpSenderName: request.body.smtpSenderName,
+            smtpUseSSL: request.body.smtpUseSSL,
+            smtpUseTLS: request.body.smtpUseTLS,
+            customDomain: request.body.customDomain,
+            customDomainVerified: request.body.customDomainVerified,
+            showPoweredBy: request.body.showPoweredBy,
+            privacyPolicyUrl: request.body.privacyPolicyUrl,
+            termsOfServiceUrl: request.body.termsOfServiceUrl,
+            supportEmail: request.body.supportEmail,
+            supportUrl: request.body.supportUrl,
+        }
+
+        const branding = await customBrandingService.create(createRequest)
+
+        // Log custom audit event
+        await auditLogger.logCustomBrandingCreated(request, branding.id, request.body.platformName, {
+            primaryColor: request.body.primaryColor,
+            logoUrl: request.body.logoUrl,
+            customDomain: request.body.customDomain,
+        })
+
+        return reply.status(StatusCodes.CREATED).send(branding)
+    })
+
+    // Update branding for current platform
+    app.patch('/', {
+        schema: {
+            body: UpdateCustomBrandingRequestSchema,
+            response: {
+                [StatusCodes.OK]: CustomBrandingResponseSchema,
+            },
+        },
+    }, async (request, reply) => {
+        const { platform } = request.principal
+        assertNotNullOrUndefined(platform, 'platform')
+
+        const updateRequest: UpdateCustomBrandingRequest = {
+            platformName: request.body.platformName,
+            primaryColor: request.body.primaryColor,
+            secondaryColor: request.body.secondaryColor,
+            accentColor: request.body.accentColor,
+            logoUrl: request.body.logoUrl,
+            logoIconUrl: request.body.logoIconUrl,
+            faviconUrl: request.body.faviconUrl,
+            backgroundImageUrl: request.body.backgroundImageUrl,
+            customCss: request.body.customCss,
+            smtpHost: request.body.smtpHost,
+            smtpPort: request.body.smtpPort,
+            smtpUser: request.body.smtpUser,
+            smtpPassword: request.body.smtpPassword,
+            smtpSenderEmail: request.body.smtpSenderEmail,
+            smtpSenderName: request.body.smtpSenderName,
+            smtpUseSSL: request.body.smtpUseSSL,
+            smtpUseTLS: request.body.smtpUseTLS,
+            customDomain: request.body.customDomain,
+            customDomainVerified: request.body.customDomainVerified,
+            showPoweredBy: request.body.showPoweredBy,
+            privacyPolicyUrl: request.body.privacyPolicyUrl,
+            termsOfServiceUrl: request.body.termsOfServiceUrl,
+            supportEmail: request.body.supportEmail,
+            supportUrl: request.body.supportUrl,
+        }
+
+        const branding = await customBrandingService.update(platform.id, updateRequest)
+
+        // Log custom audit event
+        await auditLogger.logCustomBrandingUpdated(request, branding.id, branding.platformName, 'update', {
+            changes: Object.keys(request.body),
+        })
+
+        return reply.status(StatusCodes.OK).send(branding)
+    })
+
+    // Delete branding for current platform
+    app.delete('/', {
+        schema: {
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    success: Type.Boolean(),
+                }),
+            },
+        },
+    }, async (request, reply) => {
+        const { platform } = request.principal
+        assertNotNullOrUndefined(platform, 'platform')
+
+        const branding = await customBrandingService.getByPlatformId(platform.id)
+        if (!branding) {
+            return reply.status(StatusCodes.NOT_FOUND).send({ success: false })
+        }
+
+        await customBrandingService.delete(platform.id)
+
+        // Log custom audit event
+        await auditLogger.logCustomBrandingDeleted(request, branding.id, branding.platformName, {
+            platformName: branding.platformName,
+        })
+
+        return reply.status(StatusCodes.OK).send({ success: true })
+    })
+
+    // Toggle branding status
+    app.patch('/toggle', {
+        schema: {
+            response: {
+                [StatusCodes.OK]: CustomBrandingResponseSchema,
+            },
+        },
+    }, async (request, reply) => {
+        const { platform } = request.principal
+        assertNotNullOrUndefined(platform, 'platform')
+
+        const branding = await customBrandingService.toggleStatus(platform.id)
+
+        // Log custom audit event
+        await auditLogger.logCustomBrandingUpdated(request, branding.id, branding.platformName, 'toggle_status', {
+            newStatus: branding.isActive,
+            oldStatus: !branding.isActive,
+        })
+
+        return reply.status(StatusCodes.OK).send(branding)
+    })
+
+    // Validate SMTP configuration
+    app.post('/validate-smtp', {
+        schema: {
+            body: Type.Object({
+                host: Type.String(),
+                port: Type.Number(),
+                user: Type.String(),
+                password: Type.String(),
+                senderEmail: Type.String(),
+                senderName: Type.Optional(Type.String()),
+                useSSL: Type.Optional(Type.Boolean()),
+                useTLS: Type.Optional(Type.Boolean()),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    valid: Type.Boolean(),
+                    message: Type.Optional(Type.String()),
+                }),
+            },
+        },
+    }, async (request, reply) => {
+        try {
+            const isValid = await customBrandingService.validateSmtpConfig(request.body)
+            return reply.status(StatusCodes.OK).send({
+                valid: isValid,
+                message: isValid ? 'SMTP configuration is valid' : 'SMTP configuration is invalid',
+            })
+        } catch (error) {
+            return reply.status(StatusCodes.OK).send({
+                valid: false,
+                message: 'Failed to validate SMTP configuration',
+            })
+        }
+    })
+
+    // Validate custom domain
+    app.post('/validate-domain', {
+        schema: {
+            body: Type.Object({
+                domain: Type.String(),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    valid: Type.Boolean(),
+                    message: Type.Optional(Type.String()),
+                }),
+            },
+        },
+    }, async (request, reply) => {
+        try {
+            const isValid = await customBrandingService.validateCustomDomain(request.body.domain)
+            return reply.status(StatusCodes.OK).send({
+                valid: isValid,
+                message: isValid ? 'Domain format is valid' : 'Domain format is invalid',
+            })
+        } catch (error) {
+            return reply.status(StatusCodes.OK).send({
+                valid: false,
+                message: 'Failed to validate domain',
+            })
+        }
+    })
+}
