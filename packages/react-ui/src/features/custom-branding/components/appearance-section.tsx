@@ -49,9 +49,9 @@ export const AppearanceSection = ({
     resolver: zodResolver(appearanceSchema),
     defaultValues: {
       platformName: initialData?.platformName || '',
-      primaryColor: initialData?.primaryColor || '#6366f1',
-      secondaryColor: initialData?.secondaryColor || '',
-      accentColor: initialData?.accentColor || '',
+      primaryColor: initialData?.primaryColor ? `#${initialData.primaryColor}` : '#6366f1',
+      secondaryColor: initialData?.secondaryColor ? `#${initialData.secondaryColor}` : '',
+      accentColor: initialData?.accentColor ? `#${initialData.accentColor}` : '',
       logoUrl: initialData?.logoUrl || '',
       logoIconUrl: initialData?.logoIconUrl || '',
       faviconUrl: initialData?.faviconUrl || '',
@@ -64,9 +64,9 @@ export const AppearanceSection = ({
       if (mode === 'create') {
         const request: CreateCustomBrandingRequest = {
           platformName: data.platformName,
-          primaryColor: data.primaryColor,
-          secondaryColor: data.secondaryColor || undefined,
-          accentColor: data.accentColor || undefined,
+          primaryColor: data.primaryColor.replace('#', ''),
+          secondaryColor: data.secondaryColor?.replace('#', '') || undefined,
+          accentColor: data.accentColor?.replace('#', '') || undefined,
           logoUrl: data.logoUrl || undefined,
           logoIconUrl: data.logoIconUrl || undefined,
           faviconUrl: data.faviconUrl || undefined,
@@ -77,9 +77,9 @@ export const AppearanceSection = ({
       } else {
         const request: UpdateCustomBrandingRequest = {
           platformName: data.platformName,
-          primaryColor: data.primaryColor,
-          secondaryColor: data.secondaryColor || undefined,
-          accentColor: data.accentColor || undefined,
+          primaryColor: data.primaryColor.replace('#', ''),
+          secondaryColor: data.secondaryColor?.replace('#', '') || undefined,
+          accentColor: data.accentColor?.replace('#', '') || undefined,
           logoUrl: data.logoUrl || undefined,
           logoIconUrl: data.logoIconUrl || undefined,
           faviconUrl: data.faviconUrl || undefined,

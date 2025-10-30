@@ -33,6 +33,9 @@ export const customFlagsHooks: FlagsServiceHooks = {
             }
 
             const primary = branding.primaryColor?.startsWith('#') ? branding.primaryColor : `#${branding.primaryColor}`
+            const secondary = branding.secondaryColor ? (branding.secondaryColor.startsWith('#') ? branding.secondaryColor : `#${branding.secondaryColor}`) : undefined
+            const accent = branding.accentColor ? (branding.accentColor.startsWith('#') ? branding.accentColor : `#${branding.accentColor}`) : undefined
+            
             const theme = {
                 websiteName: branding.platformName,
                 logos: {
@@ -46,6 +49,20 @@ export const customFlagsHooks: FlagsServiceHooks = {
                         dark: shadeColor(primary, -10),
                         light: shadeColor(primary, 10),
                     },
+                    ...(secondary && {
+                        secondary: {
+                            default: secondary,
+                            dark: shadeColor(secondary, -10),
+                            light: shadeColor(secondary, 10),
+                        },
+                    }),
+                    ...(accent && {
+                        accent: {
+                            default: accent,
+                            dark: shadeColor(accent, -10),
+                            light: shadeColor(accent, 10),
+                        },
+                    }),
                 },
             }
 
