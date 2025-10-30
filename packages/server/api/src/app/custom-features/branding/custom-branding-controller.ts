@@ -109,18 +109,6 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
         const platformId = platform?.id || 'default'
 
         const branding = await customBrandingService.getByPlatformId(platformId)
-        
-        // Sanitize colors to remove # prefix if present
-        if (branding) {
-            const sanitizedBranding = {
-                ...branding,
-                primaryColor: branding.primaryColor?.replace('#', '') || branding.primaryColor,
-                secondaryColor: branding.secondaryColor?.replace('#', '') || branding.secondaryColor,
-                accentColor: branding.accentColor?.replace('#', '') || branding.accentColor,
-            }
-            return reply.status(StatusCodes.OK).send(sanitizedBranding)
-        }
-        
         return reply.status(StatusCodes.OK).send(branding)
     })
 

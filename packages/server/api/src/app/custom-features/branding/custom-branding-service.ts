@@ -233,13 +233,19 @@ export const customBrandingService = {
     },
 
     mapToResponse(branding: CustomBranding): CustomBrandingResponse {
+        // Helper function to sanitize color strings
+        const sanitizeColor = (color: string | null | undefined): string | undefined => {
+            if (!color) return undefined
+            return color.replace('#', '')
+        }
+
         return {
             id: branding.id,
             platformId: branding.platformId,
             platformName: branding.platformName,
-            primaryColor: branding.primaryColor?.replace('#', '') || branding.primaryColor,
-            secondaryColor: branding.secondaryColor?.replace('#', '') || branding.secondaryColor,
-            accentColor: branding.accentColor?.replace('#', '') || branding.accentColor,
+            primaryColor: sanitizeColor(branding.primaryColor) || branding.primaryColor,
+            secondaryColor: sanitizeColor(branding.secondaryColor),
+            accentColor: sanitizeColor(branding.accentColor),
             logoUrl: branding.logoUrl,
             logoIconUrl: branding.logoIconUrl,
             faviconUrl: branding.faviconUrl,
