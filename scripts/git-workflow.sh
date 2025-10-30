@@ -96,7 +96,14 @@ checkpoint_push() {
     fi
     
     checkpoint "$message"
-    git push
+    
+    # Push to origin (if it exists) or upstream
+    if git remote get-url origin > /dev/null 2>&1; then
+        git push
+    else
+        print_warning "No origin remote found. Pushing to upstream instead."
+        git push upstream custom-features
+    fi
     print_success "Checkpoint saved and pushed: $message"
 }
 
