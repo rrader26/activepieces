@@ -4,7 +4,7 @@ import {
 } from '@fastify/type-provider-typebox'
 import { StatusCodes } from 'http-status-codes'
 import { customBrandingService, CreateCustomBrandingRequest, UpdateCustomBrandingRequest, CustomBrandingResponse } from './custom-branding-service'
-import { assertNotNullOrUndefined } from '@activepieces/shared'
+import { assertNotNullOrUndefined, EndpointScope, PrincipalType } from '@activepieces/shared'
 import { auditLogger } from '../../core/audit/audit-logger'
 
 const CreateCustomBrandingRequestSchema = Type.Object({
@@ -103,6 +103,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 ]),
             },
         },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
+        },
     }, async (request, reply) => {
         const { platform } = request.principal
         assertNotNullOrUndefined(platform, 'platform')
@@ -118,6 +122,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
             response: {
                 [StatusCodes.CREATED]: CustomBrandingResponseSchema,
             },
+        },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
         },
     }, async (request, reply) => {
         const { platform } = request.principal
@@ -171,6 +179,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 [StatusCodes.OK]: CustomBrandingResponseSchema,
             },
         },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
+        },
     }, async (request, reply) => {
         const { platform } = request.principal
         assertNotNullOrUndefined(platform, 'platform')
@@ -221,6 +233,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 }),
             },
         },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
+        },
     }, async (request, reply) => {
         const { platform } = request.principal
         assertNotNullOrUndefined(platform, 'platform')
@@ -246,6 +262,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
             response: {
                 [StatusCodes.OK]: CustomBrandingResponseSchema,
             },
+        },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
         },
     }, async (request, reply) => {
         const { platform } = request.principal
@@ -282,6 +302,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 }),
             },
         },
+        config: {
+            allowedPrincipals: [PrincipalType.USER],
+            scope: EndpointScope.PLATFORM,
+        },
     }, async (request, reply) => {
         try {
             const isValid = await customBrandingService.validateSmtpConfig(request.body)
@@ -309,6 +333,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                     message: Type.Optional(Type.String()),
                 }),
             },
+        },
+        config: {
+            allowedPrincipals: ['USER'],
+            scope: EndpointScope.PLATFORM,
         },
     }, async (request, reply) => {
         try {
