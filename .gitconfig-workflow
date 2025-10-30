@@ -1,0 +1,59 @@
+# Git Workflow Configuration for Activepieces Custom Features
+# This file contains aliases and configuration for managing custom features alongside Activepieces updates
+
+[alias]
+    # Quick checkpoint - saves current work
+    ckpt = "!f() { git add -A && git commit -m \"chore(wip): checkpoint $(date +%H:%M)\" && echo \"Checkpoint saved at $(date)\"; }; f"
+    
+    # Quick checkpoint with push
+    ckpt-push = "!f() { git add -A && git commit -m \"chore(wip): checkpoint $(date +%H:%M)\" && git push && echo \"Checkpoint saved and pushed at $(date)\"; }; f"
+    
+    # Start new feature branch
+    new-feat = "!f() { git checkout main && git pull --rebase && git checkout -b \"feat/$1\" && echo \"Created feature branch: feat/$1\"; }; f"
+    
+    # Quick feature commit
+    feat = "!f() { git add -A && git commit -m \"feat: $1\" && echo \"Feature commit: $1\"; }; f"
+    
+    # Quick fix commit
+    fix = "!f() { git add -A && git commit -m \"fix: $1\" && echo \"Fix commit: $1\"; }; f"
+    
+    # Show custom features status
+    custom-status = "!f() { echo \"=== Custom Features Status ===\"; git log --oneline --grep=\"custom\\|feat\\|fix\" -10; echo \"\n=== Uncommitted Changes ===\"; git status --short; }; f"
+    
+    # Merge custom features to main
+    merge-custom = "!f() { git checkout main && git merge --no-ff custom-features && echo \"Custom features merged to main\"; }; f"
+    
+    # Update from upstream (Activepieces)
+    update-upstream = "!f() { git fetch upstream && git checkout main && git merge upstream/main && echo \"Updated from Activepieces upstream\"; }; f"
+    
+    # Rebase custom features on updated main
+    rebase-custom = "!f() { git checkout custom-features && git rebase main && echo \"Custom features rebased on updated main\"; }; f"
+
+[core]
+    # Auto-crlf for cross-platform compatibility
+    autocrlf = input
+    
+    # Better merge conflict resolution
+    merge.tool = vimdiff
+    
+    # Keep merge commits for history
+    merge.ff = false
+
+[push]
+    # Always push current branch
+    default = current
+    
+    # Push tags automatically
+    followTags = true
+
+[rebase]
+    # Auto-stash during rebase
+    autoStash = true
+    
+    # Update branches during rebase
+    autoSquash = true
+
+[log]
+    # Better log formatting
+    decorate = short
+    abbrevCommit = true
