@@ -103,15 +103,12 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 ]),
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         const { platform } = request.principal
-        assertNotNullOrUndefined(platform, 'platform')
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
 
-        const branding = await customBrandingService.getByPlatformId(platform.id)
+        const branding = await customBrandingService.getByPlatformId(platformId)
         return reply.status(StatusCodes.OK).send(branding)
     })
 
@@ -123,16 +120,13 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 [StatusCodes.CREATED]: CustomBrandingResponseSchema,
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         const { platform } = request.principal
-        assertNotNullOrUndefined(platform, 'platform')
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
 
         const createRequest: CreateCustomBrandingRequest = {
-            platformId: platform.id,
+            platformId: platformId,
             platformName: request.body.platformName,
             primaryColor: request.body.primaryColor,
             secondaryColor: request.body.secondaryColor,
@@ -179,13 +173,10 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 [StatusCodes.OK]: CustomBrandingResponseSchema,
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         const { platform } = request.principal
-        assertNotNullOrUndefined(platform, 'platform')
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
 
         const updateRequest: UpdateCustomBrandingRequest = {
             platformName: request.body.platformName,
@@ -214,7 +205,7 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
             supportUrl: request.body.supportUrl,
         }
 
-        const branding = await customBrandingService.update(platform.id, updateRequest)
+        const branding = await customBrandingService.update(platformId, updateRequest)
 
         // Log custom audit event
         await auditLogger.logCustomBrandingUpdated(request, branding.id, branding.platformName, 'update', {
@@ -233,20 +224,17 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 }),
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         const { platform } = request.principal
-        assertNotNullOrUndefined(platform, 'platform')
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
 
-        const branding = await customBrandingService.getByPlatformId(platform.id)
+        const branding = await customBrandingService.getByPlatformId(platformId)
         if (!branding) {
             return reply.status(StatusCodes.NOT_FOUND).send({ success: false })
         }
 
-        await customBrandingService.delete(platform.id)
+        await customBrandingService.delete(platformId)
 
         // Log custom audit event
         await auditLogger.logCustomBrandingDeleted(request, branding.id, branding.platformName, {
@@ -263,15 +251,12 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 [StatusCodes.OK]: CustomBrandingResponseSchema,
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         const { platform } = request.principal
-        assertNotNullOrUndefined(platform, 'platform')
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
 
-        const branding = await customBrandingService.toggleStatus(platform.id)
+        const branding = await customBrandingService.toggleStatus(platformId)
 
         // Log custom audit event
         await auditLogger.logCustomBrandingUpdated(request, branding.id, branding.platformName, 'toggle_status', {
@@ -302,10 +287,6 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                 }),
             },
         },
-        config: {
-            allowedPrincipals: [PrincipalType.USER],
-            scope: EndpointScope.PLATFORM,
-        },
     }, async (request, reply) => {
         try {
             const isValid = await customBrandingService.validateSmtpConfig(request.body)
@@ -333,10 +314,6 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
                     message: Type.Optional(Type.String()),
                 }),
             },
-        },
-        config: {
-            allowedPrincipals: ['USER'],
-            scope: EndpointScope.PLATFORM,
         },
     }, async (request, reply) => {
         try {
