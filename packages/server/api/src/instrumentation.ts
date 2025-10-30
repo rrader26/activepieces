@@ -26,7 +26,7 @@ if (system.get(AppSystemProp.OTEL_ENABLED)) {
     // Configuring the OpenTelemetry Node SDK
     const sdk = new NodeSDK({
         // Adding a BatchSpanProcessor to batch and send traces
-        spanProcessor: new BatchSpanProcessor(traceExporter),
+        spanProcessor: new BatchSpanProcessor(traceExporter) as any,
 
         // Registering the resource to the SDK
         resource,

@@ -20,7 +20,7 @@ export const createHyperDXTransport = (level: Level, targets: TransportTargetOpt
 
     return pino(
         { level, mixin: HyperDX.getPinoMixinFunction },
-        pino.transport({
+        (pino as any).transport({
             targets: [
                 HyperDX.getPinoTransport(level, {
                     detectResources: true,
