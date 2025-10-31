@@ -20,6 +20,7 @@ import { useManagePlanDialogStore } from '@/features/billing/components/upgrade-
 import { UsageCards } from '@/features/billing/components/usage-cards';
 import { UserSeatAddon } from '@/features/billing/components/user-seat-addon';
 import { SubscriptionPlansSelection } from '@/features/subscription-plans/components/subscription-plans-selection';
+import { SubscriptionManagement } from '@/features/subscription-plans/components/subscription-management';
 import { subscriptionBillingHooks } from '@/features/subscription-plans/lib/subscription-billing-hooks';
 import {
   billingMutations,
@@ -153,11 +154,19 @@ export default function Billing() {
         </div>
       </DashboardPageHeader>
       <section className="flex flex-col w-full gap-6">
-        {/* Custom Subscription Plans Selection */}
+        {/* Custom Subscription Management - Show if user has active subscription */}
+        {!isEnterprise && isSubscriptionActive && (
+          <SubscriptionManagement platformPlanInfo={platformPlanInfo} />
+        )}
+
+        {/* Custom Subscription Plans Selection - Show if no active subscription */}
         {!isEnterprise && !isSubscriptionActive && (
           <Card>
             <CardHeader>
               <CardTitle>{t('Available Plans')}</CardTitle>
+              <CardDescription>
+                {t('Choose a subscription plan that fits your needs. All plans include a 14-day free trial.')}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <SubscriptionPlansSelection />
@@ -165,6 +174,7 @@ export default function Billing() {
           </Card>
         )}
 
+        {/* Standard Subscription Info */}
         {!isEnterprise && <SubscriptionInfo info={platformPlanInfo} />}
 
         <UsageCards platformSubscription={platformPlanInfo} />
