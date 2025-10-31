@@ -1,5 +1,5 @@
 import { AppSystemProp } from '@activepieces/server-shared'
-import { assertNotNullOrUndefined } from '@activepieces/shared'
+import { assertNotNullOrUndefined, apId } from '@activepieces/shared'
 import Stripe from 'stripe'
 import { FastifyBaseLogger } from 'fastify'
 import { repoFactory } from '../../core/db/repo-factory'
@@ -92,6 +92,7 @@ export class SubscriptionPlanService {
         }
 
         const plan = repo.create({
+            id: apId(),
             ...request,
             stripeProductId,
             stripeMonthlyPriceId,
