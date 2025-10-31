@@ -2,9 +2,9 @@ import { AppSystemProp } from '@activepieces/server-shared'
 import { assertNotNullOrUndefined } from '@activepieces/shared'
 import Stripe from 'stripe'
 import { FastifyBaseLogger } from 'fastify'
-import { repoFactory } from '../../../core/db/repo-factory'
+import { repoFactory } from '../../core/db/repo-factory'
 import { SubscriptionPlanEntity, SubscriptionPlanSchema, SubscriptionPlanFeatures } from './subscription-plan-entity'
-import { system } from '../../../helper/system/system'
+import { system } from '../../helper/system/system'
 
 export interface CreateSubscriptionPlanRequest {
     name: string
@@ -20,6 +20,8 @@ export interface CreateSubscriptionPlanRequest {
 
 export interface UpdateSubscriptionPlanRequest extends Partial<CreateSubscriptionPlanRequest> {
     id: string
+    stripeMonthlyPriceId?: string
+    stripeAnnualPriceId?: string
 }
 
 const subscriptionPlanRepo = repoFactory(SubscriptionPlanEntity)

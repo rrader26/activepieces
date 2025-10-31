@@ -3,7 +3,7 @@ import {
     ApIdSchema,
     BaseColumnSchemaPart,
     JSONB_COLUMN_TYPE,
-} from '../../../database/database-common'
+} from '../../database/database-common'
 
 export interface SubscriptionPlanFeatures {
     tasksLimit?: number | null
