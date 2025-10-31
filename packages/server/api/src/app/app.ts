@@ -94,6 +94,7 @@ import { migrateQueuesAndRunConsumers, workerModule } from './workers/worker-mod
 import { customApiKeyModule } from './custom-features/api-keys/custom-api-key-module'
 import { customAuditLogModule } from './custom-features/audit-logs/custom-audit-log-module'
 import { customBrandingModule } from './custom-features/branding/custom-branding-module'
+import { subscriptionPlanModule } from './custom-features/subscription-plans/subscription-plan-module'
 import { customFlagsHooks } from './custom-features/branding/custom-flags-hooks'
 import { customEventsHooksService } from './core/audit/custom-events-hooks-service'
 
@@ -335,6 +336,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(customApiKeyModule)
             await app.register(customAuditLogModule)
             await app.register(customBrandingModule)
+            await app.register(subscriptionPlanModule)
             // Set our custom eventsHooks service for audit logging
             eventsHooks.set(customEventsHooksService)
             // Apply custom branding via flags for community edition

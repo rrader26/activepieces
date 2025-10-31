@@ -66,6 +66,7 @@ import { WorkerMachineEntity } from '../workers/machine/machine-entity'
 import { CustomApiKeyEntity } from '../custom-features/api-keys/custom-api-key-entity'
 import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
+import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/subscription-plan-entity'
 import { createPostgresDataSource } from './postgres-connection'
 import { createSqlLiteDataSource } from './sqlite-connection'
 
@@ -116,6 +117,7 @@ function getEntities(): EntitySchema<unknown>[] {
         CustomApiKeyEntity,
         CustomAuditLogEntity,
         CustomBrandingEntity,
+        SubscriptionPlanEntity,
     ]
 
     switch (edition) {

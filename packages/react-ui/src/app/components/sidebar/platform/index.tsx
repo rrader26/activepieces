@@ -114,6 +114,13 @@ export function PlatformSidebar() {
         },
         {
           type: 'link',
+          to: '/platform/setup/subscriptions',
+          label: t('Subscriptions'),
+          isSubItem: true,
+          show: true,
+        },
+        {
+          type: 'link',
           to: '/platform/setup/billing',
           label: t('Billing'),
           isSubItem: true,
