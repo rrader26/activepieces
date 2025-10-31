@@ -203,7 +203,7 @@ export const subscriptionPlanController: FastifyPluginAsyncTypebox = async (app)
                 id: Type.String(),
             }),
             response: {
-                [StatusCodes.NO_CONTENT]: Type.Undefined(),
+                [StatusCodes.NO_CONTENT]: Type.Never(),
             },
         },
     }, async (request, reply) => {
