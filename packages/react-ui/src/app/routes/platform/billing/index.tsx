@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/use-toast';
 import { ActivateLicenseDialog } from '@/features/billing/components/activate-license-dialog';
@@ -19,6 +19,8 @@ import { SubscriptionInfo } from '@/features/billing/components/subscription-inf
 import { useManagePlanDialogStore } from '@/features/billing/components/upgrade-dialog/store';
 import { UsageCards } from '@/features/billing/components/usage-cards';
 import { UserSeatAddon } from '@/features/billing/components/user-seat-addon';
+import { SubscriptionPlansSelection } from '@/features/subscription-plans/components/subscription-plans-selection';
+import { subscriptionBillingHooks } from '@/features/subscription-plans/lib/subscription-billing-hooks';
 import {
   billingMutations,
   billingQueries,
@@ -44,6 +46,7 @@ export default function Billing() {
     billingMutations.useStartTrial();
 
   const { mutate: redirectToPortalSession } = billingMutations.usePortalLink();
+  const { mutate: redirectToCustomPortalSession } = subscriptionBillingHooks.useCreatePortal();
 
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const status = platformPlanInfo?.plan?.stripeSubscriptionStatus;
@@ -125,7 +128,18 @@ export default function Billing() {
             isSubscriptionActive && (
               <Button
                 variant="outline"
-                onClick={() => redirectToPortalSession()}
+                onClick={() => {
+                  // Try custom subscription portal first, fallback to default
+                  redirectToCustomPortalSession(undefined, {
+                    onSuccess: (url) => {
+                      window.open(url, '_blank');
+                    },
+                    onError: () => {
+                      // Fallback to default portal
+                      redirectToPortalSession();
+                    },
+                  });
+                }}
               >
                 {t('Access Billing Portal')}
               </Button>
@@ -139,6 +153,18 @@ export default function Billing() {
         </div>
       </DashboardPageHeader>
       <section className="flex flex-col w-full gap-6">
+        {/* Custom Subscription Plans Selection */}
+        {!isEnterprise && !isSubscriptionActive && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('Available Plans')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SubscriptionPlansSelection />
+            </CardContent>
+          </Card>
+        )}
+
         {!isEnterprise && <SubscriptionInfo info={platformPlanInfo} />}
 
         <UsageCards platformSubscription={platformPlanInfo} />
