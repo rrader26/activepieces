@@ -180,7 +180,7 @@ export const subscriptionPlanController: FastifyPluginAsyncTypebox = async (app)
         })
     })
 
-    app.put('/admin/subscription-plans', {
+    app.post('/admin/subscription-plans/update', {
         schema: {
             body: UpdateSubscriptionPlanRequestSchema,
             response: {
@@ -204,9 +204,6 @@ export const subscriptionPlanController: FastifyPluginAsyncTypebox = async (app)
             }),
             response: {
                 [StatusCodes.NO_CONTENT]: Type.Undefined(),
-                [StatusCodes.NOT_FOUND]: Type.Object({
-                    message: Type.String(),
-                }),
             },
         },
     }, async (request, reply) => {

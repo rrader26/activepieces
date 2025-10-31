@@ -65,7 +65,7 @@ export const SubscriptionPlansTable = ({ plans, onEdit }: SubscriptionPlansTable
                                         {t('Active')}
                                     </Badge>
                                 ) : (
-                                    <Badge variant="secondary">
+                                    <Badge variant="outline">
                                         <XCircle className="h-3 w-3 mr-1" />
                                         {t('Inactive')}
                                     </Badge>

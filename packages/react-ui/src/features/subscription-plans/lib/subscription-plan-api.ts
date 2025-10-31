@@ -69,32 +69,27 @@ export interface UpdateSubscriptionPlanRequest extends Partial<CreateSubscriptio
 
 export const subscriptionPlanApi = {
     async getAll(): Promise<SubscriptionPlan[]> {
-        const response = await api.get<SubscriptionPlan[]>('/v1/admin/subscription-plans')
-        return response.data
+        return await api.get<SubscriptionPlan[]>('/v1/admin/subscription-plans')
     },
 
     async getActive(): Promise<SubscriptionPlan[]> {
-        const response = await api.get<SubscriptionPlan[]>('/v1/admin/subscription-plans/active')
-        return response.data
+        return await api.get<SubscriptionPlan[]>('/v1/admin/subscription-plans/active')
     },
 
     async getById(id: string): Promise<SubscriptionPlan> {
-        const response = await api.get<SubscriptionPlan>(`/v1/admin/subscription-plans/${id}`)
-        return response.data
+        return await api.get<SubscriptionPlan>(`/v1/admin/subscription-plans/${id}`)
     },
 
     async create(request: CreateSubscriptionPlanRequest): Promise<SubscriptionPlan> {
-        const response = await api.post<SubscriptionPlan>('/v1/admin/subscription-plans', request)
-        return response.data
+        return await api.post<SubscriptionPlan>('/v1/admin/subscription-plans', request)
     },
 
     async update(request: UpdateSubscriptionPlanRequest): Promise<SubscriptionPlan> {
-        const response = await api.put<SubscriptionPlan>('/v1/admin/subscription-plans', request)
-        return response.data
+        return await api.post<SubscriptionPlan>('/v1/admin/subscription-plans/update', request)
     },
 
     async delete(id: string): Promise<void> {
-        await api.delete(`/v1/admin/subscription-plans/${id}`)
+        return await api.delete<void>(`/v1/admin/subscription-plans/${id}`)
     },
 }
 
