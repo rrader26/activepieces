@@ -3,11 +3,11 @@ import { system } from '../../../helper/system/system'
 
 const log = system.globalLogger()
 
-export class AddSubscriptionPlans1761919230 implements MigrationInterface {
-    name = 'AddSubscriptionPlans1761919230'
+export class AddSubscriptionPlans1761922813000 implements MigrationInterface {
+    name = 'AddSubscriptionPlans1761922813000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        log.info('Running migration AddSubscriptionPlans1761919230')
+        log.info('Running migration AddSubscriptionPlans1761922813000')
         
         await queryRunner.query(`
             CREATE TABLE "subscription_plan" (
@@ -38,11 +38,11 @@ export class AddSubscriptionPlans1761919230 implements MigrationInterface {
             CREATE INDEX "idx_subscription_plan_default" ON "subscription_plan" ("isDefault")
         `)
 
-        log.info('Finished migration AddSubscriptionPlans1761919230')
+        log.info('Finished migration AddSubscriptionPlans1761922813000')
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        log.info('Rolling back migration AddSubscriptionPlans1761919230')
+        log.info('Rolling back migration AddSubscriptionPlans1761922813000')
         
         await queryRunner.query(`
             DROP INDEX IF EXISTS "idx_subscription_plan_default"
@@ -56,7 +56,7 @@ export class AddSubscriptionPlans1761919230 implements MigrationInterface {
             DROP TABLE IF EXISTS "subscription_plan"
         `)
 
-        log.info('Finished rolling back migration AddSubscriptionPlans1761919230')
+        log.info('Finished rolling back migration AddSubscriptionPlans1761922813000')
     }
 }
 
