@@ -108,6 +108,7 @@ export const SubscriptionPlanEntity = new EntitySchema<SubscriptionPlanSchema>({
         features: {
             type: JSONB_COLUMN_TYPE,
             nullable: false,
+            default: {},
         },
         displayOrder: {
             type: Number,

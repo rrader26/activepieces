@@ -98,6 +98,7 @@ export class SubscriptionPlanService {
             stripeAnnualPriceId,
             isActive: request.isActive ?? true,
             isDefault: request.isDefault ?? false,
+            features: request.features || {},
         })
 
         return await repo.save(plan)
@@ -228,23 +229,39 @@ export class SubscriptionPlanService {
 
     async getAll(): Promise<SubscriptionPlanSchema[]> {
         const repo = subscriptionPlanRepo()
-        return await repo.find({
-            order: {
-                displayOrder: 'ASC',
-                created: 'ASC',
-            },
-        })
+        try {
+            return await repo.find({
+                order: {
+                    displayOrder: 'ASC',
+                    created: 'ASC',
+                },
+            })
+        } catch (error) {
+            // If table doesn't exist yet (migration not run), return empty array
+            if (error instanceof Error && error.message.includes('does not exist')) {
+                return []
+            }
+            throw error
+        }
     }
 
     async getActive(): Promise<SubscriptionPlanSchema[]> {
         const repo = subscriptionPlanRepo()
-        return await repo.find({
-            where: { isActive: true },
-            order: {
-                displayOrder: 'ASC',
-                created: 'ASC',
-            },
-        })
+        try {
+            return await repo.find({
+                where: { isActive: true },
+                order: {
+                    displayOrder: 'ASC',
+                    created: 'ASC',
+                },
+            })
+        } catch (error) {
+            // If table doesn't exist yet (migration not run), return empty array
+            if (error instanceof Error && error.message.includes('does not exist')) {
+                return []
+            }
+            throw error
+        }
     }
 
     async getDefault(): Promise<SubscriptionPlanSchema | null> {
