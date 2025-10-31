@@ -188,18 +188,21 @@ export function PlatformSidebar() {
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
-        <div className="w-full py-2 flex items-center gap-2">
-          <Link
-            to={defaultRoute}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
-          >
-            <img
-              src={branding.logos.logoIconUrl}
-              alt={t('home')}
-              className="h-5 w-5 object-contain"
-            />
-          </Link>
-          <h1 className="truncate font-semibold">{branding.websiteName}</h1>
+        <div className="w-full py-4 flex items-center justify-center">
+          {branding.logos.logoIconUrl ? (
+            <Link
+              to={defaultRoute}
+              className="flex items-center justify-center w-full"
+            >
+              <img
+                src={branding.logos.logoIconUrl}
+                alt={t('home')}
+                className="h-20 w-auto max-w-full object-contain"
+              />
+            </Link>
+          ) : (
+            <h1 className="text-center font-semibold text-lg">{branding.websiteName}</h1>
+          )}
         </div>
       </SidebarHeader>
 

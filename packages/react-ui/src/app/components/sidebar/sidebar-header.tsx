@@ -35,7 +35,7 @@ export const AppSidebarHeader = () => {
               <img
                 src={branding.logos.logoIconUrl}
                 alt={t('home')}
-                className="h-5 w-5 object-contain"
+                className="h-10 w-10 object-contain"
               />
             </Link>
             <ProjectSwitcher />
@@ -45,11 +45,15 @@ export const AppSidebarHeader = () => {
             to={defaultRoute}
             className={cn(buttonVariants({ variant: 'ghost' }))}
           >
-            <img
-              src={branding.logos.fullLogoUrl}
-              alt={t('home')}
-              className="object-contain w-40"
-            />
+            {branding.logos.fullLogoUrl ? (
+              <img
+                src={branding.logos.fullLogoUrl}
+                alt={t('home')}
+                className="object-contain w-64 max-h-16"
+              />
+            ) : (
+              <span className="font-semibold text-lg">{branding.websiteName}</span>
+            )}
           </Link>
         )}
       </SidebarMenu>
