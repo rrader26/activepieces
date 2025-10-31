@@ -6,16 +6,6 @@ import { StatusCodes } from 'http-status-codes'
 import { subscriptionCheckoutService } from './subscription-checkout-service'
 import { subscriptionPlanService } from './subscription-plan-service'
 
-interface FastifyRequest {
-    principal: {
-        id: string
-        platform: {
-            id: string
-        }
-    }
-    log: any
-}
-
 const CreateCheckoutSessionRequestSchema = Type.Object({
     subscriptionPlanId: Type.String(),
     billingCycle: Type.Union([Type.Literal('monthly'), Type.Literal('annual')]),
@@ -60,7 +50,7 @@ export const subscriptionBillingController: FastifyPluginAsyncTypebox = async (a
                 }),
             },
         },
-    }, async (request: FastifyRequest, reply) => {
+    }, async (request, reply) => {
         const userId = request.principal.id
         const platformId = request.principal.platform.id
 
@@ -84,7 +74,7 @@ export const subscriptionBillingController: FastifyPluginAsyncTypebox = async (a
                 }),
             },
         },
-    }, async (request: FastifyRequest, reply) => {
+    }, async (request, reply) => {
         const userId = request.principal.id
         const platformId = request.principal.platform.id
 

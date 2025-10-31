@@ -13,8 +13,17 @@ import {
 import { PlatformPlan, PlatformBillingInformation } from '@activepieces/shared';
 
 export const platformBillingApi = {
-  getSubscriptionInfo() {
-    return api.get<PlatformBillingInformation>('/v1/platform-billing/info');
+  async getSubscriptionInfo() {
+    try {
+      // Try custom subscription billing info first (works in all editions)
+      return await api.get<PlatformBillingInformation>('/v1/subscription-plans/billing-info');
+    } catch (error: any) {
+      // Fallback to EE endpoint if available
+      if (error?.response?.status !== 404) {
+        throw error;
+      }
+      return await api.get<PlatformBillingInformation>('/v1/platform-billing/info');
+    }
   },
   getPortalLink() {
     return api.post<string>('/v1/platform-billing/portal');

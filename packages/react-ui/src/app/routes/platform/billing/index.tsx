@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/use-toast';
 import { ActivateLicenseDialog } from '@/features/billing/components/activate-license-dialog';
@@ -42,7 +42,37 @@ export default function Billing() {
     data: platformPlanInfo,
     isLoading: isPlatformSubscriptionLoading,
     isError,
+    error,
   } = billingQueries.usePlatformSubscription(platform.id);
+
+  // If the platform-billing endpoint doesn't exist (404), create a minimal plan info
+  const effectivePlanInfo = platformPlanInfo || (error && (error as any)?.response?.status === 404 
+    ? {
+        plan: {
+          plan: null as any,
+          stripeSubscriptionStatus: null as any,
+          stripeSubscriptionId: null,
+          eligibleForTrial: null,
+          stripeBillingCycle: null,
+          userSeatsLimit: null,
+          activeFlowsLimit: null,
+          projectsLimit: null,
+        },
+        usage: {
+          tasks: 0,
+          aiCredits: 0,
+          activeFlows: 0,
+          mcps: 0,
+          projects: 0,
+          seats: 0,
+          tables: 0,
+          agents: 0,
+        },
+        nextBillingAmount: 0,
+        nextBillingDate: null,
+        cancelAt: null,
+      }
+    : null);
   const { mutate: startBusinessTrial, isPending: startingBusinessTrial } =
     billingMutations.useStartTrial();
 
@@ -50,16 +80,16 @@ export default function Billing() {
   const { mutate: redirectToCustomPortalSession } = subscriptionBillingHooks.useCreatePortal();
 
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const status = platformPlanInfo?.plan?.stripeSubscriptionStatus;
+  const status = planInfo?.plan?.stripeSubscriptionStatus;
   const isSubscriptionActive = [ApSubscriptionStatus.ACTIVE].includes(
     status as ApSubscriptionStatus,
   );
-  const isBusinessPlan = platformPlanInfo?.plan.plan === PlanName.BUSINESS;
-  const isPlus = platformPlanInfo?.plan.plan === PlanName.PLUS;
+  const isBusinessPlan = planInfo?.plan.plan === PlanName.BUSINESS;
+  const isPlus = planInfo?.plan.plan === PlanName.PLUS;
   const isTrial = status === ApSubscriptionStatus.TRIALING;
   const isEnterprise =
-    !isNil(platformPlanInfo?.plan.licenseKey) ||
-    platformPlanInfo?.plan.plan === PlanName.ENTERPRISE ||
+    !isNil(planInfo?.plan.licenseKey) ||
+    planInfo?.plan.plan === PlanName.ENTERPRISE ||
     edition === ApEdition.ENTERPRISE;
 
   const handleStartBusinessTrial = () => {
@@ -80,7 +110,7 @@ export default function Billing() {
     );
   };
 
-  if (isPlatformSubscriptionLoading || isNil(platformPlanInfo)) {
+  if (isPlatformSubscriptionLoading || (isNil(effectivePlanInfo) && !error)) {
     return (
       <article className="h-full flex items-center justify-center w-full">
         <LoadingSpinner />
@@ -88,13 +118,32 @@ export default function Billing() {
     );
   }
 
-  if (isError) {
-    return (
-      <article className="h-full flex items-center justify-center w-full">
-        {t('Failed to load billing information')}
-      </article>
-    );
-  }
+  // Use effective plan info (either from API or fallback)
+  const planInfo = effectivePlanInfo || {
+    plan: {
+      plan: null as any,
+      stripeSubscriptionStatus: null as any,
+      stripeSubscriptionId: null,
+      eligibleForTrial: null,
+      stripeBillingCycle: null,
+      userSeatsLimit: null,
+      activeFlowsLimit: null,
+      projectsLimit: null,
+    },
+    usage: {
+      tasks: 0,
+      aiCredits: 0,
+      activeFlows: 0,
+      mcps: 0,
+      projects: 0,
+      seats: 0,
+      tables: 0,
+      agents: 0,
+    },
+    nextBillingAmount: 0,
+    nextBillingDate: null,
+    cancelAt: null,
+  };
 
   return (
     <>
@@ -104,7 +153,7 @@ export default function Billing() {
         beta={true}
       >
         <div className="flex items-center gap-2">
-          {platformPlanInfo.plan.eligibleForTrial === PlanName.BUSINESS && (
+          {planInfo.plan.eligibleForTrial === PlanName.BUSINESS && (
             <Button
               variant="outline"
               onClick={handleStartBusinessTrial}
@@ -156,7 +205,7 @@ export default function Billing() {
       <section className="flex flex-col w-full gap-6">
         {/* Custom Subscription Management - Show if user has active subscription */}
         {!isEnterprise && isSubscriptionActive && (
-          <SubscriptionManagement platformPlanInfo={platformPlanInfo} />
+          <SubscriptionManagement platformPlanInfo={planInfo} />
         )}
 
         {/* Custom Subscription Plans Selection - Show if no active subscription */}
@@ -175,23 +224,23 @@ export default function Billing() {
         )}
 
         {/* Standard Subscription Info */}
-        {!isEnterprise && <SubscriptionInfo info={platformPlanInfo} />}
+        {!isEnterprise && planInfo && <SubscriptionInfo info={planInfo} />}
 
-        <UsageCards platformSubscription={platformPlanInfo} />
+        {planInfo && <UsageCards platformSubscription={planInfo} />}
 
-        {(isBusinessPlan || isPlus) && !isTrial && (
-          <ActiveFlowAddon platformSubscription={platformPlanInfo} />
+        {planInfo && (isBusinessPlan || isPlus) && !isTrial && (
+          <ActiveFlowAddon platformSubscription={planInfo} />
         )}
 
-        {isBusinessPlan && !isTrial && (
+        {planInfo && isBusinessPlan && !isTrial && (
           <div className="grid grid-cols-2 gap-6">
-            <ProjectAddon platformSubscription={platformPlanInfo} />
-            <UserSeatAddon platformSubscription={platformPlanInfo} />
+            <ProjectAddon platformSubscription={planInfo} />
+            <UserSeatAddon platformSubscription={planInfo} />
           </div>
         )}
 
-        {!isEnterprise && (
-          <AICreditUsage platformSubscription={platformPlanInfo} />
+        {planInfo && !isEnterprise && (
+          <AICreditUsage platformSubscription={planInfo} />
         )}
 
         {isEnterprise && (

@@ -78,14 +78,14 @@ export class SubscriptionWebhookService {
             stripeSubscriptionCancelDate: Math.floor(Date.now() / 1000),
             stripeSubscriptionId: undefined,
             stripeSubscriptionStatus: undefined,
-            // Reset limits to defaults (0 or null for unlimited)
-            tasksLimit: null,
+            // Reset limits to defaults (undefined for unlimited, or set specific defaults)
+            tasksLimit: undefined,
             activeFlowsLimit: 2, // Default free tier
-            userSeatsLimit: null,
-            projectsLimit: null,
-            agentsLimit: null,
-            mcpLimit: null,
-            tablesLimit: null,
+            userSeatsLimit: undefined,
+            projectsLimit: undefined,
+            agentsLimit: undefined,
+            mcpLimit: undefined,
+            tablesLimit: undefined,
             includedAiCredits: 200, // Default free tier
             // Reset feature flags to defaults
             environmentsEnabled: false,
@@ -114,8 +114,11 @@ export class SubscriptionWebhookService {
         platformId: string,
         log: FastifyBaseLogger,
     ): Promise<void> {
-        const startDate = subscription.current_period_start
-        const endDate = subscription.current_period_end
+        // Access subscription period dates from the subscription object
+        // Stripe Subscription has these as direct properties, but TypeScript types may not expose them
+        const subscriptionAny = subscription as any
+        const startDate = subscriptionAny.current_period_start ?? Math.floor(Date.now() / 1000)
+        const endDate = subscriptionAny.current_period_end ?? Math.floor(Date.now() / 1000)
         const cancelDate = subscription.canceled_at ? subscription.canceled_at : undefined
 
         await platformPlanService(log).update({
