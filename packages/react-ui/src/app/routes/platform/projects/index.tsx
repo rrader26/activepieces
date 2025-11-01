@@ -25,7 +25,6 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/use-toast';
 import { EditProjectDialog } from '@/features/projects/components/edit-project-dialog';
-import { platformHooks } from '@/hooks/platform-hooks';
 import { projectHooks } from '@/hooks/project-hooks';
 import { projectApi } from '@/lib/project-api';
 import { formatUtils, validationUtils } from '@/lib/utils';
@@ -39,16 +38,13 @@ const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={t('Name')} />
     ),
-    cell: ({ row }) => {
-      const locked = row.original.plan.locked;
-
-      return (
-        <div className="text-left flex items-center justify-start ">
-          {locked && <Lock className="size-3 mr-1.5" strokeWidth={2.5} />}
-          {row.original.displayName}
-        </div>
-      );
-    },
+      cell: ({ row }) => {
+        return (
+          <div className="text-left flex items-center justify-start ">
+            {row.original.displayName}
+          </div>
+        );
+      },
   },
   {
     accessorKey: 'tasks',
@@ -139,12 +135,10 @@ const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
 ];
 
 export default function ProjectsPage() {
-  const { platform } = platformHooks.useCurrentPlatform();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { setCurrentProject } = projectHooks.useCurrentProject();
   const navigate = useNavigate();
-  const isEnabled = platform.plan.manageProjectsEnabled;
   const { data: currentProject } = projectHooks.useCurrentProject();
 
   const [searchParams] = useSearchParams();
@@ -367,8 +361,7 @@ export default function ProjectsPage() {
                   e.preventDefault();
                   setEditDialogInitialValues({
                     projectName: row.displayName,
-                    tasks: row.plan?.tasks?.toString() ?? '',
-                    aiCredits: row.plan?.aiCredits?.toString() ?? '',
+                    externalId: row.externalId ?? undefined,
                   });
                   setEditDialogProjectId(row.id);
                   setEditDialogOpen(true);
@@ -385,64 +378,54 @@ export default function ProjectsPage() {
   ];
 
   return (
-    <LockedFeatureGuard
-      featureKey="PROJECTS"
-      locked={!isEnabled}
-      lockTitle={t('Unlock Projects')}
-      lockDescription={t(
-        'Orchestrate your automation teams across projects with their own flows, connections and usage quotas',
-      )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/projects.mp4"
-    >
-      <div className="flex flex-col w-full">
-        <DashboardPageHeader
-          title={t('Projects')}
-          description={t('Manage your automation projects')}
-        >
-          <NewProjectDialog onCreate={() => refetch()}>
-            <Button
-              size="sm"
-              className="flex items-center justify-center gap-2"
-            >
-              <Plus className="size-4" />
-              {t('New Project')}
-            </Button>
-          </NewProjectDialog>
-        </DashboardPageHeader>
-        <DataTable
-          emptyStateTextTitle={t('No projects found')}
-          emptyStateTextDescription={t(
-            'Start by creating projects to manage your automation teams',
-          )}
-          emptyStateIcon={<Package className="size-14" />}
-          onRowClick={async (project) => {
-            await setCurrentProject(queryClient, project);
-            navigate('/');
-          }}
-          filters={[
-            {
-              type: 'input',
-              title: t('Name'),
-              accessorKey: 'displayName',
-              icon: CheckIcon,
-            },
-          ]}
-          columns={columnsWithCheckbox}
-          page={data}
-          isLoading={isLoading}
-          bulkActions={bulkActions}
-          actions={actions}
-        />
-        <EditProjectDialog
-          open={editDialogOpen}
-          onClose={() => {
-            setEditDialogOpen(false);
-            refetch();
-          }}
-          initialValues={editDialogInitialValues}
-          projectId={editDialogProjectId}
-        />
-      </div>
-    </LockedFeatureGuard>
+    <div className="flex flex-col w-full">
+      <DashboardPageHeader
+        title={t('Projects')}
+        description={t('Manage your automation projects')}
+      >
+        <NewProjectDialog onCreate={() => refetch()}>
+          <Button
+            size="sm"
+            className="flex items-center justify-center gap-2"
+          >
+            <Plus className="size-4" />
+            {t('New Project')}
+          </Button>
+        </NewProjectDialog>
+      </DashboardPageHeader>
+      <DataTable
+        emptyStateTextTitle={t('No projects found')}
+        emptyStateTextDescription={t(
+          'Start by creating projects to manage your automation teams',
+        )}
+        emptyStateIcon={<Package className="size-14" />}
+        onRowClick={async (project) => {
+          await setCurrentProject(queryClient, project);
+          navigate('/');
+        }}
+        filters={[
+          {
+            type: 'input',
+            title: t('Name'),
+            accessorKey: 'displayName',
+            icon: CheckIcon,
+          },
+        ]}
+        columns={columnsWithCheckbox}
+        page={data}
+        isLoading={isLoading}
+        bulkActions={bulkActions}
+        actions={actions}
+      />
+      <EditProjectDialog
+        open={editDialogOpen}
+        onClose={() => {
+          setEditDialogOpen(false);
+          refetch();
+        }}
+        initialValues={editDialogInitialValues}
+        projectId={editDialogProjectId}
+      />
+    </div>
   );
 }
