@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { LoadingSpinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/use-toast';
 import { subscriptionBillingHooks } from '../lib/subscription-billing-hooks';
-import { ApSubscriptionStatus } from '@activepieces/ee-shared';
+import { SubscriptionStatus } from '../lib/subscription-types';
 import { PlatformBillingInformation } from '@activepieces/shared';
 
 interface SubscriptionManagementProps {
@@ -19,7 +19,7 @@ interface SubscriptionManagementProps {
 export const SubscriptionManagement = ({ platformPlanInfo }: SubscriptionManagementProps) => {
   const { mutate: createPortalSession, isPending: isLoadingPortal } = subscriptionBillingHooks.useCreatePortal();
   const status = platformPlanInfo?.plan?.stripeSubscriptionStatus;
-  const isSubscriptionActive = status === ApSubscriptionStatus.ACTIVE;
+  const isSubscriptionActive = status === SubscriptionStatus.ACTIVE;
   const hasSubscription = platformPlanInfo?.plan?.stripeSubscriptionId;
 
   const formatPrice = (cents: number) => {
@@ -72,18 +72,18 @@ export const SubscriptionManagement = ({ platformPlanInfo }: SubscriptionManagem
                 variant={
                   isSubscriptionActive
                     ? 'success'
-                    : status === ApSubscriptionStatus.TRIALING
+                    : status === SubscriptionStatus.TRIALING
                       ? 'outline'
-                      : status === ApSubscriptionStatus.CANCELED
+                      : status === SubscriptionStatus.CANCELED
                         ? 'destructive'
                         : 'outline'
                 }
               >
                 {isSubscriptionActive
                   ? t('Active')
-                  : status === ApSubscriptionStatus.TRIALING
+                  : status === SubscriptionStatus.TRIALING
                     ? t('Trial')
-                    : status === ApSubscriptionStatus.CANCELED
+                    : status === SubscriptionStatus.CANCELED
                       ? t('Canceled')
                       : t('Inactive')}
               </Badge>

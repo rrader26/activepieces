@@ -28,7 +28,8 @@ import {
 } from '@/features/billing/lib/billing-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { ApSubscriptionStatus, PlanName } from '@activepieces/ee-shared';
+import { PlanName } from '@activepieces/ee-shared';
+import { SubscriptionStatus } from '@/features/subscription-plans/lib/subscription-types';
 import { ApEdition, ApFlagId, isNil, PlatformBillingInformation } from '@activepieces/shared';
 
 export default function Billing() {
@@ -145,12 +146,12 @@ export default function Billing() {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const status = planInfo?.plan?.stripeSubscriptionStatus;
   const isSubscriptionActive = [
-    ApSubscriptionStatus.ACTIVE,
-    ApSubscriptionStatus.TRIALING,
-  ].includes(status as ApSubscriptionStatus);
+    SubscriptionStatus.ACTIVE,
+    SubscriptionStatus.TRIALING,
+  ].includes(status as SubscriptionStatus);
   const isBusinessPlan = planInfo?.plan.plan === PlanName.BUSINESS;
   const isPlus = planInfo?.plan.plan === PlanName.PLUS;
-  const isTrial = status === ApSubscriptionStatus.TRIALING;
+  const isTrial = status === SubscriptionStatus.TRIALING;
   const isEnterprise =
     !isNil((planInfo?.plan as any)?.licenseKey) ||
     planInfo?.plan.plan === PlanName.ENTERPRISE ||
