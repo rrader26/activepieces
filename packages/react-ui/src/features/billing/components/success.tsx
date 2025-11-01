@@ -5,13 +5,38 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
+import { subscriptionBillingHooks } from '@/features/subscription-plans/lib/subscription-billing-hooks';
+import { toast } from '@/components/ui/use-toast';
 
 export const Success = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [countdown, setCountdown] = useState(5);
+  const { mutate: syncCheckoutSession, isPending: isSyncing } = subscriptionBillingHooks.useSyncCheckoutSession();
 
   const action = searchParams.get('action') || '';
+  const sessionId = searchParams.get('session_id');
+
+  // Auto-sync subscription when page loads with session_id
+  useEffect(() => {
+    if (sessionId) {
+      syncCheckoutSession(sessionId, {
+        onSuccess: (result) => {
+          if (result.success) {
+            toast({
+              title: t('Success'),
+              description: result.message || t('Subscription synced successfully'),
+            });
+          }
+        },
+        onError: (error: any) => {
+          // Don't show error toast on success page - user already knows checkout succeeded
+          // The sync might fail if webhook already processed it, which is fine
+          console.log('Checkout sync result:', error?.response?.data || error?.message);
+        },
+      });
+    }
+  }, [sessionId, syncCheckoutSession]);
 
   useEffect(() => {
     const timer = setInterval(() => {

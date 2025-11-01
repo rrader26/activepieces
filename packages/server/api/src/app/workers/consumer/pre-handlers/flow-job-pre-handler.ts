@@ -1,8 +1,11 @@
-import { ExecuteFlowJobData, FlowRunStatus, JobData } from '@activepieces/shared'
+import { ActivepiecesError, ApEdition, ErrorCode, ExecuteFlowJobData, FlowRunStatus, JobData } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { projectLimitsService } from '../../../ee/projects/project-plan/project-plan.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { flowVersionService } from '../../../flows/flow-version/flow-version.service'
+import { system } from '../../../helper/system/system'
+import { projectService } from '../../../project/project-service'
+import { SubscriptionLimitsHelper } from '../../../custom-features/subscription-plans/subscription-limits-helper'
 import { JobPreHandler, PreHandlerResult } from './index'
 
 export const flowJobPreHandler: JobPreHandler = {
@@ -15,7 +18,32 @@ export const flowJobPreHandler: JobPreHandler = {
             status: FlowRunStatus.RUNNING,
         })
 
-        const exceededLimit = await projectLimitsService(log).checkTasksExceededLimit(projectId)
+        // Check tasks limit using appropriate service based on edition
+        const edition = system.getEdition()
+        let exceededLimit = false
+        
+        if (edition === ApEdition.COMMUNITY) {
+            // Use custom subscription limits helper for COMMUNITY edition
+            try {
+                const platformId = await projectService.getPlatformId(projectId)
+                await SubscriptionLimitsHelper.checkTasksLimitOrThrow({
+                    platformId,
+                    additionalTasks: 1, // Check if adding 1 task would exceed limit
+                    log,
+                })
+            } catch (error: any) {
+                if (error instanceof ActivepiecesError && error.error?.code === ErrorCode.QUOTA_EXCEEDED) {
+                    exceededLimit = true
+                } else {
+                    // Re-throw unexpected errors
+                    throw error
+                }
+            }
+        } else {
+            // Use EE project limits service for CLOUD/ENTERPRISE editions
+            exceededLimit = await projectLimitsService(log).checkTasksExceededLimit(projectId)
+        }
+        
         if (exceededLimit) {
             await saveTriggerPayloadAndMarkQuotaExceeded(oneTimeJob, log)
             return {

@@ -29,5 +29,15 @@ export const subscriptionBillingApi = {
         const response = await api.post<{ url: string }>('/v1/subscription-plans/portal', {})
         return response.url
     },
+
+    async syncSubscription(): Promise<{ success: boolean; message: string }> {
+        return await api.post<{ success: boolean; message: string }>('/v1/subscription-plans/sync', {})
+    },
+
+    async syncCheckoutSession(sessionId: string): Promise<{ success: boolean; message: string }> {
+        return await api.post<{ success: boolean; message: string }>('/v1/subscription-plans/sync-checkout', {
+            sessionId,
+        })
+    },
 }
 

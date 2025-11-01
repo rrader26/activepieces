@@ -9,6 +9,9 @@ import { accessTokenManager } from '../authentication/lib/access-token-manager'
 import { repoFactory } from '../core/db/repo-factory'
 import { domainHelper } from '../ee/custom-domains/domain-helper'
 import { PlatformPlanHelper } from '../ee/platform/platform-plan/platform-plan-helper'
+import { SubscriptionLimitsHelper } from '../custom-features/subscription-plans/subscription-limits-helper'
+import { system } from '../helper/system/system'
+import { ApEdition } from '@activepieces/shared'
 import { buildPaginator } from '../helper/pagination/build-paginator'
 import { paginationHelper } from '../helper/pagination/pagination-utils'
 import { mcpService } from '../mcp/mcp-service'
@@ -20,11 +23,22 @@ export const agentRepo = repoFactory(AgentEntity)
 
 export const agentsService = (log: FastifyBaseLogger) => ({
     async create(params: CreateParams): Promise<PopulatedAgent> {
-        await PlatformPlanHelper.checkQuotaOrThrow({
-            platformId: params.platformId,
-            projectId: params.projectId,
-            metric: PlatformUsageMetric.AGENTS,
-        })
+        // Use custom subscription limits helper for COMMUNITY edition
+        const edition = system.getEdition()
+        if (edition === ApEdition.COMMUNITY) {
+            await SubscriptionLimitsHelper.checkQuotaOrThrow({
+                platformId: params.platformId,
+                projectId: params.projectId,
+                metric: PlatformUsageMetric.AGENTS,
+                log,
+            })
+        } else {
+            await PlatformPlanHelper.checkQuotaOrThrow({
+                platformId: params.platformId,
+                projectId: params.projectId,
+                metric: PlatformUsageMetric.AGENTS,
+            })
+        }
         const mcp = await mcpService(log).create({
             name: params.displayName,
             projectId: params.projectId,

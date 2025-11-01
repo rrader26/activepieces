@@ -4,7 +4,6 @@ import { Check, Lock } from 'lucide-react';
 import { StatusIconWithText } from '@/components/ui/status-icon-with-text';
 import {
   PlatformPlanLimits,
-  PlatformWithoutSensitiveData,
 } from '@activepieces/shared';
 
 const LICENSE_PROPS_MAP = {
@@ -12,10 +11,17 @@ const LICENSE_PROPS_MAP = {
     label: 'Agents',
     description: 'AI assistants that can help automate tasks and workflows',
   },
-  environmentsEnabled: {
-    label: 'Team Collaboration via Git',
-    description:
-      'Work together on projects with version control and team features',
+  mcpsEnabled: {
+    label: 'MCP Servers',
+    description: 'Connect to Model Context Protocol servers for enhanced AI capabilities',
+  },
+  tablesEnabled: {
+    label: 'Tables',
+    description: 'Create and manage data tables for your workflows',
+  },
+  todosEnabled: {
+    label: 'Todos',
+    description: 'Create and manage task lists and todos',
   },
   analyticsEnabled: {
     label: 'Analytics',
@@ -24,10 +30,6 @@ const LICENSE_PROPS_MAP = {
   auditLogEnabled: {
     label: 'Audit Log',
     description: 'Track all changes and activities in your workspace',
-  },
-  embeddingEnabled: {
-    label: 'Embedding',
-    description: 'Add workflows directly into your website or application',
   },
   globalConnectionsEnabled: {
     label: 'Global Connections',
@@ -42,16 +44,8 @@ const LICENSE_PROPS_MAP = {
     description: 'Save and share workflow templates across your team',
   },
   customAppearanceEnabled: {
-    label: 'Brand Activepieces',
+    label: 'Site Branding',
     description: 'Customize the look and feel with your company branding',
-  },
-  manageProjectsEnabled: {
-    label: 'Manage Projects',
-    description: 'Organize workflows into separate projects and workspaces',
-  },
-  projectRolesEnabled: {
-    label: 'Project Roles',
-    description: 'Control who can view, edit, or manage different projects',
   },
   customDomainsEnabled: {
     label: 'Custom Domains',
@@ -72,21 +66,21 @@ const LICENSE_PROPS_MAP = {
 };
 
 export const FeatureStatus = ({
-  platform,
+  platformPlan,
 }: {
-  platform: PlatformWithoutSensitiveData;
+  platformPlan: PlatformPlanLimits;
 }) => {
   return (
     <div className="grid grid-cols-3 gap-3">
       {Object.entries(LICENSE_PROPS_MAP)
         .sort(([aKey], [bKey]) => {
-          const aEnabled = platform?.plan?.[aKey as keyof PlatformPlanLimits];
-          const bEnabled = platform?.plan?.[bKey as keyof PlatformPlanLimits];
+          const aEnabled = platformPlan?.[aKey as keyof PlatformPlanLimits];
+          const bEnabled = platformPlan?.[bKey as keyof PlatformPlanLimits];
           return (aEnabled ? 0 : 1) - (bEnabled ? 0 : 1);
         })
         .map(([key, value]) => {
           const featureEnabled =
-            platform?.plan?.[key as keyof PlatformPlanLimits];
+            platformPlan?.[key as keyof PlatformPlanLimits];
           return (
             <div
               key={key}

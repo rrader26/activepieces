@@ -18,15 +18,21 @@ export const flagController: FastifyPluginAsyncTypebox = async (app) => {
             logLevel: 'silent',
         },
         async (request: FastifyRequest) => {
-            const flags = await flagService.getAll()
-            const flagsMap: Record<string, string | boolean | number | Record<string, unknown>> = flags.reduce(
-                (map, flag) => ({ ...map, [flag.id as string]: flag.value }),
-                {},
-            )
-            return flagHooks.get().modify({
-                flags: flagsMap,
-                request,
-            })
+            try {
+                const flags = await flagService.getAll()
+                const flagsMap: Record<string, string | boolean | number | Record<string, unknown>> = flags.reduce(
+                    (map, flag) => ({ ...map, [flag.id as string]: flag.value }),
+                    {},
+                )
+                return await flagHooks.get().modify({
+                    flags: flagsMap,
+                    request,
+                })
+            } catch (error) {
+                request.log.error(error, 'Error fetching flags')
+                // Return default flags on error to prevent app crash
+                return {}
+            }
         },
     )
     

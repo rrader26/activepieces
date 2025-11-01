@@ -13,6 +13,9 @@ export interface CreateSubscriptionPlanRequest {
     isDefault?: boolean
     monthlyPrice: number // in cents
     annualPrice: number // in cents
+    stripeProductId?: string
+    stripeMonthlyPriceId?: string
+    stripeAnnualPriceId?: string
     features: SubscriptionPlanFeatures
     displayOrder?: number
     trialDays?: number
@@ -20,8 +23,6 @@ export interface CreateSubscriptionPlanRequest {
 
 export interface UpdateSubscriptionPlanRequest extends Partial<CreateSubscriptionPlanRequest> {
     id: string
-    stripeMonthlyPriceId?: string
-    stripeAnnualPriceId?: string
 }
 
 const subscriptionPlanRepo = repoFactory(SubscriptionPlanEntity)
@@ -45,13 +46,14 @@ export class SubscriptionPlanService {
             await repo.update({ isDefault: true }, { isDefault: false })
         }
 
-        // Create Stripe product and prices
-        let stripeProductId: string | undefined
-        let stripeMonthlyPriceId: string | undefined
-        let stripeAnnualPriceId: string | undefined
+        // Use provided Stripe IDs or create new ones
+        let stripeProductId: string | undefined = request.stripeProductId
+        let stripeMonthlyPriceId: string | undefined = request.stripeMonthlyPriceId
+        let stripeAnnualPriceId: string | undefined = request.stripeAnnualPriceId
 
         const stripe = this.getStripe()
-        if (stripe) {
+        // Only create Stripe products/prices if not manually provided and Stripe is configured
+        if (stripe && !stripeProductId) {
             try {
                 // Create Stripe product
                 const product = await stripe.products.create({
@@ -60,8 +62,8 @@ export class SubscriptionPlanService {
                 })
                 stripeProductId = product.id
 
-                // Create monthly price if > 0
-                if (request.monthlyPrice > 0) {
+                // Create monthly price if not provided and price > 0
+                if (!stripeMonthlyPriceId && request.monthlyPrice > 0) {
                     const monthlyPrice = await stripe.prices.create({
                         product: product.id,
                         unit_amount: request.monthlyPrice,
@@ -73,8 +75,8 @@ export class SubscriptionPlanService {
                     stripeMonthlyPriceId = monthlyPrice.id
                 }
 
-                // Create annual price if > 0
-                if (request.annualPrice > 0) {
+                // Create annual price if not provided and price > 0
+                if (!stripeAnnualPriceId && request.annualPrice > 0) {
                     const annualPrice = await stripe.prices.create({
                         product: product.id,
                         unit_amount: request.annualPrice,
@@ -118,11 +120,14 @@ export class SubscriptionPlanService {
             await repo.update({ isDefault: true }, { isDefault: false })
         }
 
-        // Update Stripe product if name/description changed
+        // Use provided Stripe IDs or update/create as needed
         const stripe = this.getStripe()
-        if (stripe && plan.stripeProductId && (request.name || request.description !== undefined)) {
+        const finalStripeProductId = request.stripeProductId ?? plan.stripeProductId
+        
+        // Update Stripe product if name/description changed and product ID exists
+        if (stripe && finalStripeProductId && (request.name || request.description !== undefined)) {
             try {
-                await stripe.products.update(plan.stripeProductId, {
+                await stripe.products.update(finalStripeProductId, {
                     name: request.name ?? plan.name,
                     description: request.description ?? plan.description ?? undefined,
                     active: request.isActive ?? plan.isActive,
@@ -132,41 +137,45 @@ export class SubscriptionPlanService {
             }
         }
 
-        // Update prices if they changed
-        if (stripe && plan.stripeProductId) {
+        // Handle price updates - only create new prices if manually provided IDs are not set
+        let finalMonthlyPriceId = request.stripeMonthlyPriceId ?? plan.stripeMonthlyPriceId
+        let finalAnnualPriceId = request.stripeAnnualPriceId ?? plan.stripeAnnualPriceId
+        
+        if (stripe && finalStripeProductId) {
             try {
-                // Archive old prices and create new ones if prices changed
-                if (request.monthlyPrice !== undefined && request.monthlyPrice !== plan.monthlyPrice) {
+                // Update monthly price if price changed and no manual ID provided
+                if (request.monthlyPrice !== undefined && request.monthlyPrice !== plan.monthlyPrice && !request.stripeMonthlyPriceId) {
                     if (plan.stripeMonthlyPriceId) {
                         await stripe.prices.update(plan.stripeMonthlyPriceId, { active: false })
                     }
                     if (request.monthlyPrice > 0) {
                         const monthlyPrice = await stripe.prices.create({
-                            product: plan.stripeProductId,
+                            product: finalStripeProductId,
                             unit_amount: request.monthlyPrice,
                             currency: 'usd',
                             recurring: { interval: 'month' },
                         })
-                        request.stripeMonthlyPriceId = monthlyPrice.id
+                        finalMonthlyPriceId = monthlyPrice.id
                     } else {
-                        request.stripeMonthlyPriceId = undefined
+                        finalMonthlyPriceId = undefined
                     }
                 }
 
-                if (request.annualPrice !== undefined && request.annualPrice !== plan.annualPrice) {
+                // Update annual price if price changed and no manual ID provided
+                if (request.annualPrice !== undefined && request.annualPrice !== plan.annualPrice && !request.stripeAnnualPriceId) {
                     if (plan.stripeAnnualPriceId) {
                         await stripe.prices.update(plan.stripeAnnualPriceId, { active: false })
                     }
                     if (request.annualPrice > 0) {
                         const annualPrice = await stripe.prices.create({
-                            product: plan.stripeProductId,
+                            product: finalStripeProductId,
                             unit_amount: request.annualPrice,
                             currency: 'usd',
                             recurring: { interval: 'year' },
                         })
-                        request.stripeAnnualPriceId = annualPrice.id
+                        finalAnnualPriceId = annualPrice.id
                     } else {
-                        request.stripeAnnualPriceId = undefined
+                        finalAnnualPriceId = undefined
                     }
                 }
             } catch (error) {
@@ -185,8 +194,9 @@ export class SubscriptionPlanService {
             features: request.features ?? plan.features,
             displayOrder: request.displayOrder ?? plan.displayOrder,
             trialDays: request.trialDays ?? plan.trialDays,
-            stripeMonthlyPriceId: request.stripeMonthlyPriceId ?? plan.stripeMonthlyPriceId,
-            stripeAnnualPriceId: request.stripeAnnualPriceId ?? plan.stripeAnnualPriceId,
+            stripeProductId: finalStripeProductId,
+            stripeMonthlyPriceId: finalMonthlyPriceId,
+            stripeAnnualPriceId: finalAnnualPriceId,
         })
 
         return await repo.save(plan)

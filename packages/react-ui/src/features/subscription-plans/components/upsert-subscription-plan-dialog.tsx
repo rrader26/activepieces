@@ -26,7 +26,6 @@ const featuresSchema = z.object({
     tasksLimit: z.number().nullable().optional(),
     activeFlowsLimit: z.number().nullable().optional(),
     userSeatsLimit: z.number().nullable().optional(),
-    projectsLimit: z.number().nullable().optional(),
     agentsLimit: z.number().nullable().optional(),
     mcpLimit: z.number().nullable().optional(),
     tablesLimit: z.number().nullable().optional(),
@@ -36,12 +35,10 @@ const featuresSchema = z.object({
     analyticsEnabled: z.boolean().optional(),
     showPoweredBy: z.boolean().optional(),
     auditLogEnabled: z.boolean().optional(),
-    embeddingEnabled: z.boolean().optional(),
     managePiecesEnabled: z.boolean().optional(),
     manageTemplatesEnabled: z.boolean().optional(),
     customAppearanceEnabled: z.boolean().optional(),
     manageProjectsEnabled: z.boolean().optional(),
-    projectRolesEnabled: z.boolean().optional(),
     customDomainsEnabled: z.boolean().optional(),
     globalConnectionsEnabled: z.boolean().optional(),
     customRolesEnabled: z.boolean().optional(),
@@ -60,6 +57,9 @@ const subscriptionPlanSchema = z.object({
     isDefault: z.boolean().default(false),
     monthlyPrice: z.number().min(0, t('Price must be non-negative')),
     annualPrice: z.number().min(0, t('Price must be non-negative')),
+    stripeProductId: z.string().optional(),
+    stripeMonthlyPriceId: z.string().optional(),
+    stripeAnnualPriceId: z.string().optional(),
     features: featuresSchema,
     displayOrder: z.number().optional(),
     trialDays: z.number().min(0).optional(),
@@ -93,6 +93,9 @@ export const UpsertSubscriptionPlanDialog = ({
             isDefault: initialData?.isDefault ?? false,
             monthlyPrice: initialData?.monthlyPrice ? initialData.monthlyPrice / 100 : 0, // Convert cents to dollars
             annualPrice: initialData?.annualPrice ? initialData.annualPrice / 100 : 0, // Convert cents to dollars
+            stripeProductId: initialData?.stripeProductId || '',
+            stripeMonthlyPriceId: initialData?.stripeMonthlyPriceId || '',
+            stripeAnnualPriceId: initialData?.stripeAnnualPriceId || '',
             features: initialData?.features || {},
             displayOrder: initialData?.displayOrder,
             trialDays: initialData?.trialDays,
@@ -108,6 +111,9 @@ export const UpsertSubscriptionPlanDialog = ({
                 isDefault: initialData.isDefault,
                 monthlyPrice: initialData.monthlyPrice / 100,
                 annualPrice: initialData.annualPrice / 100,
+                stripeProductId: initialData.stripeProductId || '',
+                stripeMonthlyPriceId: initialData.stripeMonthlyPriceId || '',
+                stripeAnnualPriceId: initialData.stripeAnnualPriceId || '',
                 features: initialData.features || {},
                 displayOrder: initialData.displayOrder,
                 trialDays: initialData.trialDays,
@@ -120,6 +126,9 @@ export const UpsertSubscriptionPlanDialog = ({
                 isDefault: false,
                 monthlyPrice: 0,
                 annualPrice: 0,
+                stripeProductId: '',
+                stripeMonthlyPriceId: '',
+                stripeAnnualPriceId: '',
                 features: {},
                 displayOrder: undefined,
                 trialDays: undefined,
@@ -129,13 +138,20 @@ export const UpsertSubscriptionPlanDialog = ({
 
     const onSubmit = async (data: SubscriptionPlanFormData) => {
         try {
-            const request: CreateSubscriptionPlanRequest = {
+            const request: CreateSubscriptionPlanRequest & { 
+                stripeProductId?: string
+                stripeMonthlyPriceId?: string
+                stripeAnnualPriceId?: string
+            } = {
                 name: data.name,
                 description: data.description || undefined,
                 isActive: data.isActive,
                 isDefault: data.isDefault,
                 monthlyPrice: Math.round(data.monthlyPrice * 100), // Convert dollars to cents
                 annualPrice: Math.round(data.annualPrice * 100), // Convert dollars to cents
+                stripeProductId: data.stripeProductId || undefined,
+                stripeMonthlyPriceId: data.stripeMonthlyPriceId || undefined,
+                stripeAnnualPriceId: data.stripeAnnualPriceId || undefined,
                 features: data.features as SubscriptionPlanFeatures,
                 displayOrder: data.displayOrder,
                 trialDays: data.trialDays,
@@ -260,6 +276,57 @@ export const UpsertSubscriptionPlanDialog = ({
                     <Separator />
 
                     <div className="space-y-4">
+                        <h3 className="text-lg font-medium">{t('Stripe Configuration')}</h3>
+                        <p className="text-sm text-muted-foreground">
+                            {t('Stripe product and price IDs. These are created automatically, but can be manually set if needed.')}
+                        </p>
+                        <div className="grid grid-cols-1 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="stripeProductId">{t('Stripe Product ID')}</Label>
+                                <Input
+                                    id="stripeProductId"
+                                    {...form.register('stripeProductId')}
+                                    placeholder={t('prod_...')}
+                                    className="font-mono"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {t('Stripe product ID (created automatically when plan is saved)')}
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="stripeMonthlyPriceId">{t('Stripe Monthly Price ID')}</Label>
+                                    <Input
+                                        id="stripeMonthlyPriceId"
+                                        {...form.register('stripeMonthlyPriceId')}
+                                        placeholder={t('price_...')}
+                                        className="font-mono"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        {t('Monthly subscription price ID')}
+                                    </p>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label htmlFor="stripeAnnualPriceId">{t('Stripe Annual Price ID')}</Label>
+                                    <Input
+                                        id="stripeAnnualPriceId"
+                                        {...form.register('stripeAnnualPriceId')}
+                                        placeholder={t('price_...')}
+                                        className="font-mono"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        {t('Annual subscription price ID')}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-4">
                         <h3 className="text-lg font-medium">{t('Features & Limits')}</h3>
                         
                         <div className="grid grid-cols-2 gap-4">
@@ -289,16 +356,6 @@ export const UpsertSubscriptionPlanDialog = ({
                                     id="userSeatsLimit"
                                     type="number"
                                     {...form.register('features.userSeatsLimit', { valueAsNumber: true })}
-                                    placeholder={t('Leave empty for unlimited')}
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="projectsLimit">{t('Projects Limit')}</Label>
-                                <Input
-                                    id="projectsLimit"
-                                    type="number"
-                                    {...form.register('features.projectsLimit', { valueAsNumber: true })}
                                     placeholder={t('Leave empty for unlimited')}
                                 />
                             </div>
@@ -354,12 +411,10 @@ export const UpsertSubscriptionPlanDialog = ({
                                 { key: 'environmentsEnabled', label: t('Environments') },
                                 { key: 'analyticsEnabled', label: t('Analytics') },
                                 { key: 'auditLogEnabled', label: t('Audit Log') },
-                                { key: 'embeddingEnabled', label: t('Embedding') },
                                 { key: 'managePiecesEnabled', label: t('Manage Pieces') },
                                 { key: 'manageTemplatesEnabled', label: t('Manage Templates') },
                                 { key: 'customAppearanceEnabled', label: t('Custom Appearance') },
                                 { key: 'manageProjectsEnabled', label: t('Manage Projects') },
-                                { key: 'projectRolesEnabled', label: t('Project Roles') },
                                 { key: 'customDomainsEnabled', label: t('Custom Domains') },
                                 { key: 'globalConnectionsEnabled', label: t('Global Connections') },
                                 { key: 'customRolesEnabled', label: t('Custom Roles') },

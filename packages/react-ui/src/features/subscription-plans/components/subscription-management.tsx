@@ -37,9 +37,13 @@ export const SubscriptionManagement = ({ platformPlanInfo }: SubscriptionManagem
         window.open(url, '_blank');
       },
       onError: (error: any) => {
+        const errorMessage = error?.response?.data?.error 
+          || error?.response?.data?.message
+          || error?.message 
+          || t('Failed to open billing portal');
         toast({
           title: t('Error'),
-          description: error.message || t('Failed to open billing portal'),
+          description: errorMessage,
           variant: 'destructive',
         });
       },

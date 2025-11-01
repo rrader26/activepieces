@@ -88,7 +88,7 @@ export const LicenseKey = ({
           <h3 className="text-base font-semibold mb-4">
             {t('Enabled Features')}
           </h3>
-          <FeatureStatus platform={platform} />
+          <FeatureStatus platformPlan={platform.plan} />
         </div>
       </CardContent>
     </Card>

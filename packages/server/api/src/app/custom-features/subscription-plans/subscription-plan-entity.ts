@@ -9,7 +9,6 @@ export interface SubscriptionPlanFeatures {
     tasksLimit?: number | null
     activeFlowsLimit?: number | null
     userSeatsLimit?: number | null
-    projectsLimit?: number | null
     agentsLimit?: number | null
     mcpLimit?: number | null
     tablesLimit?: number | null
@@ -21,12 +20,10 @@ export interface SubscriptionPlanFeatures {
     analyticsEnabled?: boolean
     showPoweredBy?: boolean
     auditLogEnabled?: boolean
-    embeddingEnabled?: boolean
     managePiecesEnabled?: boolean
     manageTemplatesEnabled?: boolean
     customAppearanceEnabled?: boolean
     manageProjectsEnabled?: boolean
-    projectRolesEnabled?: boolean
     customDomainsEnabled?: boolean
     globalConnectionsEnabled?: boolean
     customRolesEnabled?: boolean

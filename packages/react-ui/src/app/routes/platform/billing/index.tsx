@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/use-toast';
 import { ActivateLicenseDialog } from '@/features/billing/components/activate-license-dialog';
@@ -19,7 +19,7 @@ import { SubscriptionInfo } from '@/features/billing/components/subscription-inf
 import { useManagePlanDialogStore } from '@/features/billing/components/upgrade-dialog/store';
 import { UsageCards } from '@/features/billing/components/usage-cards';
 import { UserSeatAddon } from '@/features/billing/components/user-seat-addon';
-import { SubscriptionPlansSelection } from '@/features/subscription-plans/components/subscription-plans-selection';
+import { SubscriptionPlansDialog } from '@/features/subscription-plans/components/subscription-plans-dialog';
 import { SubscriptionManagement } from '@/features/subscription-plans/components/subscription-management';
 import { subscriptionBillingHooks } from '@/features/subscription-plans/lib/subscription-billing-hooks';
 import {
@@ -29,11 +29,12 @@ import {
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { ApSubscriptionStatus, PlanName } from '@activepieces/ee-shared';
-import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
+import { ApEdition, ApFlagId, isNil, PlatformBillingInformation } from '@activepieces/shared';
 
 export default function Billing() {
   const [isActivateLicenseKeyDialogOpen, setIsActivateLicenseKeyDialogOpen] =
     useState(false);
+  const [isSubscriptionPlansDialogOpen, setIsSubscriptionPlansDialogOpen] = useState(false);
   const { platform } = platformHooks.useCurrentPlatform();
   const openDialog = useManagePlanDialogStore((state) => state.openDialog);
   const navigate = useNavigate();
@@ -43,21 +44,63 @@ export default function Billing() {
     isLoading: isPlatformSubscriptionLoading,
     isError,
     error,
+    refetch: refetchBillingInfo,
   } = billingQueries.usePlatformSubscription(platform.id);
+
+  // Helper to create default PlatformPlan with all required fields
+  const createDefaultPlan = (platformId: string): PlatformBillingInformation['plan'] => ({
+    id: '',
+    created: new Date().toISOString(),
+    updated: new Date().toISOString(),
+    platformId,
+    plan: undefined,
+    tasksLimit: undefined,
+    includedAiCredits: 200,
+    aiCreditsOverageLimit: undefined,
+    aiCreditsOverageState: undefined,
+    // Feature flags - default to false for free tier
+    environmentsEnabled: false,
+    analyticsEnabled: false,
+    showPoweredBy: true,
+    auditLogEnabled: false,
+    managePiecesEnabled: false,
+    manageTemplatesEnabled: false,
+    customAppearanceEnabled: false,
+    customDomainsEnabled: false,
+    globalConnectionsEnabled: false,
+    customRolesEnabled: false,
+    apiKeysEnabled: false,
+    ssoEnabled: false,
+    tablesEnabled: false,
+    todosEnabled: false,
+    agentsEnabled: false,
+    mcpsEnabled: false,
+    embeddingEnabled: false, // Deprecated but still in type
+    manageProjectsEnabled: false, // Deprecated but still in type
+    projectRolesEnabled: false, // Deprecated but still in type
+    eligibleForTrial: null,
+    licenseKey: undefined,
+    licenseExpiresAt: undefined,
+    stripeCustomerId: undefined,
+    stripeSubscriptionId: undefined,
+    stripeSubscriptionStatus: undefined,
+    stripeSubscriptionStartDate: undefined,
+    stripeSubscriptionEndDate: undefined,
+    stripeSubscriptionCancelDate: undefined,
+    stripePaymentMethod: undefined,
+    stripeBillingCycle: 'month', // Default to 'month' as required string
+    userSeatsLimit: null,
+    projectsLimit: null,
+    tablesLimit: null,
+    mcpLimit: null,
+    activeFlowsLimit: null,
+    agentsLimit: null,
+  });
 
   // If the platform-billing endpoint doesn't exist (404), create a minimal plan info
   const effectivePlanInfo = platformPlanInfo || (error && (error as any)?.response?.status === 404 
     ? {
-        plan: {
-          plan: null as any,
-          stripeSubscriptionStatus: null as any,
-          stripeSubscriptionId: null,
-          eligibleForTrial: null,
-          stripeBillingCycle: null,
-          userSeatsLimit: null,
-          activeFlowsLimit: null,
-          projectsLimit: null,
-        },
+        plan: createDefaultPlan(platform.id),
         usage: {
           tasks: 0,
           aiCredits: 0,
@@ -69,26 +112,47 @@ export default function Billing() {
           agents: 0,
         },
         nextBillingAmount: 0,
-        nextBillingDate: null,
-        cancelAt: null,
+        nextBillingDate: Math.floor(Date.now() / 1000),
+        cancelAt: undefined,
       }
     : null);
+  
+  // Use effective plan info (either from API or fallback)
+  const planInfo: PlatformBillingInformation = effectivePlanInfo || {
+    plan: createDefaultPlan(platform.id),
+    usage: {
+      tasks: 0,
+      aiCredits: 0,
+      activeFlows: 0,
+      mcps: 0,
+      projects: 0,
+      seats: 0,
+      tables: 0,
+      agents: 0,
+    },
+    nextBillingAmount: 0,
+    nextBillingDate: Math.floor(Date.now() / 1000),
+    cancelAt: undefined,
+  };
+
   const { mutate: startBusinessTrial, isPending: startingBusinessTrial } =
     billingMutations.useStartTrial();
 
   const { mutate: redirectToPortalSession } = billingMutations.usePortalLink();
   const { mutate: redirectToCustomPortalSession } = subscriptionBillingHooks.useCreatePortal();
+  const { mutate: syncSubscription, isPending: isSyncing } = subscriptionBillingHooks.useSyncSubscription();
 
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const status = planInfo?.plan?.stripeSubscriptionStatus;
-  const isSubscriptionActive = [ApSubscriptionStatus.ACTIVE].includes(
-    status as ApSubscriptionStatus,
-  );
+  const isSubscriptionActive = [
+    ApSubscriptionStatus.ACTIVE,
+    ApSubscriptionStatus.TRIALING,
+  ].includes(status as ApSubscriptionStatus);
   const isBusinessPlan = planInfo?.plan.plan === PlanName.BUSINESS;
   const isPlus = planInfo?.plan.plan === PlanName.PLUS;
   const isTrial = status === ApSubscriptionStatus.TRIALING;
   const isEnterprise =
-    !isNil(planInfo?.plan.licenseKey) ||
+    !isNil((planInfo?.plan as any)?.licenseKey) ||
     planInfo?.plan.plan === PlanName.ENTERPRISE ||
     edition === ApEdition.ENTERPRISE;
 
@@ -117,33 +181,6 @@ export default function Billing() {
       </article>
     );
   }
-
-  // Use effective plan info (either from API or fallback)
-  const planInfo = effectivePlanInfo || {
-    plan: {
-      plan: null as any,
-      stripeSubscriptionStatus: null as any,
-      stripeSubscriptionId: null,
-      eligibleForTrial: null,
-      stripeBillingCycle: null,
-      userSeatsLimit: null,
-      activeFlowsLimit: null,
-      projectsLimit: null,
-    },
-    usage: {
-      tasks: 0,
-      aiCredits: 0,
-      activeFlows: 0,
-      mcps: 0,
-      projects: 0,
-      seats: 0,
-      tables: 0,
-      agents: 0,
-    },
-    nextBillingAmount: 0,
-    nextBillingDate: null,
-    cancelAt: null,
-  };
 
   return (
     <>
@@ -196,9 +233,44 @@ export default function Billing() {
             )
           )}
           {!isEnterprise && (
-            <Button variant="default" onClick={() => openDialog()}>
-              {t('Upgrade Plan')}
-            </Button>
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  syncSubscription(undefined, {
+                    onSuccess: (result) => {
+                      toast({
+                        title: result.success ? t('Success') : t('Info'),
+                        description: result.message,
+                        variant: result.success ? 'default' : 'destructive',
+                      });
+                      // Refetch billing info after sync if successful
+                      if (result.success) {
+                        refetchBillingInfo();
+                      }
+                    },
+                    onError: (error: any) => {
+                      const errorMessage = error?.response?.data?.error 
+                        || error?.response?.data?.message
+                        || error?.message 
+                        || t('Failed to sync subscription');
+                      toast({
+                        title: t('Error'),
+                        description: errorMessage,
+                        variant: 'destructive',
+                      });
+                    },
+                  });
+                }}
+                disabled={isSyncing}
+              >
+                {isSyncing && <LoadingSpinner className="size-4 mr-2" />}
+                {t('Sync Subscription')}
+              </Button>
+              <Button variant="default" onClick={() => setIsSubscriptionPlansDialogOpen(true)}>
+                {t('Upgrade Plan')}
+              </Button>
+            </>
           )}
         </div>
       </DashboardPageHeader>
@@ -206,21 +278,6 @@ export default function Billing() {
         {/* Custom Subscription Management - Show if user has active subscription */}
         {!isEnterprise && isSubscriptionActive && (
           <SubscriptionManagement platformPlanInfo={planInfo} />
-        )}
-
-        {/* Custom Subscription Plans Selection - Show if no active subscription */}
-        {!isEnterprise && !isSubscriptionActive && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('Available Plans')}</CardTitle>
-              <CardDescription>
-                {t('Choose a subscription plan that fits your needs. All plans include a 14-day free trial.')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <SubscriptionPlansSelection />
-            </CardContent>
-          </Card>
         )}
 
         {/* Standard Subscription Info */}
@@ -274,7 +331,7 @@ export default function Billing() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 p-6">
-              <FeatureStatus platform={platform} />
+              <FeatureStatus platformPlan={planInfo.plan} />
             </CardContent>
           </Card>
         )}
@@ -282,7 +339,11 @@ export default function Billing() {
           isOpen={isActivateLicenseKeyDialogOpen}
           onOpenChange={setIsActivateLicenseKeyDialogOpen}
         />
-      </section>{' '}
+        <SubscriptionPlansDialog
+          open={isSubscriptionPlansDialogOpen}
+          onOpenChange={setIsSubscriptionPlansDialogOpen}
+        />
+      </section>
     </>
   );
 }

@@ -18,6 +18,9 @@ import { ILike, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { APArrayContains } from '../../database/database-connection'
 import { PlatformPlanHelper } from '../../ee/platform/platform-plan/platform-plan-helper'
+import { SubscriptionLimitsHelper } from '../../custom-features/subscription-plans/subscription-limits-helper'
+import { system } from '../../helper/system/system'
+import { ApEdition } from '@activepieces/shared'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { projectService } from '../../project/project-service'
@@ -36,11 +39,22 @@ export const tableService = {
         request,
     }: CreateParams): Promise<Table> {
         const platformId = await projectService.getPlatformId(projectId)
-        await PlatformPlanHelper.checkQuotaOrThrow({
-            platformId,
-            projectId,
-            metric: PlatformUsageMetric.TABLES,
-        })
+        // Use custom subscription limits helper for COMMUNITY edition
+        const edition = system.getEdition()
+        if (edition === ApEdition.COMMUNITY) {
+            await SubscriptionLimitsHelper.checkQuotaOrThrow({
+                platformId,
+                projectId,
+                metric: PlatformUsageMetric.TABLES,
+                log: system.globalLogger(),
+            })
+        } else {
+            await PlatformPlanHelper.checkQuotaOrThrow({
+                platformId,
+                projectId,
+                metric: PlatformUsageMetric.TABLES,
+            })
+        }
 
         const table = await tableRepo().save({
             id: apId(),

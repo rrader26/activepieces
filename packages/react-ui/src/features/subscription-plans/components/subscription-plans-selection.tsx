@@ -29,12 +29,27 @@ export const SubscriptionPlansSelection = () => {
             },
             {
                 onSuccess: (checkoutUrl) => {
-                    window.location.href = checkoutUrl;
+                    if (checkoutUrl) {
+                        window.location.href = checkoutUrl;
+                    } else {
+                        toast({
+                            title: t('Error'),
+                            description: t('No checkout URL returned'),
+                            variant: 'destructive',
+                        });
+                    }
                 },
                 onError: (error: any) => {
+                    // Log full error for debugging
+                    console.error('Checkout error:', error);
+                    
+                    const errorMessage = error?.response?.data?.error 
+                        || error?.response?.data?.message
+                        || error?.message 
+                        || t('Failed to create checkout session. Please check your Stripe configuration or contact support.');
                     toast({
-                        title: t('Error'),
-                        description: error.message || t('Failed to create checkout session'),
+                        title: t('Checkout Error'),
+                        description: errorMessage,
                         variant: 'destructive',
                     });
                 },

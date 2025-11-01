@@ -44,6 +44,9 @@ export const SubscriptionPlansTable = ({ plans, onEdit }: SubscriptionPlansTable
                         <TableHead>{t('Description')}</TableHead>
                         <TableHead>{t('Monthly Price')}</TableHead>
                         <TableHead>{t('Annual Price')}</TableHead>
+                        <TableHead>{t('Stripe Product ID')}</TableHead>
+                        <TableHead>{t('Stripe Monthly Price')}</TableHead>
+                        <TableHead>{t('Stripe Annual Price')}</TableHead>
                         <TableHead>{t('Status')}</TableHead>
                         <TableHead>{t('Default')}</TableHead>
                         <TableHead className="text-right">{t('Actions')}</TableHead>
@@ -58,6 +61,33 @@ export const SubscriptionPlansTable = ({ plans, onEdit }: SubscriptionPlansTable
                             </TableCell>
                             <TableCell>{formatPrice(plan.monthlyPrice)}</TableCell>
                             <TableCell>{formatPrice(plan.annualPrice)}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                                {plan.stripeProductId ? (
+                                    <span className="text-blue-500" title={plan.stripeProductId}>
+                                        {plan.stripeProductId.substring(0, 20)}...
+                                    </span>
+                                ) : (
+                                    <span className="text-muted-foreground">{t('Not set')}</span>
+                                )}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                                {plan.stripeMonthlyPriceId ? (
+                                    <span className="text-blue-500" title={plan.stripeMonthlyPriceId}>
+                                        {plan.stripeMonthlyPriceId.substring(0, 20)}...
+                                    </span>
+                                ) : (
+                                    <span className="text-muted-foreground">{t('Not set')}</span>
+                                )}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                                {plan.stripeAnnualPriceId ? (
+                                    <span className="text-blue-500" title={plan.stripeAnnualPriceId}>
+                                        {plan.stripeAnnualPriceId.substring(0, 20)}...
+                                    </span>
+                                ) : (
+                                    <span className="text-muted-foreground">{t('Not set')}</span>
+                                )}
+                            </TableCell>
                             <TableCell>
                                 {plan.isActive ? (
                                     <Badge variant="default" className="bg-green-500">

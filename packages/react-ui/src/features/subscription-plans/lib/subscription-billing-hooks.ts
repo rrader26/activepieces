@@ -20,5 +20,17 @@ export const subscriptionBillingHooks = {
             mutationFn: subscriptionBillingApi.createPortalSession,
         })
     },
+
+    useSyncSubscription: () => {
+        return useMutation({
+            mutationFn: subscriptionBillingApi.syncSubscription,
+        })
+    },
+
+    useSyncCheckoutSession: () => {
+        return useMutation({
+            mutationFn: subscriptionBillingApi.syncCheckoutSession,
+        })
+    },
 }
 

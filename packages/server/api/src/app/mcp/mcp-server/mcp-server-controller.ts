@@ -3,6 +3,9 @@ import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import { StatusCodes } from 'http-status-codes'
 import { entitiesMustBeOwnedByCurrentProject } from '../../authentication/authorization'
 import { PlatformPlanHelper } from '../../ee/platform/platform-plan/platform-plan-helper'
+import { SubscriptionLimitsHelper } from '../../custom-features/subscription-plans/subscription-limits-helper'
+import { system } from '../../helper/system/system'
+import { ApEdition } from '@activepieces/shared'
 import { mcpService } from '../mcp-service'
 
 const DEFAULT_PAGE_SIZE = 10
@@ -13,11 +16,22 @@ export const mcpServerController: FastifyPluginAsyncTypebox = async (app) => {
     app.addHook('preSerialization', entitiesMustBeOwnedByCurrentProject)
 
     app.post('/', CreateMcpRequest, async (req) => {
-        await PlatformPlanHelper.checkQuotaOrThrow({
-            platformId: req.principal.platform.id,
-            projectId: req.principal.projectId,
-            metric: PlatformUsageMetric.MCPS,
-        })
+        // Use custom subscription limits helper for COMMUNITY edition
+        const edition = system.getEdition()
+        if (edition === ApEdition.COMMUNITY) {
+            await SubscriptionLimitsHelper.checkQuotaOrThrow({
+                platformId: req.principal.platform.id,
+                projectId: req.principal.projectId,
+                metric: PlatformUsageMetric.MCPS,
+                log: req.log,
+            })
+        } else {
+            await PlatformPlanHelper.checkQuotaOrThrow({
+                platformId: req.principal.platform.id,
+                projectId: req.principal.projectId,
+                metric: PlatformUsageMetric.MCPS,
+            })
+        }
         const projectId = req.body.projectId
         return mcpService(req.log).create({
             projectId,

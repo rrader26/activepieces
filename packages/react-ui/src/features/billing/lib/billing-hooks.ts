@@ -179,6 +179,8 @@ export const billingQueries = {
     return useQuery({
       queryKey: billingKeys.aiCreditsUsage(params),
       queryFn: () => platformBillingApi.listAiCreditsUsage(params),
+      retry: false, // Don't retry on 404
+      retryOnMount: false,
     });
   },
 };

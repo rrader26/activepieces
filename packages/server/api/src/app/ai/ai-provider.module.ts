@@ -1,12 +1,14 @@
 import { Writable } from 'stream'
 import { AI_USAGE_AGENT_ID_HEADER, AI_USAGE_FEATURE_HEADER, AI_USAGE_MCP_ID_HEADER, AIUsageFeature, AIUsageMetadata, SUPPORTED_AI_PROVIDERS, SupportedAIProvider } from '@activepieces/common-ai'
 import { exceptionHandler } from '@activepieces/server-shared'
-import { ActivepiecesError, ErrorCode, isNil, PlatformUsageMetric, PrincipalType } from '@activepieces/shared'
+import { ActivepiecesError, ApEdition, ErrorCode, isNil, PlatformUsageMetric, PrincipalType } from '@activepieces/shared'
 import proxy from '@fastify/http-proxy'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { FastifyRequest } from 'fastify'
 import { platformUsageService } from '../ee/platform/platform-usage-service'
 import { projectLimitsService } from '../ee/projects/project-plan/project-plan.service'
+import { system } from '../helper/system/system'
+import { SubscriptionLimitsHelper } from '../custom-features/subscription-plans/subscription-limits-helper'
 import { aiProviderController } from './ai-provider-controller'
 import { aiProviderService } from './ai-provider-service'
 import { StreamingParser, Usage } from './providers/types'
@@ -142,7 +144,35 @@ export const aiProviderModule: FastifyPluginAsyncTypebox = async (app) => {
 
             const projectId = request.principal.projectId
             const videoModelRequestCost = aiProviderService.getVideoModelCost({ provider, request })
-            const exceededLimit = await projectLimitsService(request.log).checkAICreditsExceededLimit({ projectId, requestCostBeforeFiring: videoModelRequestCost })
+            
+            // Check AI credits limit using appropriate service based on edition
+            const edition = system.getEdition()
+            let exceededLimit = false
+            
+            if (edition === ApEdition.COMMUNITY) {
+                // Use custom subscription limits helper for COMMUNITY edition
+                try {
+                    const platformId = request.principal.platform.id
+                    // Convert cost to credits (cost * 1000 = credits, rounded to 3 decimal places)
+                    const additionalCredits = Math.round(videoModelRequestCost * 1000 * 1000) / 1000
+                    await SubscriptionLimitsHelper.checkAiCreditsLimitOrThrow({
+                        platformId,
+                        additionalCredits,
+                        log: request.log,
+                    })
+                } catch (error: any) {
+                    if (error instanceof ActivepiecesError && error.error?.code === ErrorCode.QUOTA_EXCEEDED) {
+                        exceededLimit = true
+                    } else {
+                        // Re-throw unexpected errors
+                        throw error
+                    }
+                }
+            } else {
+                // Use EE project limits service for CLOUD/ENTERPRISE editions
+                exceededLimit = await projectLimitsService(request.log).checkAICreditsExceededLimit({ projectId, requestCostBeforeFiring: videoModelRequestCost })
+            }
+            
             if (exceededLimit) {
                 throw new ActivepiecesError({
                     code: ErrorCode.QUOTA_EXCEEDED,

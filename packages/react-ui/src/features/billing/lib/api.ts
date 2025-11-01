@@ -52,9 +52,30 @@ export const platformBillingApi = {
       params,
     );
   },
-  listAiCreditsUsage(
+  async listAiCreditsUsage(
     params: ListAICreditsUsageRequest,
   ): Promise<ListAICreditsUsageResponse> {
-    return api.get('/v1/platform-billing/ai-credits-usage', params);
+    try {
+      // Try custom subscription plans endpoint first
+      return await api.get<ListAICreditsUsageResponse>('/v1/subscription-plans/ai-credits-usage', params);
+    } catch (error: any) {
+      // Fallback to EE endpoint if custom one doesn't exist
+      if (error?.response?.status === 404) {
+        try {
+          return await api.get<ListAICreditsUsageResponse>('/v1/platform-billing/ai-credits-usage', params);
+        } catch (eeError: any) {
+          // If EE endpoint also doesn't exist (404), return empty response
+          if (eeError?.response?.status === 404) {
+            return {
+              data: [],
+              next: null,
+              previous: null,
+            } as ListAICreditsUsageResponse;
+          }
+          throw eeError;
+        }
+      }
+      throw error;
+    }
   },
 };
