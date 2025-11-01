@@ -50,6 +50,7 @@ import { AddIndexForAppEvents1759392852559 } from './migration/common/1759392852
 import { CreateCustomAuditLogsTable1732000000002 } from './migration/postgres/1732000000002-CreateCustomAuditLogsTable'
 import { AddSubscriptionPlans1761922813000 } from './migration/postgres/1761922813000-AddSubscriptionPlans'
 import { CreatePlatformPlanTable1761959778000 } from './migration/postgres/1761959778000-CreatePlatformPlanTable'
+import { AddCustomFlowTemplates1761995791000 } from './migration/postgres/1761995791000-AddCustomFlowTemplates'
 import { AddAuthToPiecesMetadata1688922241747 } from './migration/postgres//1688922241747-AddAuthToPiecesMetadata'
 import { FlowAndFileProjectId1674788714498 } from './migration/postgres/1674788714498-FlowAndFileProjectId'
 import { initializeSchema1676238396411 } from './migration/postgres/1676238396411-initialize-schema'
@@ -576,6 +577,7 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
                 SetNotNullOnPlatform1709505632771,
                 AddSubscriptionPlans1761922813000,
                 CreatePlatformPlanTable1761959778000,
+                AddCustomFlowTemplates1761995791000,
             )
             break
     }

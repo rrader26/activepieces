@@ -124,7 +124,46 @@ export const engineRunnerSocket = (log: FastifyBaseLogger) => {
             onStderr: (stderr: EngineStderr) => void,
         ): void {
             const socket = sockets[workerId]
-            assertNotNullOrUndefined(socket, 'sockets[workerId]')
+            
+            // If socket doesn't exist, wait for connection using resolvePromises
+            if (!socket) {
+                log.warn({ workerId }, 'Socket not ready, waiting for connection...')
+                
+                // Wait for socket to connect using resolvePromises mechanism
+                const socketPromise = new Promise<boolean>((resolve) => {
+                    resolvePromises[workerId] = resolve
+                    
+                    // Timeout after 5 seconds
+                    setTimeout(() => {
+                        if (resolvePromises[workerId]) {
+                            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+                            delete resolvePromises[workerId]
+                            log.error({ workerId }, 'Socket connection timeout, unable to subscribe')
+                            // Send error result
+                            onResult({
+                                status: 'INTERNAL_ERROR',
+                                response: undefined,
+                                error: 'Worker socket connection timeout',
+                            } as EngineResponse<unknown>)
+                            resolve(false)
+                        }
+                    }, 5000)
+                })
+                
+                socketPromise.then((connected) => {
+                    if (connected) {
+                        // Retry subscribe now that socket is available
+                        const currentSocket = sockets[workerId]
+                        if (currentSocket) {
+                            this.subscribe(workerId, onResult, onStdout, onStderr)
+                        }
+                    }
+                }).catch((error) => {
+                    log.error({ error, workerId }, 'Error waiting for socket connection')
+                })
+                
+                return
+            }
 
             // Remove any existing listeners before adding new ones
             this.unsubscribe(workerId)

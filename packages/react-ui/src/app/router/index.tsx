@@ -16,6 +16,7 @@ import { CustomBrandingPage } from '@/app/routes/custom/branding';
 import AIProvidersPage from '@/app/routes/platform/setup/ai';
 import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
+import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
@@ -469,6 +470,16 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Subscriptions">
           <SubscriptionsPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/custom-templates',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Custom Templates">
+          <CustomTemplatesPage />
         </PageTitle>
       </PlatformLayout>
     ),

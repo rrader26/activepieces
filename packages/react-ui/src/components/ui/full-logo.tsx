@@ -6,9 +6,9 @@ const FullLogo = () => {
   const branding = flagsHooks.useWebsiteBranding();
 
   return (
-    <div className="h-[60px]">
+    <div className="h-[80px]">
       <img
-        className="h-full"
+        className="h-full w-auto object-contain"
         src={branding.logos.fullLogoUrl}
         alt={t('logo')}
       />

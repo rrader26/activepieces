@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { LoadingSpinner } from '@/components/ui/spinner';
@@ -74,7 +75,7 @@ const CustomBrandingPage = () => {
         )}
       </DashboardPageHeader>
 
-      <div className="grid gap-6">
+      <div className="w-full">
         {!branding ? (
           <Card>
             <CardHeader>
@@ -94,84 +95,107 @@ const CustomBrandingPage = () => {
             </CardContent>
           </Card>
         ) : (
-          <>
-            {/* Appearance Section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Palette className="h-5 w-5" />
-                  {t('Appearance')}
-                </CardTitle>
-                <CardDescription>
-                  {t('Configure your platform colors, logos, and visual identity.')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <AppearanceSection 
-                  mode="edit" 
-                  initialData={branding}
-                  onUpdateSuccess={() => window.location.reload()} 
-                />
-              </CardContent>
-            </Card>
+          <Tabs defaultValue="appearance" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="appearance" className="flex items-center gap-2">
+                <Palette className="h-4 w-4" />
+                {t('Appearance')}
+              </TabsTrigger>
+              <TabsTrigger value="smtp" className="flex items-center gap-2">
+                <Mail className="h-4 w-4" />
+                {t('SMTP')}
+              </TabsTrigger>
+              <TabsTrigger value="domain" className="flex items-center gap-2">
+                <Globe className="h-4 w-4" />
+                {t('Domain')}
+              </TabsTrigger>
+              <TabsTrigger value="css" className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                {t('CSS')}
+              </TabsTrigger>
+            </TabsList>
 
-            {/* SMTP Section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Mail className="h-5 w-5" />
-                  {t('SMTP Configuration')}
-                </CardTitle>
-                <CardDescription>
-                  {t('Configure email settings for your platform notifications.')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SmtpSection 
-                  initialData={branding}
-                  onUpdateSuccess={() => window.location.reload()} 
-                />
-              </CardContent>
-            </Card>
+            <TabsContent value="appearance" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Palette className="h-5 w-5" />
+                    {t('Appearance')}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('Configure your platform colors, logos, and visual identity.')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AppearanceSection 
+                    mode="edit" 
+                    initialData={branding}
+                    onUpdateSuccess={() => window.location.reload()} 
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-            {/* Custom Domain Section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5" />
-                  {t('Custom Domain')}
-                </CardTitle>
-                <CardDescription>
-                  {t('Configure your custom domain for the platform.')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CustomDomainSection 
-                  initialData={branding}
-                  onUpdateSuccess={() => window.location.reload()} 
-                />
-              </CardContent>
-            </Card>
+            <TabsContent value="smtp" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Mail className="h-5 w-5" />
+                    {t('SMTP Configuration')}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('Configure email settings for your platform notifications.')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <SmtpSection 
+                    initialData={branding}
+                    onUpdateSuccess={() => window.location.reload()} 
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-            {/* Custom CSS Section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Settings className="h-5 w-5" />
-                  {t('Custom CSS')}
-                </CardTitle>
-                <CardDescription>
-                  {t('Add custom CSS to further customize your platform appearance.')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CustomCssSection 
-                  initialData={branding}
-                  onUpdateSuccess={() => window.location.reload()} 
-                />
-              </CardContent>
-            </Card>
-          </>
+            <TabsContent value="domain" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Globe className="h-5 w-5" />
+                    {t('Custom Domain')}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('Configure your custom domain for the platform.')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <CustomDomainSection 
+                    initialData={branding}
+                    onUpdateSuccess={() => window.location.reload()} 
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="css" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Settings className="h-5 w-5" />
+                    {t('Custom CSS')}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('Add custom CSS to further customize your platform appearance.')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <CustomCssSection 
+                    initialData={branding}
+                    onUpdateSuccess={() => window.location.reload()} 
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </div>

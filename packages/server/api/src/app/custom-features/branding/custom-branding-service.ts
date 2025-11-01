@@ -143,7 +143,8 @@ export const customBrandingService = {
     },
 
     async getByPlatformId(platformId: string): Promise<CustomBrandingResponse | null> {
-        const branding = await repo().findOneBy({ platformId, isActive: true })
+        // Get branding regardless of active status
+        const branding = await repo().findOneBy({ platformId })
         if (isNil(branding)) {
             return null
         }
@@ -233,41 +234,112 @@ export const customBrandingService = {
     },
 
     mapToResponse(branding: CustomBranding): CustomBrandingResponse {
-        // Helper function to sanitize color strings
+        // Helper function to sanitize color strings - removes # and ensures valid hex
         const sanitizeColor = (color: string | null | undefined): string | undefined => {
-            if (!color) return undefined
-            return color.replace('#', '')
+            if (!color || typeof color !== 'string') return undefined
+            // Remove all # characters and trim whitespace
+            let sanitized = color.replace(/#/g, '').trim()
+            // If result is empty or just whitespace, return undefined
+            if (!sanitized) return undefined
+            // Double-check: if somehow we still have #, remove it again
+            if (sanitized.includes('#')) {
+                sanitized = sanitized.replace(/#/g, '').trim()
+            }
+            return sanitized || undefined
         }
 
-        return {
+        // Sanitize all color fields aggressively
+        let primaryColor = sanitizeColor(branding.primaryColor)
+        if (!primaryColor) {
+            // Try direct sanitization
+            if (branding.primaryColor) {
+                primaryColor = String(branding.primaryColor).replace(/#/g, '').trim()
+            }
+            // Ensure we have a valid value
+            if (!primaryColor || primaryColor === '#') {
+                primaryColor = '6366f1'
+            }
+        }
+
+        const secondaryColor = sanitizeColor(branding.secondaryColor)
+        const accentColor = sanitizeColor(branding.accentColor)
+
+        // Manually construct response to ensure no # characters anywhere
+        const response: CustomBrandingResponse = {
             id: branding.id,
             platformId: branding.platformId,
             platformName: branding.platformName,
-            primaryColor: sanitizeColor(branding.primaryColor) || branding.primaryColor,
-            secondaryColor: sanitizeColor(branding.secondaryColor),
-            accentColor: sanitizeColor(branding.accentColor),
-            logoUrl: branding.logoUrl,
-            logoIconUrl: branding.logoIconUrl,
-            faviconUrl: branding.faviconUrl,
-            backgroundImageUrl: branding.backgroundImageUrl,
-            customCss: branding.customCss,
-            smtpHost: branding.smtpHost,
-            smtpPort: branding.smtpPort,
-            smtpUser: branding.smtpUser,
-            smtpSenderEmail: branding.smtpSenderEmail,
-            smtpSenderName: branding.smtpSenderName,
-            smtpUseSSL: branding.smtpUseSSL,
-            smtpUseTLS: branding.smtpUseTLS,
-            customDomain: branding.customDomain,
-            customDomainVerified: branding.customDomainVerified,
-            showPoweredBy: branding.showPoweredBy,
-            privacyPolicyUrl: branding.privacyPolicyUrl,
-            termsOfServiceUrl: branding.termsOfServiceUrl,
-            supportEmail: branding.supportEmail,
-            supportUrl: branding.supportUrl,
+            primaryColor: primaryColor,
             isActive: branding.isActive,
             created: branding.created.toISOString(),
             updated: branding.updated.toISOString(),
         }
+
+        // Add optional fields only if they have values
+        if (secondaryColor) {
+            response.secondaryColor = secondaryColor
+        }
+        if (accentColor) {
+            response.accentColor = accentColor
+        }
+        if (branding.logoUrl) {
+            response.logoUrl = branding.logoUrl
+        }
+        if (branding.logoIconUrl) {
+            response.logoIconUrl = branding.logoIconUrl
+        }
+        if (branding.faviconUrl) {
+            response.faviconUrl = branding.faviconUrl
+        }
+        if (branding.backgroundImageUrl) {
+            response.backgroundImageUrl = branding.backgroundImageUrl
+        }
+        if (branding.customCss) {
+            response.customCss = branding.customCss
+        }
+        if (branding.smtpHost) {
+            response.smtpHost = branding.smtpHost
+        }
+        if (branding.smtpPort) {
+            response.smtpPort = branding.smtpPort
+        }
+        if (branding.smtpUser) {
+            response.smtpUser = branding.smtpUser
+        }
+        if (branding.smtpSenderEmail) {
+            response.smtpSenderEmail = branding.smtpSenderEmail
+        }
+        if (branding.smtpSenderName) {
+            response.smtpSenderName = branding.smtpSenderName
+        }
+        if (branding.smtpUseSSL !== undefined) {
+            response.smtpUseSSL = branding.smtpUseSSL
+        }
+        if (branding.smtpUseTLS !== undefined) {
+            response.smtpUseTLS = branding.smtpUseTLS
+        }
+        if (branding.customDomain) {
+            response.customDomain = branding.customDomain
+        }
+        if (branding.customDomainVerified !== undefined) {
+            response.customDomainVerified = branding.customDomainVerified
+        }
+        if (branding.showPoweredBy !== undefined) {
+            response.showPoweredBy = branding.showPoweredBy
+        }
+        if (branding.privacyPolicyUrl) {
+            response.privacyPolicyUrl = branding.privacyPolicyUrl
+        }
+        if (branding.termsOfServiceUrl) {
+            response.termsOfServiceUrl = branding.termsOfServiceUrl
+        }
+        if (branding.supportEmail) {
+            response.supportEmail = branding.supportEmail
+        }
+        if (branding.supportUrl) {
+            response.supportUrl = branding.supportUrl
+        }
+
+        return response
     },
 }

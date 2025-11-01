@@ -100,9 +100,109 @@ export const customBrandingController: FastifyPluginAsyncTypebox = async (app) =
 
     // Get branding for current platform
     app.get('/', async (request, reply) => {
-        // Return null for now to avoid schema issues
-        // This will allow the frontend to load and create new branding
-        return reply.status(StatusCodes.OK).send(null)
+        const { platform } = request.principal
+        // In COMMUNITY edition, platformId is null, use a default platform ID
+        const platformId = platform?.id || 'default'
+
+        try {
+            const branding = await customBrandingService.getByPlatformId(platformId)
+            if (!branding) {
+                return reply.status(StatusCodes.OK).send(null)
+            }
+            
+            // Final sanitization pass: ensure absolutely no # characters anywhere
+            let primaryColor = String(branding.primaryColor || '6366f1').replace(/#/g, '').trim()
+            // Final check: ensure it's not empty or just #
+            if (!primaryColor || primaryColor === '#' || primaryColor.length === 0) {
+                primaryColor = '6366f1'
+            }
+            
+            const cleanedBranding: any = {
+                id: branding.id,
+                platformId: branding.platformId,
+                platformName: branding.platformName,
+                primaryColor: primaryColor,
+                isActive: branding.isActive,
+                created: branding.created,
+                updated: branding.updated,
+            }
+            
+            // Add optional fields only if they exist and sanitize colors
+            if (branding.secondaryColor) {
+                const cleaned = String(branding.secondaryColor).replace(/#/g, '').trim()
+                if (cleaned) {
+                    cleanedBranding.secondaryColor = cleaned
+                }
+            }
+            if (branding.accentColor) {
+                const cleaned = String(branding.accentColor).replace(/#/g, '').trim()
+                if (cleaned) {
+                    cleanedBranding.accentColor = cleaned
+                }
+            }
+            if (branding.logoUrl) {
+                cleanedBranding.logoUrl = branding.logoUrl
+            }
+            if (branding.logoIconUrl) {
+                cleanedBranding.logoIconUrl = branding.logoIconUrl
+            }
+            if (branding.faviconUrl) {
+                cleanedBranding.faviconUrl = branding.faviconUrl
+            }
+            if (branding.backgroundImageUrl) {
+                cleanedBranding.backgroundImageUrl = branding.backgroundImageUrl
+            }
+            if (branding.customCss) {
+                cleanedBranding.customCss = branding.customCss
+            }
+            if (branding.smtpHost) {
+                cleanedBranding.smtpHost = branding.smtpHost
+            }
+            if (branding.smtpPort !== undefined) {
+                cleanedBranding.smtpPort = branding.smtpPort
+            }
+            if (branding.smtpUser) {
+                cleanedBranding.smtpUser = branding.smtpUser
+            }
+            if (branding.smtpSenderEmail) {
+                cleanedBranding.smtpSenderEmail = branding.smtpSenderEmail
+            }
+            if (branding.smtpSenderName) {
+                cleanedBranding.smtpSenderName = branding.smtpSenderName
+            }
+            if (branding.smtpUseSSL !== undefined) {
+                cleanedBranding.smtpUseSSL = branding.smtpUseSSL
+            }
+            if (branding.smtpUseTLS !== undefined) {
+                cleanedBranding.smtpUseTLS = branding.smtpUseTLS
+            }
+            if (branding.customDomain) {
+                cleanedBranding.customDomain = branding.customDomain
+            }
+            if (branding.customDomainVerified !== undefined) {
+                cleanedBranding.customDomainVerified = branding.customDomainVerified
+            }
+            if (branding.showPoweredBy !== undefined) {
+                cleanedBranding.showPoweredBy = branding.showPoweredBy
+            }
+            if (branding.privacyPolicyUrl) {
+                cleanedBranding.privacyPolicyUrl = branding.privacyPolicyUrl
+            }
+            if (branding.termsOfServiceUrl) {
+                cleanedBranding.termsOfServiceUrl = branding.termsOfServiceUrl
+            }
+            if (branding.supportEmail) {
+                cleanedBranding.supportEmail = branding.supportEmail
+            }
+            if (branding.supportUrl) {
+                cleanedBranding.supportUrl = branding.supportUrl
+            }
+            
+            return reply.status(StatusCodes.OK).send(cleanedBranding)
+        } catch (error) {
+            request.log.error(error, 'Error fetching branding')
+            return reply.status(StatusCodes.OK).send(null)
+        }
     })
 
     // Create branding for current platform

@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/tooltip';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { templatesApi } from '@/features/templates/lib/templates-api';
+import { customFlowTemplateApi, CustomFlowTemplate } from '@/features/custom-flow-templates/lib/custom-flow-template-api';
 import { authenticationSession } from '@/lib/authentication-session';
 import {
   MarkdownVariant,
@@ -132,8 +133,32 @@ const SelectFlowTemplateDialog = ({
   const { data: templates, isLoading } = useQuery<FlowTemplate[], Error>({
     queryKey: ['templates'],
     queryFn: async () => {
-      const templates = await templatesApi.list();
-      return templates.data;
+      // Fetch both standard templates and custom templates
+      const [standardTemplates, customTemplates] = await Promise.all([
+        templatesApi.list().then(res => res.data).catch(() => []), // Fallback to empty array if EE endpoint fails
+        customFlowTemplateApi.list().then(res => res.data).catch(() => []), // Fallback to empty array if custom endpoint fails
+      ]);
+
+      // Convert custom templates to FlowTemplate format for compatibility
+      const convertedCustomTemplates: FlowTemplate[] = customTemplates.map((custom: CustomFlowTemplate) => ({
+        id: custom.id,
+        created: custom.created,
+        updated: custom.updated,
+        name: custom.name,
+        description: custom.description,
+        type: custom.type,
+        tags: custom.tags,
+        pieces: custom.pieces,
+        schemaVersion: custom.schemaVersion ?? undefined,
+        blogUrl: custom.blogUrl ?? undefined,
+        template: custom.template,
+        projectId: custom.projectId ?? undefined,
+        platformId: custom.platformId,
+        metadata: custom.metadata ?? undefined,
+      }));
+
+      // Merge and return all templates
+      return [...standardTemplates, ...convertedCustomTemplates];
     },
     staleTime: 0,
   });

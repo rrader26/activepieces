@@ -4,7 +4,6 @@ import { CheckIcon, Trash, Globe } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { NewConnectionDialog } from '@/app/connections/new-connection-dialog';
 import { ReconnectButtonDialog } from '@/app/connections/reconnect-button-dialog';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
@@ -61,7 +60,6 @@ const GlobalConnectionsTable = () => {
   >([]);
   const { checkAccess } = useAuthorization();
   const location = useLocation();
-  const { platform } = platformHooks.useCurrentPlatform();
 
   const columns: ColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
@@ -310,46 +308,36 @@ const GlobalConnectionsTable = () => {
 
   return (
     <div className="flex-col w-full">
-      <LockedFeatureGuard
-        featureKey="GLOBAL_CONNECTIONS"
-        locked={!platform.plan.globalConnectionsEnabled}
-        lockTitle={t('Enable Global Connections')}
-        lockDescription={t(
+      <DashboardPageHeader
+        description={t(
           'Manage platform-wide connections to external systems.',
         )}
-        lockVideoUrl="https://cdn.activepieces.com/videos/showcase/global-connections.mp4"
+        title={t('Global Connections')}
       >
-        <DashboardPageHeader
-          description={t(
-            'Manage platform-wide connections to external systems.',
-          )}
-          title={t('Global Connections')}
+        <NewConnectionDialog
+          isGlobalConnection={true}
+          onConnectionCreated={() => {
+            setRefresh(refresh + 1);
+            refetchGlobalConnections();
+          }}
         >
-          <NewConnectionDialog
-            isGlobalConnection={true}
-            onConnectionCreated={() => {
-              setRefresh(refresh + 1);
-              refetchGlobalConnections();
-            }}
-          >
-            <Button variant="default" size="sm">
-              {t('New Connection')}
-            </Button>
-          </NewConnectionDialog>
-        </DashboardPageHeader>
-        <DataTable
-          emptyStateTextTitle={t('No global connections found')}
-          emptyStateTextDescription={t(
-            'Create a global connection that can be shared to multiple projects',
-          )}
-          emptyStateIcon={<Globe className="size-14" />}
-          columns={columns}
-          page={globalConnections}
-          isLoading={isLoadingGlobalConnections}
-          filters={filters}
-          bulkActions={bulkActions}
-        />
-      </LockedFeatureGuard>
+          <Button variant="default" size="sm">
+            {t('New Connection')}
+          </Button>
+        </NewConnectionDialog>
+      </DashboardPageHeader>
+      <DataTable
+        emptyStateTextTitle={t('No global connections found')}
+        emptyStateTextDescription={t(
+          'Create a global connection that can be shared to multiple projects',
+        )}
+        emptyStateIcon={<Globe className="size-14" />}
+        columns={columns}
+        page={globalConnections}
+        isLoading={isLoadingGlobalConnections}
+        filters={filters}
+        bulkActions={bulkActions}
+      />
     </div>
   );
 };

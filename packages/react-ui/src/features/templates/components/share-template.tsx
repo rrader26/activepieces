@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { flowsApi } from '@/features/flows/lib/flows-api';
+import { customFlowTemplateApi, CustomFlowTemplate } from '@/features/custom-flow-templates/lib/custom-flow-template-api';
 import { authenticationSession } from '@/lib/authentication-session';
 import { FlowOperationType, FlowTemplate } from '@activepieces/shared';
 
@@ -80,18 +81,74 @@ const TemplateViewer = ({ template }: { template: FlowTemplate }) => {
 };
 
 const ShareTemplate: React.FC<{ templateId: string }> = ({ templateId }) => {
-  const { data } = useQuery({
+  // Try custom templates first, then fallback to EE templates
+  const { data, isLoading } = useQuery<FlowTemplate | null, Error>({
     queryKey: ['template', templateId],
-    queryFn: () => templatesApi.getTemplate(templateId),
+    queryFn: async () => {
+      try {
+        // First try custom templates API
+        const customTemplate = await customFlowTemplateApi.getTemplate(templateId);
+        // Convert to FlowTemplate format
+        return {
+          id: customTemplate.id,
+          created: customTemplate.created,
+          updated: customTemplate.updated,
+          name: customTemplate.name,
+          description: customTemplate.description,
+          type: customTemplate.type,
+          tags: customTemplate.tags,
+          pieces: customTemplate.pieces,
+          schemaVersion: customTemplate.schemaVersion ?? undefined,
+          blogUrl: customTemplate.blogUrl ?? undefined,
+          template: customTemplate.template,
+          projectId: customTemplate.projectId ?? undefined,
+          platformId: customTemplate.platformId,
+          metadata: customTemplate.metadata ?? undefined,
+        } as FlowTemplate;
+      } catch (error: any) {
+        // If custom template not found (404), try EE templates API
+        if (error?.response?.status === 404) {
+          try {
+            return await templatesApi.getTemplate(templateId);
+          } catch (eeError) {
+            // If both fail, return null
+            return null;
+          }
+        }
+        // For other errors, also try EE templates as fallback
+        try {
+          return await templatesApi.getTemplate(templateId);
+        } catch (eeError) {
+          return null;
+        }
+      }
+    },
     staleTime: 0,
   });
-  if (!data) {
+
+  if (isLoading) {
     return (
       <div className="w-full h-full flex items-center justify-center">
         <LoadingSpinner isLarge={true}></LoadingSpinner>
       </div>
     );
   }
+
+  if (!data) {
+    return (
+      <div className="w-full h-full flex items-center justify-center">
+        <Card className="min-w-[500px]">
+          <CardHeader>
+            <span className="font-semibold">{t('Template not found')}</span>
+          </CardHeader>
+          <CardContent>
+            <p>{t('The template you are looking for does not exist or is no longer available.')}</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return <TemplateViewer template={data}></TemplateViewer>;
 };
 

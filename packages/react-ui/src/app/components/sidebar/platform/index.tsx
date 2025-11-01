@@ -107,7 +107,7 @@ export function PlatformSidebar() {
         },
         {
           type: 'link',
-          to: '/platform/setup/templates',
+          to: '/platform/setup/custom-templates',
           label: t('Templates'),
           isSubItem: true,
           show: true,
