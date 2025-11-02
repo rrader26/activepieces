@@ -68,6 +68,7 @@ import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
 import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/subscription-plan-entity'
 import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
+import { CustomGitRepoEntity } from '../custom-features/git-sync/custom-git-repo-entity'
 import { createPostgresDataSource } from './postgres-connection'
 import { createSqlLiteDataSource } from './sqlite-connection'
 
@@ -120,6 +121,7 @@ function getEntities(): EntitySchema<unknown>[] {
         CustomBrandingEntity,
         SubscriptionPlanEntity,
         CustomFlowTemplateEntity,
+        CustomGitRepoEntity,
     ]
 
     switch (edition) {
