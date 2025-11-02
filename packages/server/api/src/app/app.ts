@@ -98,6 +98,7 @@ import { subscriptionPlanModule } from './custom-features/subscription-plans/sub
 import { customFlowTemplateModule } from './custom-features/flow-templates/custom-flow-template-module'
 import { customGlobalConnectionModule } from './custom-features/global-connections/custom-global-connection-module'
 import { customProjectModule } from './custom-features/projects/custom-project-module'
+import { customAnalyticsModule } from './custom-features/analytics/custom-analytics-module'
 import { customFlagsHooks } from './custom-features/branding/custom-flags-hooks'
 import { customEventsHooksService } from './core/audit/custom-events-hooks-service'
 
@@ -343,6 +344,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(customFlowTemplateModule)
             await app.register(customGlobalConnectionModule)
             await app.register(customProjectModule)
+            await app.register(customAnalyticsModule)
             // Set our custom eventsHooks service for audit logging
             eventsHooks.set(customEventsHooksService)
             // Apply custom branding via flags for community edition
