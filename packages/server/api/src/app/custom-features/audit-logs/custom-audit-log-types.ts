@@ -50,6 +50,14 @@ export enum CustomAuditEventName {
     SYSTEM_ERROR = 'system.error',
     SYSTEM_WARNING = 'system.warning',
     SYSTEM_INFO = 'system.info',
+    
+    // User Events
+    USER_CREATED = 'user.created',
+    USER_UPDATED = 'user.updated',
+    USER_DELETED = 'user.deleted',
+    USER_ROLE_CHANGED = 'user.role.changed',
+    USER_SYSTEM_ROLE_CHANGED = 'user.system.role.changed',
+    USER_STATUS_CHANGED = 'user.status.changed',
 }
 
 export interface CustomAuditEventData {

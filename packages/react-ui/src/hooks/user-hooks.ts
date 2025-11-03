@@ -2,7 +2,7 @@ import { QueryClient, useSuspenseQuery } from '@tanstack/react-query';
 
 import { authenticationSession } from '@/lib/authentication-session';
 import { userApi } from '@/lib/user-api';
-import { UserWithMetaInformationAndProject } from '@activepieces/shared';
+import { SystemRole, UserWithMetaInformationAndProject } from '@activepieces/shared';
 
 export const userHooks = {
   useCurrentUser: () => {
@@ -37,5 +37,9 @@ export const userHooks = {
   getCurrentUserPlatformRole: () => {
     const { data: user } = userHooks.useCurrentUser();
     return user?.platformRole;
+  },
+  getCurrentUserSystemRole: () => {
+    const { data: user } = userHooks.useCurrentUser();
+    return user?.systemRole || SystemRole.USER;
   },
 };

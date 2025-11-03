@@ -1,6 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { CircleMinus, Pencil, RotateCcw, Trash, User } from 'lucide-react';
+import {
+  CircleMinus,
+  Lock,
+  Pencil,
+  RotateCcw,
+  Trash,
+  User,
+} from 'lucide-react';
 
 import LockedFeatureGuard from '@/app/components/locked-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
@@ -15,16 +22,47 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/use-toast';
 import { platformUserHooks } from '@/hooks/platform-user-hooks';
+import {
+  useIsSystemAdmin,
+  useShowPlatformAdminDashboard,
+} from '@/hooks/authorization-hooks';
 import { platformUserApi } from '@/lib/platform-user-api';
 import { formatUtils } from '@/lib/utils';
-import { PlatformRole, UserStatus } from '@activepieces/shared';
+import { PlatformRole, SystemRole, UserStatus } from '@activepieces/shared';
 
 import { UpdateUserDialog } from './update-user-dialog';
+import { ResetPasswordDialog } from './reset-password-dialog';
 
 export default function UsersPage() {
   const { toast } = useToast();
+  const isSystemAdmin = useIsSystemAdmin();
+  const isPlatformAdmin = useShowPlatformAdminDashboard();
+  // Show system role column to both system admins and platform admins
+  const canViewSystemRole = isSystemAdmin || isPlatformAdmin;
 
   const { data, isLoading, refetch } = platformUserHooks.useUsers();
+
+  // Define system role column separately to avoid TypeScript inference issues with conditional spread
+  const systemRoleColumn = canViewSystemRole
+    ? {
+        accessorKey: 'systemRole',
+        header: ({ column }: { column: any }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('System Role')}
+          />
+        ),
+        cell: ({ row }: { row: any }) => {
+          return (
+            <div className="text-left">
+              {row.original.systemRole === SystemRole.SYSTEM_ADMIN
+                ? t('System Admin')
+                : t('User')}
+            </div>
+          );
+        },
+      }
+    : null;
 
   const { mutate: deleteUser, isPending: isDeleting } = useMutation({
     mutationKey: ['delete-user'],
@@ -124,7 +162,7 @@ export default function UsersPage() {
             {
               accessorKey: 'role',
               header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={t('Role')} />
+                <DataTableColumnHeader column={column} title={t('Platform Role')} />
               ),
               cell: ({ row }) => {
                 return (
@@ -138,6 +176,7 @@ export default function UsersPage() {
                 );
               },
             },
+            ...(systemRoleColumn ? [systemRoleColumn] : []),
             {
               accessorKey: 'createdAt',
               header: ({ column }) => (
@@ -179,6 +218,7 @@ export default function UsersPage() {
                       <UpdateUserDialog
                         userId={row.id}
                         role={row.platformRole}
+                        systemRole={row.systemRole}
                         externalId={row.externalId ?? undefined}
                         onUpdate={() => refetch()}
                       >
@@ -191,6 +231,24 @@ export default function UsersPage() {
                       {t('Edit user')}
                     </TooltipContent>
                   </Tooltip>
+                  {isSystemAdmin && (
+                    <Tooltip>
+                      <TooltipTrigger>
+                        <ResetPasswordDialog
+                          userId={row.id}
+                          userEmail={row.email}
+                          onSuccess={() => refetch()}
+                        >
+                          <Button variant="ghost" className="size-8 p-0">
+                            <Lock className="size-4" />
+                          </Button>
+                        </ResetPasswordDialog>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom">
+                        {t('Reset password')}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
                 </div>
               );
             },

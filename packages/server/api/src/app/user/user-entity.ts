@@ -18,6 +18,11 @@ export const UserEntity = new EntitySchema<UserSchema>({
             type: String,
             nullable: false,
         },
+        systemRole: {
+            type: String,
+            nullable: true,
+            default: 'USER',
+        },
         identityId: {
             type: String,
             nullable: false,

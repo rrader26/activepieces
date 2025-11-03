@@ -1,7 +1,7 @@
 import { typeboxResolver } from '@hookform/resolvers/typebox';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
@@ -24,31 +24,42 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { platformUserApi } from '@/lib/platform-user-api';
+import { useIsSystemAdmin, useShowPlatformAdminDashboard } from '@/hooks/authorization-hooks';
 import {
   PlatformRole,
+  SystemRole,
   UpdateUserRequestBody,
   User,
 } from '@activepieces/shared';
 
 import { Input } from '../../../../components/ui/input';
+import { useToast } from '@/components/ui/use-toast';
 
 export const UpdateUserDialog = ({
   children,
   onUpdate,
   userId,
   role,
+  systemRole,
   externalId,
 }: {
   children: React.ReactNode;
   onUpdate: (role: PlatformRole) => void;
   userId: string;
   role: PlatformRole;
+  systemRole?: SystemRole;
   externalId?: string;
 }) => {
   const [open, setOpen] = useState(false);
-  const form = useForm<{ role: PlatformRole; externalId?: string }>({
+  const isSystemAdmin = useIsSystemAdmin();
+  const isPlatformAdmin = useShowPlatformAdminDashboard();
+  // Allow both system admins and platform admins to edit system roles
+  const canEditSystemRole = isSystemAdmin || isPlatformAdmin;
+  const { toast } = useToast();
+  const form = useForm<{ role: PlatformRole; systemRole?: SystemRole; externalId?: string }>({
     defaultValues: {
       role,
+      systemRole: systemRole || SystemRole.USER,
       externalId,
     },
     resolver: typeboxResolver(UpdateUserRequestBody),
@@ -60,15 +71,43 @@ export const UpdateUserDialog = ({
       onSuccess: (user) => {
         onUpdate(user.platformRole);
         setOpen(false);
+        toast({
+          title: t('Success'),
+          description: t('User role updated successfully'),
+        });
+      },
+      onError: (error: any) => {
+        toast({
+          title: t('Error'),
+          description: error?.response?.data?.message || t('Failed to update user role'),
+          variant: 'destructive',
+        });
       },
     },
   );
+
+  // Reset form when dialog opens or props change
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        role,
+        systemRole: systemRole || SystemRole.USER,
+        externalId,
+      });
+    }
+  }, [open, role, systemRole, externalId, form]);
 
   return (
     <Dialog
       open={open}
       onOpenChange={(open) => {
-        form.reset();
+        if (!open) {
+          form.reset({
+            role,
+            systemRole: systemRole || SystemRole.USER,
+            externalId,
+          });
+        }
         setOpen(open);
       }}
     >
@@ -111,6 +150,38 @@ export const UpdateUserDialog = ({
                 </FormItem>
               )}
             />
+            {canEditSystemRole && (
+              <FormField
+                name="systemRole"
+                render={({ field }) => (
+                  <FormItem className="grid space-y-2">
+                    <Label htmlFor="systemRole">{t('System Role')}</Label>
+                    <Select
+                      name="systemRole"
+                      value={field.value || SystemRole.USER}
+                      onValueChange={field.onChange}
+                      required
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {Object.values(SystemRole).map((role) => (
+                            <SelectItem value={role} key={role}>
+                              {role === SystemRole.SYSTEM_ADMIN
+                                ? t('System Admin')
+                                : t('User')}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               name="externalId"
               render={({ field }) => (
@@ -151,6 +222,7 @@ export const UpdateUserDialog = ({
               e.preventDefault();
               mutate({
                 platformRole: form.getValues().role,
+                systemRole: canEditSystemRole ? form.getValues().systemRole : undefined,
                 externalId: form.getValues().externalId,
               });
             }}

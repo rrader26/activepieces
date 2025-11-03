@@ -391,7 +391,7 @@ export const AppearanceSection = ({
                   )}
                 </div>
                 {logoUrl && (
-                  <div className="mt-3 p-3 border rounded-lg bg-gray-50">
+                  <div className="mt-3 p-3 border rounded-lg bg-muted dark:bg-muted">
                     <p className="text-xs text-muted-foreground mb-2">{t('Logo Preview')}</p>
                     <img
                       src={logoUrl}
@@ -458,7 +458,7 @@ export const AppearanceSection = ({
                   )}
                 </div>
                 {logoIconUrl && (
-                  <div className="mt-3 p-3 border rounded-lg bg-gray-50">
+                  <div className="mt-3 p-3 border rounded-lg bg-muted dark:bg-muted">
                     <p className="text-xs text-muted-foreground mb-2">{t('Icon Preview')}</p>
                     <img
                       src={logoIconUrl}
@@ -525,7 +525,7 @@ export const AppearanceSection = ({
                   )}
                 </div>
                 {faviconUrl && (
-                  <div className="mt-3 p-3 border rounded-lg bg-gray-50">
+                  <div className="mt-3 p-3 border rounded-lg bg-muted dark:bg-muted">
                     <p className="text-xs text-muted-foreground mb-2">{t('Favicon Preview')}</p>
                     <img
                       src={faviconUrl}
@@ -592,7 +592,7 @@ export const AppearanceSection = ({
                   )}
                 </div>
                 {backgroundImageUrl && (
-                  <div className="mt-3 p-3 border rounded-lg bg-gray-50">
+                  <div className="mt-3 p-3 border rounded-lg bg-muted dark:bg-muted">
                     <p className="text-xs text-muted-foreground mb-2">{t('Background Preview')}</p>
                     <img
                       src={backgroundImageUrl}

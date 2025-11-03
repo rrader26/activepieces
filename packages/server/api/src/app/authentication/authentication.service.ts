@@ -57,37 +57,66 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
         })
     },
     async signInWithPassword(params: SignInWithPasswordParams): Promise<AuthenticationResponse> {
-        const identity = await userIdentityService(log).verifyIdentityPassword(params)
-        log.info({ identityId: identity.id, email: params.email }, 'Password verified, finding platform')
-        const platformId = isNil(params.predefinedPlatformId) ? await getPersonalPlatformIdForIdentity(identity.id) : params.predefinedPlatformId
-        if (isNil(platformId)) {
-            log.error({ identityId: identity.id, email: params.email }, 'No platform found for identity')
-            throw new ActivepiecesError({
-                code: ErrorCode.AUTHENTICATION,
-                params: {
-                    message: 'No platform found for identity',
-                },
+        try {
+            log.info({ email: params.email }, 'Starting sign in with password')
+            
+            const identity = await userIdentityService(log).verifyIdentityPassword(params)
+            log.info({ identityId: identity.id, email: params.email }, 'Password verified, finding platform')
+            
+            const platformId = isNil(params.predefinedPlatformId) ? await getPersonalPlatformIdForIdentity(identity.id) : params.predefinedPlatformId
+            if (isNil(platformId)) {
+                log.error({ identityId: identity.id, email: params.email }, 'No platform found for identity')
+                throw new ActivepiecesError({
+                    code: ErrorCode.AUTHENTICATION,
+                    params: {
+                        message: 'No platform found for identity',
+                    },
+                })
+            }
+            log.info({ platformId, identityId: identity.id }, 'Platform found, checking user')
+            
+            await authenticationUtils.assertEmailAuthIsEnabled({
+                platformId,
+                provider: UserIdentityProvider.EMAIL,
             })
+            log.debug({ platformId }, 'Email auth enabled check passed')
+            
+            await authenticationUtils.assertDomainIsAllowed({
+                email: params.email,
+                platformId,
+            })
+            log.debug({ platformId, email: params.email }, 'Domain allowed check passed')
+            
+            const user = await userService.getOneByIdentityAndPlatform({
+                identityId: identity.id,
+                platformId,
+            })
+            if (isNil(user)) {
+                log.error({ identityId: identity.id, platformId, email: params.email }, 'User not found for identity and platform')
+                throw new ActivepiecesError({
+                    code: ErrorCode.ENTITY_NOT_FOUND,
+                    params: {
+                        entityType: 'User',
+                        message: 'User not found for identity and platform',
+                    },
+                })
+            }
+            
+            log.info({ userId: user.id, platformId, email: params.email }, 'User found, getting project and token')
+            
+            return await authenticationUtils.getProjectAndToken({
+                userId: user.id,
+                platformId,
+                projectId: null,
+            })
+        } catch (error) {
+            log.error({
+                error: error instanceof Error ? error.message : String(error),
+                email: params.email,
+                errorStack: error instanceof Error ? error.stack : undefined,
+            }, 'Sign in failed')
+            throw error
         }
-        log.info({ platformId, identityId: identity.id }, 'Platform found, checking user')
-        await authenticationUtils.assertEmailAuthIsEnabled({
-            platformId,
-            provider: UserIdentityProvider.EMAIL,
-        })
-        await authenticationUtils.assertDomainIsAllowed({
-            email: params.email,
-            platformId,
-        })
-        const user = await userService.getOneByIdentityAndPlatform({
-            identityId: identity.id,
-            platformId,
-        })
-        assertNotNullOrUndefined(user, 'User not found')
-        return authenticationUtils.getProjectAndToken({
-            userId: user.id,
-            platformId,
-            projectId: null,
-        })
     },
     async federatedAuthn(params: FederatedAuthnParams): Promise<AuthenticationResponse> {
         const platformId = isNil(params.predefinedPlatformId) ? await getPersonalPlatformIdForFederatedAuthn(params.email, log) : params.predefinedPlatformId

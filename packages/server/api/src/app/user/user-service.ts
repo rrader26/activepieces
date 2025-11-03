@@ -10,6 +10,7 @@ import {
     ProjectId,
     SeekPage,
     spreadIfDefined,
+    SystemRole,
     User,
     UserId,
     UserStatus,
@@ -40,7 +41,7 @@ export const userService = {
         }
         return userRepo().save(user)
     },
-    async update({ id, status, platformId, platformRole, externalId }: UpdateParams): Promise<UserWithMetaInformation> {
+    async update({ id, status, platformId, platformRole, systemRole, externalId }: UpdateParams): Promise<UserWithMetaInformation> {
         const user = await this.getOrThrow({ id })
         const platform = await platformService.getOneOrThrow(user.platformId!)
         if (platform.ownerId === user.id && status === UserStatus.INACTIVE) {
@@ -58,6 +59,7 @@ export const userService = {
         }, {
             ...spreadIfDefined('status', status),
             ...spreadIfDefined('platformRole', platformRole),
+            ...spreadIfDefined('systemRole', systemRole),
             ...spreadIfDefined('externalId', externalId),
         })
 
@@ -149,6 +151,7 @@ export const userService = {
             lastName: identity.lastName,
             platformId: user.platformId,
             platformRole: user.platformRole,
+            systemRole: user.systemRole,
             status: user.status,
             externalId: user.externalId,
             created: user.created,
@@ -216,6 +219,7 @@ type UpdateParams = {
     status?: UserStatus
     platformId: PlatformId
     platformRole?: PlatformRole
+    systemRole?: SystemRole
     externalId?: string
 }
 

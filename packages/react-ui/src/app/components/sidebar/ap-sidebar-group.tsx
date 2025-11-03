@@ -27,6 +27,7 @@ export type SidebarGroupType = {
   open: boolean;
   setOpen: (open: boolean) => void;
   isActive?: (pathname: string) => boolean;
+  show?: boolean;
 };
 
 export function ApSidebareGroup(item: SidebarGroupType) {

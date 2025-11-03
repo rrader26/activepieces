@@ -15,6 +15,7 @@ export const usersController: FastifyPluginAsyncTypebox = async (app) => {
         return {
             id: user.id,
             platformRole: user.platformRole,
+            systemRole: user.systemRole,
             status: user.status,
             externalId: user.externalId,
             created: user.created,

@@ -21,7 +21,11 @@ import {
   SidebarGroup,
   SidebarMenuButton,
 } from '@/components/ui/sidebar-shadcn';
-import { useAuthorization } from '@/hooks/authorization-hooks';
+import {
+  useAuthorization,
+  useIsSystemAdmin,
+  useShowPlatformAdminDashboard,
+} from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { cn, determineDefaultRoute } from '@/lib/utils';
@@ -39,6 +43,8 @@ export function PlatformSidebar() {
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { checkAccess } = useAuthorization();
+  const isSystemAdmin = useIsSystemAdmin();
+  const isPlatformAdmin = useShowPlatformAdminDashboard();
   const defaultRoute = determineDefaultRoute(checkAccess);
   const branding = flagsHooks.useWebsiteBranding();
 
@@ -117,14 +123,14 @@ export function PlatformSidebar() {
           to: '/platform/setup/subscriptions',
           label: t('Subscriptions'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/setup/billing',
           label: t('Billing'),
           isSubItem: true,
-          show: true,
+          show: isPlatformAdmin,
         },
       ],
     },
@@ -180,27 +186,28 @@ export function PlatformSidebar() {
       open: infrastructureOpen,
       setOpen: setInfrastructureOpen,
       isActive: (pathname: string) => pathname.includes('/infrastructure'),
+      show: isSystemAdmin,
       items: [
         {
           type: 'link',
           to: '/platform/infrastructure/workers',
           label: t('Workers'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/infrastructure/health',
           label: t('Health'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/infrastructure/triggers',
           label: t('Triggers'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
       ],
     },
@@ -226,13 +233,15 @@ export function PlatformSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {items.map((item) =>
-              item.type === 'group' ? (
-                <ApSidebareGroup key={item.label} {...item} />
-              ) : (
-                <ApSidebarItem key={item.label} {...item} />
-              ),
-            )}
+            {items
+              .filter((item) => item.show !== false)
+              .map((item) =>
+                item.type === 'group' ? (
+                  <ApSidebareGroup key={item.label} {...item} />
+                ) : (
+                  <ApSidebarItem key={item.label} {...item} />
+                ),
+              )}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
