@@ -1,11 +1,9 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Plus, Trash } from 'lucide-react';
 import { useState, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -23,32 +21,24 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/use-toast';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
-import { templatesApi } from '@/features/templates/lib/templates-api';
-import { platformHooks } from '@/hooks/platform-hooks';
+import { customFlowTemplateHooks } from '@/features/custom-flow-templates/lib/custom-flow-template-hooks';
+import { CustomFlowTemplate } from '@/features/custom-flow-templates/lib/custom-flow-template-api';
 import { formatUtils } from '@/lib/utils';
-import { FlowTemplate } from '@activepieces/shared';
 
-import { UpsertTemplateDialog } from './upsert-template-dialog';
+import { UpsertCustomTemplateDialog } from '../custom-templates/upsert-custom-template-dialog';
 
 export default function TemplatesPage() {
-  const { platform } = platformHooks.useCurrentPlatform();
-
   const { toast } = useToast();
 
-  const [searchParams] = useSearchParams();
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['templates', searchParams.toString()],
-    staleTime: 0,
-    queryFn: () => {
-      return templatesApi.list({});
-    },
-  });
+  const { data, isLoading, refetch } = customFlowTemplateHooks.useListTemplates();
 
-  const [selectedRows, setSelectedRows] = useState<FlowTemplate[]>([]);
+  const [selectedRows, setSelectedRows] = useState<CustomFlowTemplate[]>([]);
 
+  const deleteMutation = customFlowTemplateHooks.useDeleteTemplate();
+  
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(ids.map((id) => templatesApi.delete(id)));
+      await Promise.all(ids.map((id) => deleteMutation.mutateAsync(id)));
     },
     onSuccess: () => {
       refetch();
@@ -60,7 +50,7 @@ export default function TemplatesPage() {
     },
   });
 
-  const columnsWithCheckbox: ColumnDef<RowDataWithActions<FlowTemplate>>[] = [
+  const columnsWithCheckbox: ColumnDef<RowDataWithActions<CustomFlowTemplate>>[] = [
     {
       id: 'select',
       header: ({ table }) => (
@@ -116,7 +106,7 @@ export default function TemplatesPage() {
       },
     },
     {
-      accessorKey: 'createdAt',
+      accessorKey: 'created',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Created')} />
       ),
@@ -144,7 +134,7 @@ export default function TemplatesPage() {
     },
   ];
 
-  const bulkActions: BulkAction<FlowTemplate>[] = useMemo(
+  const bulkActions: BulkAction<CustomFlowTemplate>[] = useMemo(
     () => [
       {
         render: (_, resetSelection) => (
@@ -177,70 +167,59 @@ export default function TemplatesPage() {
     [selectedRows, bulkDeleteMutation],
   );
 
-  const isEnabled = platform.plan.manageTemplatesEnabled;
   return (
-    <LockedFeatureGuard
-      featureKey="TEMPLATES"
-      locked={!isEnabled}
-      lockTitle={t('Unlock Templates')}
-      lockDescription={t(
-        'Convert the most common automations into reusable templates 1 click away from your users',
-      )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/templates.mp4"
-    >
-      <div className="flex flex-col w-full">
-        <DashboardPageHeader
-          description={t(
-            'Convert the most common automations into reusable templates',
-          )}
-          title={t('Templates')}
-        >
-          <UpsertTemplateDialog onDone={() => refetch()}>
-            <Button
-              size="sm"
-              className="flex items-center justify-center gap-2"
-            >
-              <Plus className="size-4" />
-              {t('New Template')}
-            </Button>
-          </UpsertTemplateDialog>
-        </DashboardPageHeader>
-        <DataTable
-          emptyStateTextTitle={t('No templates found')}
-          emptyStateTextDescription={t(
-            'Create a template for your user to inspire them',
-          )}
-          emptyStateIcon={<FileText className="size-14" />}
-          columns={columnsWithCheckbox}
-          page={data}
-          hidePagination={true}
-          isLoading={isLoading}
-          bulkActions={bulkActions}
-          actions={[
-            (row) => {
-              return (
-                <div className="flex items-end justify-end">
-                  <Tooltip>
-                    <TooltipTrigger>
-                      <UpsertTemplateDialog
-                        onDone={() => refetch()}
-                        template={row}
-                      >
-                        <Button variant="ghost" className="size-8 p-0">
-                          <Pencil className="size-4" />
-                        </Button>
-                      </UpsertTemplateDialog>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      {t('Edit template')}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              );
-            },
-          ]}
-        />
-      </div>
-    </LockedFeatureGuard>
+    <div className="flex flex-col w-full">
+      <DashboardPageHeader
+        description={t(
+          'Convert the most common automations into reusable templates',
+        )}
+        title={t('Templates')}
+      >
+        <UpsertCustomTemplateDialog onDone={() => refetch()}>
+          <Button
+            size="sm"
+            className="flex items-center justify-center gap-2"
+          >
+            <Plus className="size-4" />
+            {t('New Template')}
+          </Button>
+        </UpsertCustomTemplateDialog>
+      </DashboardPageHeader>
+      <DataTable
+        emptyStateTextTitle={t('No templates found')}
+        emptyStateTextDescription={t(
+          'Create a template for your user to inspire them',
+        )}
+        emptyStateIcon={<FileText className="size-14" />}
+        columns={columnsWithCheckbox}
+        page={data}
+        hidePagination={true}
+        isLoading={isLoading}
+        bulkActions={bulkActions}
+        actions={[
+          (row) => {
+            return (
+              <div className="flex items-end justify-end">
+                <Tooltip>
+                  <TooltipTrigger>
+                    <UpsertCustomTemplateDialog
+                      onDone={() => refetch()}
+                      template={row}
+                    >
+                      <Button variant="ghost" className="size-8 p-0">
+                        <Pencil className="size-4" />
+                      </Button>
+                    </UpsertCustomTemplateDialog>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t('Edit template')}
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+            );
+          },
+        ]}
+      />
+    </div>
   );
 }

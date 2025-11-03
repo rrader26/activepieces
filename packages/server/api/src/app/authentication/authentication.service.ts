@@ -5,7 +5,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { otpService } from '../ee/authentication/otp/otp-service'
 import { flagService } from '../flags/flag.service'
 import { system } from '../helper/system/system'
-import { platformService } from '../platform/platform.service'
+import { platformRepo, platformService } from '../platform/platform.service'
 import { platformUtils } from '../platform/platform.utils'
 import { projectService } from '../project/project-service'
 import { userService } from '../user/user-service'
@@ -58,8 +58,10 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
     },
     async signInWithPassword(params: SignInWithPasswordParams): Promise<AuthenticationResponse> {
         const identity = await userIdentityService(log).verifyIdentityPassword(params)
+        log.info({ identityId: identity.id, email: params.email }, 'Password verified, finding platform')
         const platformId = isNil(params.predefinedPlatformId) ? await getPersonalPlatformIdForIdentity(identity.id) : params.predefinedPlatformId
         if (isNil(platformId)) {
+            log.error({ identityId: identity.id, email: params.email }, 'No platform found for identity')
             throw new ActivepiecesError({
                 code: ErrorCode.AUTHENTICATION,
                 params: {
@@ -67,6 +69,7 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
                 },
             })
         }
+        log.info({ platformId, identityId: identity.id }, 'Platform found, checking user')
         await authenticationUtils.assertEmailAuthIsEnabled({
             platformId,
             provider: UserIdentityProvider.EMAIL,
@@ -261,12 +264,27 @@ async function getPersonalPlatformIdForFederatedAuthn(email: string, log: Fastif
 
 async function getPersonalPlatformIdForIdentity(identityId: string): Promise<string | null> {
     const edition = system.getEdition()
+    const log = system.globalLogger()
     if (edition === ApEdition.CLOUD) {
         const platforms = await platformService.listPlatformsForIdentityWithAtleastProject({ identityId })
         const platform = platforms.find((platform) => !platformUtils.isCustomerOnDedicatedDomain(platform))
         return platform?.id ?? null
     }
-    return null
+    // For COMMUNITY edition, find the platform owned by a user with this identity
+    log.info({ identityId, edition }, 'Finding platform for COMMUNITY edition user')
+    const user = await userService.getOneByIdentityIdOnly({ identityId })
+    if (isNil(user)) {
+        log.warn({ identityId }, 'No user found for identity')
+        return null
+    }
+    log.info({ userId: user.id, identityId }, 'User found, looking up platform')
+    const platform = await platformRepo().findOneBy({ ownerId: user.id })
+    if (isNil(platform)) {
+        log.warn({ userId: user.id, identityId }, 'No platform found for user')
+    } else {
+        log.info({ platformId: platform.id, userId: user.id }, 'Platform found')
+    }
+    return platform?.id ?? null
 }
 
 

@@ -21,6 +21,7 @@ import {
   billingMutations,
   billingQueries,
 } from '@/features/billing/lib/billing-hooks';
+import { SubscriptionPlansDialog } from '@/features/subscription-plans/components/subscription-plans-dialog';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { ApSubscriptionStatus } from '@activepieces/ee-shared';
@@ -29,6 +30,7 @@ import { ApEdition, ApFlagId, isNil, PlanName } from '@activepieces/shared';
 export default function Billing() {
   const [isActivateLicenseKeyDialogOpen, setIsActivateLicenseKeyDialogOpen] =
     useState(false);
+  const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
   const { platform } = platformHooks.useCurrentPlatform();
   const openDialog = useManagePlanDialogStore((state) => state.openDialog);
 
@@ -97,7 +99,15 @@ export default function Billing() {
             )
           )}
           {!isEnterprise && (
-            <Button variant="default" onClick={() => openDialog()}>
+            <Button variant="default" onClick={() => {
+              // In COMMUNITY edition, use our custom subscription plans dialog
+              if (edition === ApEdition.COMMUNITY) {
+                setIsUpgradeDialogOpen(true);
+              } else {
+                // In CLOUD edition, use the existing upgrade dialog
+                openDialog();
+              }
+            }}>
               {t('Upgrade Plan')}
             </Button>
           )}
@@ -154,7 +164,12 @@ export default function Billing() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 p-6">
-              <FeatureStatus platform={platform} />
+              <FeatureStatus 
+                platform={{
+                  ...platform,
+                  plan: platformPlanInfo.plan
+                }} 
+              />
             </CardContent>
           </Card>
         )}
@@ -162,7 +177,14 @@ export default function Billing() {
           isOpen={isActivateLicenseKeyDialogOpen}
           onOpenChange={setIsActivateLicenseKeyDialogOpen}
         />
-      </section>{' '}
+        {/* Custom subscription plans dialog for COMMUNITY edition */}
+        {edition === ApEdition.COMMUNITY && (
+          <SubscriptionPlansDialog
+            open={isUpgradeDialogOpen}
+            onOpenChange={setIsUpgradeDialogOpen}
+          />
+        )}
+      </section>
     </>
   );
 }

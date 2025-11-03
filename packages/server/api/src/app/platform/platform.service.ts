@@ -1,4 +1,5 @@
-import { BillingCycle, OPEN_SOURCE_PLAN } from '@activepieces/ee-shared'
+import { OPEN_SOURCE_PLAN } from '@activepieces/ee-shared'
+import { platformSubscriptionService } from '../custom-features/subscription-plans/platform-subscription-service'
 import {
     ActivepiecesError,
     ApEdition,
@@ -188,11 +189,63 @@ async function getUsage(platform: Platform): Promise<PlatformUsage | undefined> 
 async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
     const edition = system.getEdition()
     if (edition === ApEdition.COMMUNITY) {
+        // Use our custom platform subscription service
+        const log = system.globalLogger()
+        const subscription = await platformSubscriptionService(log).getByPlatformId(platform.id)
+        
+        if (subscription) {
+            // Return subscription plan data
+            return {
+                plan: subscription.planName || undefined,
+                includedAiCredits: subscription.includedAiCredits,
+                aiCreditsOverageLimit: subscription.aiCreditsOverageLimit ?? undefined,
+                aiCreditsOverageState: subscription.aiCreditsOverageState ?? undefined,
+                environmentsEnabled: subscription.environmentsEnabled,
+                analyticsEnabled: subscription.analyticsEnabled,
+                showPoweredBy: subscription.showPoweredBy,
+                agentsEnabled: subscription.agentsEnabled,
+                mcpsEnabled: subscription.mcpsEnabled,
+                tablesEnabled: subscription.tablesEnabled,
+                todosEnabled: subscription.todosEnabled,
+                auditLogEnabled: subscription.auditLogEnabled,
+                embeddingEnabled: false, // Not in our custom table
+                managePiecesEnabled: subscription.managePiecesEnabled,
+                manageTemplatesEnabled: subscription.manageTemplatesEnabled,
+                customAppearanceEnabled: subscription.customAppearanceEnabled,
+                manageProjectsEnabled: false, // Not in our custom table
+                projectRolesEnabled: false, // Not in our custom table
+                customDomainsEnabled: subscription.customDomainsEnabled,
+                globalConnectionsEnabled: subscription.globalConnectionsEnabled,
+                customRolesEnabled: subscription.customRolesEnabled,
+                apiKeysEnabled: subscription.apiKeysEnabled,
+                ssoEnabled: subscription.ssoEnabled,
+                licenseKey: undefined,
+                licenseExpiresAt: undefined,
+                stripeCustomerId: subscription.stripeCustomerId ?? undefined,
+                stripeSubscriptionId: subscription.stripeSubscriptionId ?? undefined,
+                stripeSubscriptionStatus: subscription.stripeSubscriptionStatus ?? undefined,
+                stripeSubscriptionStartDate: subscription.stripeSubscriptionStartDate ?? undefined,
+                stripeSubscriptionEndDate: subscription.stripeSubscriptionEndDate ?? undefined,
+                stripeSubscriptionCancelDate: subscription.stripeSubscriptionCancelDate ?? undefined,
+                stripePaymentMethod: subscription.stripePaymentMethod ?? undefined,
+                stripeBillingCycle: subscription.stripeBillingCycle as any,
+                userSeatsLimit: subscription.userSeatsLimit ?? null,
+                projectsLimit: null, // Not in our custom table
+                tablesLimit: subscription.tablesLimit ?? null,
+                mcpLimit: subscription.mcpLimit ?? null,
+                activeFlowsLimit: subscription.activeFlowsLimit ?? null,
+                dedicatedWorkers: null,
+            }
+        }
+        
+        // Fallback to OPEN_SOURCE_PLAN if no subscription exists
+        // Enable branding by default in COMMUNITY edition
         return {
             ...OPEN_SOURCE_PLAN,
             stripeSubscriptionStartDate: 0,
             stripeSubscriptionEndDate: 0,
-            stripeBillingCycle: BillingCycle.MONTHLY,
+            stripeBillingCycle: 'monthly',
+            customAppearanceEnabled: true, // Enable branding by default in COMMUNITY edition
         }
     }
     return platformPlanService(system.globalLogger()).getOrCreateForPlatform(platform.id)

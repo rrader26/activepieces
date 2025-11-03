@@ -87,6 +87,15 @@ import { webhookModule } from './webhooks/webhook-module'
 import { engineResponseWatcher } from './workers/engine-response-watcher'
 import { queueMetricsModule } from './workers/queue/metrics/queue-metrics.module'
 import { migrateQueuesAndRunConsumers, workerModule } from './workers/worker-module'
+import { customApiKeyModule } from './custom-features/api-keys/custom-api-key-module'
+import { customAuditLogModule } from './custom-features/audit-logs/custom-audit-log-module'
+import { customBrandingModule } from './custom-features/branding/custom-branding-module'
+import { subscriptionPlanModule } from './custom-features/subscription-plans/subscription-plan-module'
+import { customFlowTemplateModule } from './custom-features/flow-templates/custom-flow-template-module'
+import { customGlobalConnectionModule } from './custom-features/global-connections/custom-global-connection-module'
+import { customProjectModule } from './custom-features/projects/custom-project-module'
+import { customAnalyticsModule } from './custom-features/analytics/custom-analytics-module'
+import { customGitRepoModule } from './custom-features/git-sync/custom-git-repo-module'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
 
@@ -321,10 +330,28 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             flagHooks.set(enterpriseFlagsHooks)
             break
         case ApEdition.COMMUNITY:
-            await app.register(projectModule)
+            // Register custom project module first (it will handle /v1/users/projects and /v1/projects)
+            // Then register only the project worker controller from core projectModule (needed for workers)
+            await app.register(customProjectModule)
+            // Import and register only the worker controller separately
+            const { projectWorkerController } = await import('./project/project-worker-controller')
+            await app.register(projectWorkerController, { prefix: '/v1/worker/project' })
+            
             await app.register(communityPiecesModule)
             await app.register(communityFlowTemplateModule)
             await app.register(queueMetricsModule)
+            // Custom features
+            await app.register(customApiKeyModule)
+            await app.register(customAuditLogModule)
+            await app.register(customBrandingModule)
+            await app.register(subscriptionPlanModule)
+            await app.register(customFlowTemplateModule)
+            await app.register(customGlobalConnectionModule)
+            await app.register(customAnalyticsModule)
+            await app.register(customGitRepoModule)
+            // Register custom flags hooks for branding
+            const { customFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
+            flagHooks.set(customFlagsHooks)
             break
     }
 

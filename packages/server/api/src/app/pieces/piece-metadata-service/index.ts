@@ -18,12 +18,25 @@ import { PieceMetadataService } from './piece-metadata-service'
 
 
 export const pieceMetadataService = (log: FastifyBaseLogger): PieceMetadataService => {
-    const source = system.getOrThrow<PiecesSource>(AppSystemProp.PIECES_SOURCE)
-    switch (source) {
-        case PiecesSource.DB:
-            return FastDbPieceMetadataService(log)
-        case PiecesSource.FILE:
-            return FilePieceMetadataService(log)
+    try {
+        const sourceRaw = system.getOrThrow<string>(AppSystemProp.PIECES_SOURCE)
+        // Normalize the source value to handle variations like 'DATABASE' -> 'DB'
+        const source = sourceRaw.toUpperCase() === 'DATABASE' ? PiecesSource.DB : 
+                      sourceRaw.toUpperCase() === 'FILE' ? PiecesSource.FILE :
+                      sourceRaw as PiecesSource
+        
+        switch (source) {
+            case PiecesSource.DB:
+                return FastDbPieceMetadataService(log)
+            case PiecesSource.FILE:
+                return FilePieceMetadataService(log)
+            default:
+                log.error(`Unknown pieces source: ${sourceRaw} (normalized: ${source}), defaulting to FILE`)
+                return FilePieceMetadataService(log)
+        }
+    } catch (error) {
+        log.error(error, 'Failed to get pieces source, defaulting to FILE')
+        return FilePieceMetadataService(log)
     }
 }
 

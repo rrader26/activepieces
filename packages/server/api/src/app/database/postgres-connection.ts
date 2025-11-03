@@ -593,9 +593,19 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
             )
             break
         case ApEdition.COMMUNITY:
+            // Import custom migrations for COMMUNITY edition
+            const { CreatePlatformSubscriptionTable1762000000000 } = require('./migration/postgres/1762000000000-CreatePlatformSubscriptionTable')
+            const { AddSubscriptionPlans1761922813000 } = require('./migration/postgres/1761922813000-AddSubscriptionPlans')
+            const { AddCustomFlowTemplates1761995791000 } = require('./migration/postgres/1761995791000-AddCustomFlowTemplates')
+            const { AddCustomGitRepos1762042836000 } = require('./migration/postgres/1762042836000-AddCustomGitRepos')
+            
             commonMigration.push(
                 AddPlatformToPostgres1709052740378,
                 SetNotNullOnPlatform1709505632771,
+                AddSubscriptionPlans1761922813000,
+                CreatePlatformSubscriptionTable1762000000000,
+                AddCustomFlowTemplates1761995791000,
+                AddCustomGitRepos1762042836000,
             )
             break
     }

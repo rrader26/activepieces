@@ -61,6 +61,13 @@ import { TriggerSourceEntity } from '../trigger/trigger-source/trigger-source-en
 import { UserEntity } from '../user/user-entity'
 import { UserInvitationEntity } from '../user-invitations/user-invitation.entity'
 import { WorkerMachineEntity } from '../workers/machine/machine-entity'
+import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/subscription-plan-entity'
+import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
+import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
+import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
+import { CustomApiKeyEntity } from '../custom-features/api-keys/custom-api-key-entity'
+import { CustomGitRepoEntity } from '../custom-features/git-sync/custom-git-repo-entity'
+import { PlatformSubscriptionEntity } from '../custom-features/subscription-plans/platform-subscription-entity'
 import { createPostgresDataSource } from './postgres-connection'
 import { createSqlLiteDataSource } from './sqlite-connection'
 
@@ -98,6 +105,13 @@ function getEntities(): EntitySchema<unknown>[] {
         CellEntity,
         TableWebhookEntity,
         UserIdentityEntity,
+        SubscriptionPlanEntity,
+        CustomBrandingEntity,
+        CustomAuditLogEntity,
+        CustomFlowTemplateEntity,
+        CustomApiKeyEntity,
+        CustomGitRepoEntity,
+        PlatformSubscriptionEntity,
         TodoEntity,
         McpEntity,
         TodoActivityEntity,

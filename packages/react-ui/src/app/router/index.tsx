@@ -16,6 +16,8 @@ import { SSOPage } from '@/app/routes/platform/security/sso';
 import AIProvidersPage from '@/app/routes/platform/setup/ai';
 import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
+import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
+import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
 import { useEmbedding } from '@/components/embed-provider';
@@ -438,6 +440,26 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Templates">
           <TemplatesPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/subscriptions',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Subscriptions">
+          <SubscriptionsPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/custom-templates',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Custom Templates">
+          <CustomTemplatesPage />
         </PageTitle>
       </PlatformLayout>
     ),

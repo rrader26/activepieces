@@ -114,10 +114,17 @@ export function PlatformSidebar() {
         },
         {
           type: 'link',
+          to: '/platform/setup/subscriptions',
+          label: t('Subscriptions'),
+          isSubItem: true,
+          show: true,
+        },
+        {
+          type: 'link',
           to: '/platform/setup/billing',
           label: t('Billing'),
           isSubItem: true,
-          show: edition !== ApEdition.COMMUNITY,
+          show: true,
         },
       ],
     },
@@ -202,18 +209,17 @@ export function PlatformSidebar() {
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
-        <div className="w-full py-2 flex items-center gap-2">
+        <div className="w-full py-4 flex items-center justify-center gap-3">
           <Link
             to={defaultRoute}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
+            className="flex items-center justify-center"
           >
             <img
-              src={branding.logos.logoIconUrl}
+              src={branding.logos.logoIconUrl || branding.logos.fullLogoUrl}
               alt={t('home')}
-              className="h-5 w-5 object-contain"
+              className="h-20 w-auto object-contain"
             />
           </Link>
-          <h1 className="truncate font-semibold">{branding.websiteName}</h1>
         </div>
       </SidebarHeader>
 
