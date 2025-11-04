@@ -32,5 +32,15 @@ export const subscriptionBillingHooks = {
             mutationFn: subscriptionBillingApi.syncCheckoutSession,
         })
     },
+    useSyncFromPlan: () => {
+        return useMutation({
+            mutationFn: subscriptionBillingApi.syncFromPlan,
+        })
+    },
+    useUpdatePlatformFeatures: () => {
+        return useMutation({
+            mutationFn: subscriptionBillingApi.updatePlatformFeatures,
+        })
+    },
 }
 

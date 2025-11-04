@@ -44,6 +44,7 @@ export interface PlatformSubscriptionSchema {
     customAppearanceEnabled: boolean
     customDomainsEnabled: boolean
     globalConnectionsEnabled: boolean
+    projectRolesEnabled: boolean
     customRolesEnabled: boolean
     apiKeysEnabled: boolean
     ssoEnabled: boolean
@@ -163,6 +164,10 @@ export const PlatformSubscriptionEntity = new EntitySchema<PlatformSubscriptionS
             default: false,
         },
         globalConnectionsEnabled: {
+            type: Boolean,
+            default: false,
+        },
+        projectRolesEnabled: {
             type: Boolean,
             default: false,
         },

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import {
   CURSOR_QUERY_PARAM,
@@ -30,12 +31,14 @@ import { customAuditLogHooks } from '@/features/custom-audit-logs/lib/custom-aud
 import { CustomAuditLog } from '@/features/custom-audit-logs/lib/custom-audit-log-api';
 import { CustomAuditEventName } from '@/features/custom-audit-logs/lib/custom-audit-log-types';
 import { platformUserHooks } from '@/hooks/platform-user-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { projectHooks } from '@/hooks/project-hooks';
 import { formatUtils } from '@/lib/utils';
 import { isNil } from '@activepieces/shared';
 
 export default function AuditLogsPage() {
   const [searchParams] = useSearchParams();
+  const { platform } = platformHooks.useCurrentPlatform();
   const { data: projects } = projectHooks.useProjects();
   const { data: users } = platformUserHooks.useUsers();
 
@@ -105,12 +108,18 @@ export default function AuditLogsPage() {
   const { data: auditLogsData, isLoading } = customAuditLogHooks.useList(listRequest);
 
   return (
-    <div className="flex flex-col w-full">
-      <DashboardPageHeader
-        description={t('Track activities done within your platform')}
-        title={t('Audit Logs')}
-      />
-      <DataTable
+    <SubscriptionFeatureGuard
+      featureKey="AUDIT_LOGS"
+      featureEnabled={platform.plan.auditLogEnabled ?? false}
+      lockTitle={t('Audit Logs')}
+      lockDescription={t('Track and monitor all activities within your platform')}
+    >
+      <div className="flex flex-col w-full">
+        <DashboardPageHeader
+          description={t('Track activities done within your platform')}
+          title={t('Audit Logs')}
+        />
+        <DataTable
         emptyStateTextTitle={t('No audit logs found')}
         emptyStateTextDescription={t(
           'Come back later when you have some activity to audit',
@@ -218,7 +227,8 @@ export default function AuditLogsPage() {
         page={auditLogsData}
         isLoading={isLoading}
       />
-    </div>
+      </div>
+    </SubscriptionFeatureGuard>
   );
 }
 

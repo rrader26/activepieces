@@ -39,5 +39,28 @@ export const subscriptionBillingApi = {
             sessionId,
         })
     },
+    async syncFromPlan(): Promise<{ success: boolean; message: string }> {
+        return await api.post<{ success: boolean; message: string }>('/v1/subscription-plans/sync-from-plan', {})
+    },
+    async updatePlatformFeatures(features: {
+        projectRolesEnabled?: boolean;
+        customRolesEnabled?: boolean;
+        environmentsEnabled?: boolean;
+        analyticsEnabled?: boolean;
+        auditLogEnabled?: boolean;
+        managePiecesEnabled?: boolean;
+        manageTemplatesEnabled?: boolean;
+        customAppearanceEnabled?: boolean;
+        customDomainsEnabled?: boolean;
+        globalConnectionsEnabled?: boolean;
+        apiKeysEnabled?: boolean;
+        ssoEnabled?: boolean;
+        tablesEnabled?: boolean;
+        todosEnabled?: boolean;
+        agentsEnabled?: boolean;
+        mcpsEnabled?: boolean;
+    }): Promise<{ success: boolean; message: string }> {
+        return await api.post<{ success: boolean; message: string }>('/v1/subscription-plans/update-platform-features', features)
+    },
 }
 

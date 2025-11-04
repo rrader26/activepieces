@@ -199,7 +199,24 @@ export class SubscriptionPlanService {
             stripeAnnualPriceId: finalAnnualPriceId,
         })
 
-        return await repo.save(plan)
+        const updatedPlan = await repo.save(plan)
+
+        // Automatically sync all platforms using this plan if features were updated
+        if (request.features) {
+            try {
+                const { subscriptionSyncService } = await import('./subscription-sync-service')
+                const log = system.globalLogger()
+                // Run sync asynchronously (don't wait for it)
+                subscriptionSyncService(log).syncPlatformsForPlan(updatedPlan.id).catch((error) => {
+                    log.error({ error, subscriptionPlanId: updatedPlan.id }, 'Failed to auto-sync platforms after plan update')
+                })
+            } catch (error) {
+                // Log but don't fail the update if sync fails
+                console.error('Failed to trigger auto-sync after plan update:', error)
+            }
+        }
+
+        return updatedPlan
     }
 
     async delete(id: string): Promise<void> {

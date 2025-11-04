@@ -92,7 +92,7 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
             querystring: Type.Intersect([
                 ListFlowTemplatesRequest,
                 Type.Object({
-                    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+                    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
                     cursor: Type.Optional(Type.String()),
                 }),
             ]),

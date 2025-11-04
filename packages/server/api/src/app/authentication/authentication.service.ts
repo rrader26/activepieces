@@ -58,14 +58,53 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
     },
     async signInWithPassword(params: SignInWithPasswordParams): Promise<AuthenticationResponse> {
         try {
-            log.info({ email: params.email }, 'Starting sign in with password')
+            log.info({ email: params.email, predefinedPlatformId: params.predefinedPlatformId }, 'Starting sign in with password')
             
             const identity = await userIdentityService(log).verifyIdentityPassword(params)
             log.info({ identityId: identity.id, email: params.email }, 'Password verified, finding platform')
             
-            const platformId = isNil(params.predefinedPlatformId) ? await getPersonalPlatformIdForIdentity(identity.id) : params.predefinedPlatformId
+            // First, try to find a user with this identity
+            const allUsers = await userService.getByIdentityId({ identityId: identity.id })
+            log.info({ identityId: identity.id, userCount: allUsers.length, email: params.email }, 'Found users with this identity')
+            
+            let platformId: string | null = null
+            let user: User | null = null
+            
+            // If predefinedPlatformId is provided, try to use it first
+            if (!isNil(params.predefinedPlatformId)) {
+                log.info({ predefinedPlatformId: params.predefinedPlatformId, identityId: identity.id }, 'Checking predefined platform')
+                user = await userService.getOneByIdentityAndPlatform({
+                    identityId: identity.id,
+                    platformId: params.predefinedPlatformId,
+                })
+                if (!isNil(user)) {
+                    platformId = params.predefinedPlatformId
+                    log.info({ platformId, userId: user.id, email: params.email }, 'User found for predefined platform')
+                } else {
+                    log.warn({ predefinedPlatformId: params.predefinedPlatformId, identityId: identity.id }, 'User not found for predefined platform, will try user\'s actual platform')
+                }
+            }
+            
+            // If no user found yet, use the first user's platformId
+            if (isNil(user) && allUsers.length > 0) {
+                user = allUsers[0]
+                platformId = user.platformId || null
+                log.info({ platformId, userId: user.id, email: params.email }, 'Using first user\'s platformId')
+            }
+            
+            // If still no platform, try the old method
             if (isNil(platformId)) {
-                log.error({ identityId: identity.id, email: params.email }, 'No platform found for identity')
+                platformId = await getPersonalPlatformIdForIdentity(identity.id)
+                if (!isNil(platformId)) {
+                    user = await userService.getOneByIdentityAndPlatform({
+                        identityId: identity.id,
+                        platformId,
+                    })
+                }
+            }
+            
+            if (isNil(platformId) || isNil(user)) {
+                log.error({ identityId: identity.id, email: params.email, platformId, userFound: !isNil(user) }, 'No platform or user found for identity')
                 throw new ActivepiecesError({
                     code: ErrorCode.AUTHENTICATION,
                     params: {
@@ -73,7 +112,8 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
                     },
                 })
             }
-            log.info({ platformId, identityId: identity.id }, 'Platform found, checking user')
+            
+            log.info({ platformId, userId: user.id, identityId: identity.id }, 'Platform and user found, checking auth settings')
             
             await authenticationUtils.assertEmailAuthIsEnabled({
                 platformId,
@@ -86,21 +126,6 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
                 platformId,
             })
             log.debug({ platformId, email: params.email }, 'Domain allowed check passed')
-            
-            const user = await userService.getOneByIdentityAndPlatform({
-                identityId: identity.id,
-                platformId,
-            })
-            if (isNil(user)) {
-                log.error({ identityId: identity.id, platformId, email: params.email }, 'User not found for identity and platform')
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: {
-                        entityType: 'User',
-                        message: 'User not found for identity and platform',
-                    },
-                })
-            }
             
             log.info({ userId: user.id, platformId, email: params.email }, 'User found, getting project and token')
             
@@ -299,19 +324,27 @@ async function getPersonalPlatformIdForIdentity(identityId: string): Promise<str
         const platform = platforms.find((platform) => !platformUtils.isCustomerOnDedicatedDomain(platform))
         return platform?.id ?? null
     }
-    // For COMMUNITY edition, find the platform owned by a user with this identity
+    // For COMMUNITY edition, find the user's platformId directly
     log.info({ identityId, edition }, 'Finding platform for COMMUNITY edition user')
     const user = await userService.getOneByIdentityIdOnly({ identityId })
     if (isNil(user)) {
         log.warn({ identityId }, 'No user found for identity')
         return null
     }
-    log.info({ userId: user.id, identityId }, 'User found, looking up platform')
+    
+    // First, try to use the user's platformId directly
+    if (!isNil(user.platformId)) {
+        log.info({ userId: user.id, platformId: user.platformId, identityId }, 'Using user platformId directly')
+        return user.platformId
+    }
+    
+    // Fallback: find the platform owned by this user (for backward compatibility)
+    log.info({ userId: user.id, identityId }, 'User platformId is null, looking up platform by owner')
     const platform = await platformRepo().findOneBy({ ownerId: user.id })
     if (isNil(platform)) {
         log.warn({ userId: user.id, identityId }, 'No platform found for user')
     } else {
-        log.info({ platformId: platform.id, userId: user.id }, 'Platform found')
+        log.info({ platformId: platform.id, userId: user.id }, 'Platform found by owner')
     }
     return platform?.id ?? null
 }

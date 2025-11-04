@@ -1,5 +1,4 @@
 import { api } from '@/lib/api';
-import { ProjectMemberWithUser } from '@activepieces/ee-shared';
 import {
   CreateProjectRoleRequestBody,
   UpdateProjectRoleRequestBody,
@@ -7,6 +6,37 @@ import {
   SeekPage,
   ListProjectMembersForProjectRoleRequestQuery,
 } from '@activepieces/shared';
+
+// Custom type for project member with user (matching our custom implementation)
+export interface ProjectMemberWithUser {
+  id: string;
+  created: string;
+  updated: string;
+  projectId: string;
+  platformId: string;
+  userId: string;
+  projectRoleId: string;
+  user: {
+    id: string;
+    email: string;
+    firstName?: string;
+    lastName?: string;
+  };
+  project: {
+    id: string;
+    displayName: string;
+  };
+  projectRole: {
+    id: string;
+    created?: string;
+    updated?: string;
+    name: string;
+    permissions?: string[];
+    type?: string;
+    platformId?: string | null;
+    userCount?: number;
+  };
+}
 
 export const projectRoleApi = {
   async get(id: string) {

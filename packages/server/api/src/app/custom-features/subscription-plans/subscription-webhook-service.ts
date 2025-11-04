@@ -100,6 +100,7 @@ export class SubscriptionWebhookService {
             customAppearanceEnabled: false,
             customDomainsEnabled: false,
             globalConnectionsEnabled: false,
+            projectRolesEnabled: false,
             customRolesEnabled: false,
             apiKeysEnabled: false,
             ssoEnabled: false,
@@ -141,7 +142,7 @@ export class SubscriptionWebhookService {
         return 'monthly' // Default
     }
 
-    private async applySubscriptionToPlatform(
+    async applySubscriptionToPlatform(
         platformId: string,
         plan: any,
         stripeSubscriptionId: string,
@@ -179,6 +180,7 @@ export class SubscriptionWebhookService {
             customAppearanceEnabled: features.customAppearanceEnabled ?? false,
             customDomainsEnabled: features.customDomainsEnabled ?? false,
             globalConnectionsEnabled: features.globalConnectionsEnabled ?? false,
+            projectRolesEnabled: features.projectRolesEnabled ?? false,
             customRolesEnabled: features.customRolesEnabled ?? false,
             apiKeysEnabled: features.apiKeysEnabled ?? false,
             ssoEnabled: features.ssoEnabled ?? false,
@@ -217,6 +219,7 @@ export class SubscriptionWebhookService {
             customAppearanceEnabled?: boolean
             customDomainsEnabled?: boolean
             globalConnectionsEnabled?: boolean
+            projectRolesEnabled?: boolean
             customRolesEnabled?: boolean
             apiKeysEnabled?: boolean
             ssoEnabled?: boolean
@@ -334,6 +337,10 @@ export class SubscriptionWebhookService {
             if (updates.globalConnectionsEnabled !== undefined) {
                 setClauses.push(`"globalConnectionsEnabled" = $${paramIndex++}`)
                 values.push(updates.globalConnectionsEnabled)
+            }
+            if (updates.projectRolesEnabled !== undefined) {
+                setClauses.push(`"projectRolesEnabled" = $${paramIndex++}`)
+                values.push(updates.projectRolesEnabled)
             }
             if (updates.customRolesEnabled !== undefined) {
                 setClauses.push(`"customRolesEnabled" = $${paramIndex++}`)

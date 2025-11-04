@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,9 +26,9 @@ const ProjectRolePage = () => {
   });
 
   return (
-    <LockedFeatureGuard
+    <SubscriptionFeatureGuard
       featureKey="TEAM"
-      locked={!platform.plan.projectRolesEnabled}
+      featureEnabled={platform.plan.projectRolesEnabled ?? false}
       lockTitle={t('Project Role Management')}
       lockDescription={t(
         'Define custom roles and permissions to control what your team members can access and modify',
@@ -75,7 +75,7 @@ const ProjectRolePage = () => {
           refetch={refetch}
         />
       </div>
-    </LockedFeatureGuard>
+    </SubscriptionFeatureGuard>
   );
 };
 

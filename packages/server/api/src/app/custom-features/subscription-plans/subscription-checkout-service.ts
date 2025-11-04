@@ -67,10 +67,10 @@ async function updatePlatformPlanStripeCustomer(platformId: string, stripeCustom
                  "environmentsEnabled", "analyticsEnabled", "showPoweredBy", "agentsEnabled", "mcpsEnabled", 
                  "tablesEnabled", "todosEnabled", "auditLogEnabled", "managePiecesEnabled", 
                  "manageTemplatesEnabled", "customAppearanceEnabled", 
-                 "customDomainsEnabled", "globalConnectionsEnabled", "customRolesEnabled", "apiKeysEnabled", "ssoEnabled")
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                 "customDomainsEnabled", "globalConnectionsEnabled", "projectRolesEnabled", "customRolesEnabled", "apiKeysEnabled", "ssoEnabled")
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
                 ON CONFLICT ("platformId") DO UPDATE SET "stripeCustomerId" = $3, updated = now()`,
-                [id, platformId, stripeCustomerId, 'month', 200, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false]
+                [id, platformId, stripeCustomerId, 'month', 200, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false]
             )
     } catch (error) {
         // If table doesn't exist or query failed, that's okay

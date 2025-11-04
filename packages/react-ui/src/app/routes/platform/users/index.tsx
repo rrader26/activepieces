@@ -32,6 +32,8 @@ import { PlatformRole, SystemRole, UserStatus } from '@activepieces/shared';
 
 import { UpdateUserDialog } from './update-user-dialog';
 import { ResetPasswordDialog } from './reset-password-dialog';
+import { InvitePlatformUserDialog } from './invite-platform-user-dialog';
+import { UserPlus } from 'lucide-react';
 
 export default function UsersPage() {
   const { toast } = useToast();
@@ -117,7 +119,16 @@ export default function UsersPage() {
           description={t(
             'Manage, delete, active and desactivate users on platfrom',
           )}
-        />
+        >
+          {isPlatformAdmin && (
+            <InvitePlatformUserDialog onSuccess={() => refetch()}>
+              <Button size="sm" className="flex items-center gap-2">
+                <UserPlus className="size-4" />
+                {t('Invite User')}
+              </Button>
+            </InvitePlatformUserDialog>
+          )}
+        </DashboardPageHeader>
         <DataTable
           emptyStateTextTitle={t('No users found')}
           emptyStateTextDescription={t('Start inviting users to your project')}
@@ -156,6 +167,22 @@ export default function UsersPage() {
               cell: ({ row }) => {
                 return (
                   <div className="text-left">{row.original.externalId}</div>
+                );
+              },
+            },
+            {
+              accessorKey: 'platformId',
+              header: ({ column }) => (
+                <DataTableColumnHeader
+                  column={column}
+                  title={t('Platform ID')}
+                />
+              ),
+              cell: ({ row }) => {
+                return (
+                  <div className="text-left font-mono text-xs">
+                    {row.original.platformId || '-'}
+                  </div>
                 );
               },
             },

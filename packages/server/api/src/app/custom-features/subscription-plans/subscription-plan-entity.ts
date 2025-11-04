@@ -24,6 +24,7 @@ export interface SubscriptionPlanFeatures {
     manageTemplatesEnabled?: boolean
     customAppearanceEnabled?: boolean
     manageProjectsEnabled?: boolean
+    projectRolesEnabled?: boolean
     customDomainsEnabled?: boolean
     globalConnectionsEnabled?: boolean
     customRolesEnabled?: boolean

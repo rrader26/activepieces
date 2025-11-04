@@ -96,6 +96,7 @@ import { customGlobalConnectionModule } from './custom-features/global-connectio
 import { customProjectModule } from './custom-features/projects/custom-project-module'
 import { customAnalyticsModule } from './custom-features/analytics/custom-analytics-module'
 import { customGitRepoModule } from './custom-features/git-sync/custom-git-repo-module'
+import { customProjectRoleModule } from './custom-features/project-roles/custom-project-role-module'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
 
@@ -349,6 +350,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(customGlobalConnectionModule)
             await app.register(customAnalyticsModule)
             await app.register(customGitRepoModule)
+            await app.register(customProjectRoleModule)
             // Register custom flags hooks for branding
             const { customFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
             flagHooks.set(customFlagsHooks)

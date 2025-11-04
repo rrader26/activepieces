@@ -12,7 +12,7 @@ const ListCustomAuditLogsRequestSchema = Type.Object({
     userId: Type.Optional(Type.String()),
     action: Type.Optional(Type.String()),
     resource: Type.Optional(Type.String()),
-    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
     cursor: Type.Optional(Type.String()),
     createdBefore: Type.Optional(Type.String()),
     createdAfter: Type.Optional(Type.String()),

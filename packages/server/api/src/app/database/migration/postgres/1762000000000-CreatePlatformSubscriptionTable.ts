@@ -55,6 +55,7 @@ export class CreatePlatformSubscriptionTable1762000000000 implements MigrationIn
                 "customAppearanceEnabled" boolean NOT NULL DEFAULT false,
                 "customDomainsEnabled" boolean NOT NULL DEFAULT false,
                 "globalConnectionsEnabled" boolean NOT NULL DEFAULT false,
+                "projectRolesEnabled" boolean NOT NULL DEFAULT false,
                 "customRolesEnabled" boolean NOT NULL DEFAULT false,
                 "apiKeysEnabled" boolean NOT NULL DEFAULT false,
                 "ssoEnabled" boolean NOT NULL DEFAULT false,

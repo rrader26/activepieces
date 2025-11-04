@@ -28,6 +28,7 @@ import {
 } from '@/features/connections/lib/global-connections-hooks';
 import { appConnectionUtils } from '@/features/connections/lib/utils';
 import PieceIconWithPieceName from '@/features/pieces/components/piece-icon-from-name';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/utils';
@@ -60,6 +61,7 @@ const GlobalConnectionsTable = () => {
   >([]);
   const { checkAccess } = useAuthorization();
   const location = useLocation();
+  const { platform } = platformHooks.useCurrentPlatform();
 
   const columns: ColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
@@ -307,38 +309,47 @@ const GlobalConnectionsTable = () => {
   );
 
   return (
-    <div className="flex-col w-full">
-      <DashboardPageHeader
-        description={t(
-          'Manage platform-wide connections to external systems.',
-        )}
-        title={t('Global Connections')}
-      >
-        <NewConnectionDialog
-          isGlobalConnection={true}
-          onConnectionCreated={() => {
-            setRefresh(refresh + 1);
-            refetchGlobalConnections();
-          }}
+    <SubscriptionFeatureGuard
+      featureKey="GLOBAL_CONNECTIONS"
+      featureEnabled={platform.plan.globalConnectionsEnabled ?? false}
+      lockTitle={t('Global Connections')}
+      lockDescription={t(
+        'Manage platform-wide connections that can be shared across projects',
+      )}
+    >
+      <div className="flex-col w-full">
+        <DashboardPageHeader
+          description={t(
+            'Manage platform-wide connections to external systems.',
+          )}
+          title={t('Global Connections')}
         >
-          <Button variant="default" size="sm">
-            {t('New Connection')}
-          </Button>
-        </NewConnectionDialog>
-      </DashboardPageHeader>
-      <DataTable
-        emptyStateTextTitle={t('No global connections found')}
-        emptyStateTextDescription={t(
-          'Create a global connection that can be shared to multiple projects',
-        )}
-        emptyStateIcon={<Globe className="size-14" />}
-        columns={columns}
-        page={globalConnections}
-        isLoading={isLoadingGlobalConnections}
-        filters={filters}
-        bulkActions={bulkActions}
-      />
-    </div>
+          <NewConnectionDialog
+            isGlobalConnection={true}
+            onConnectionCreated={() => {
+              setRefresh(refresh + 1);
+              refetchGlobalConnections();
+            }}
+          >
+            <Button variant="default" size="sm">
+              {t('New Connection')}
+            </Button>
+          </NewConnectionDialog>
+        </DashboardPageHeader>
+        <DataTable
+          emptyStateTextTitle={t('No global connections found')}
+          emptyStateTextDescription={t(
+            'Create a global connection that can be shared to multiple projects',
+          )}
+          emptyStateIcon={<Globe className="size-14" />}
+          columns={columns}
+          page={globalConnections}
+          isLoading={isLoadingGlobalConnections}
+          filters={filters}
+          bulkActions={bulkActions}
+        />
+      </div>
+    </SubscriptionFeatureGuard>
   );
 };
 

@@ -3,10 +3,11 @@ import {
     Type,
 } from '@fastify/type-provider-typebox'
 import { StatusCodes } from 'http-status-codes'
-import { apId } from '@activepieces/shared'
+import { apId, PrincipalType, EndpointScope } from '@activepieces/shared'
 import { subscriptionCheckoutService } from './subscription-checkout-service'
 import { subscriptionPlanService } from './subscription-plan-service'
 import { subscriptionWebhookService } from './subscription-webhook-service'
+import { platformSubscriptionService } from './platform-subscription-service'
 import { databaseConnection } from '../../database/database-connection'
 import { repoFactory } from '../../core/db/repo-factory'
 import { SubscriptionPlanEntity } from './subscription-plan-entity'
@@ -431,6 +432,188 @@ export const subscriptionBillingController: FastifyPluginAsyncTypebox = async (a
             request.log.error(error, 'Error syncing checkout session')
             return reply.status(StatusCodes.INTERNAL_SERVER_ERROR).send({
                 error: error?.message || 'Failed to sync checkout session',
+            })
+        }
+    })
+
+    // Manual sync endpoint to update platform subscription from subscription plan (no Stripe required)
+    app.post('/subscription-plans/sync-from-plan', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            body: Type.Object({}), // Empty object body
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    success: Type.Boolean(),
+                    message: Type.String(),
+                }),
+                [StatusCodes.BAD_REQUEST]: Type.Object({
+                    error: Type.String(),
+                }),
+                [StatusCodes.INTERNAL_SERVER_ERROR]: Type.Object({
+                    error: Type.String(),
+                }),
+            },
+        },
+    }, async (request, reply) => {
+        try {
+            const platformId = request.principal.platform.id
+
+            const connection = databaseConnection()
+            if (!connection.isInitialized) {
+                return reply.status(StatusCodes.BAD_REQUEST).send({
+                    error: 'Database not initialized',
+                })
+            }
+
+            // Get current platform subscription
+            const platformSubscription = await connection.query(
+                'SELECT "subscriptionPlanId", "stripeSubscriptionId", "stripeSubscriptionStatus", "stripeBillingCycle" FROM platform_subscription WHERE "platformId" = $1 LIMIT 1',
+                [platformId]
+            )
+
+            if (platformSubscription.length === 0 || !platformSubscription[0].subscriptionPlanId) {
+                return reply.status(StatusCodes.OK).send({
+                    success: false,
+                    message: 'No subscription plan found for this platform. Please subscribe to a plan first.',
+                })
+            }
+
+            const subscriptionPlanId = platformSubscription[0].subscriptionPlanId
+            const stripeSubscriptionId = platformSubscription[0].stripeSubscriptionId || null
+            const stripeSubscriptionStatus = platformSubscription[0].stripeSubscriptionStatus || 'active'
+            const stripeBillingCycle = platformSubscription[0].stripeBillingCycle || 'month'
+
+            // Get subscription plan
+            const plan = await subscriptionPlanService.getById(subscriptionPlanId)
+            if (!plan) {
+                return reply.status(StatusCodes.BAD_REQUEST).send({
+                    error: 'Subscription plan not found',
+                })
+            }
+
+            // Apply subscription plan features to platform subscription using webhook service
+            await subscriptionWebhookService.applySubscriptionToPlatform(
+                platformId,
+                plan,
+                stripeSubscriptionId || 'manual',
+                stripeSubscriptionStatus,
+                stripeBillingCycle,
+                request.log
+            )
+
+            return reply.status(StatusCodes.OK).send({
+                success: true,
+                message: 'Platform subscription synced successfully from subscription plan',
+            })
+        } catch (error: any) {
+            request.log.error(error, 'Error syncing from subscription plan')
+            return reply.status(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                error: error?.message || 'Failed to sync from subscription plan',
+            })
+        }
+    })
+
+    // Admin endpoint to manually update platform subscription features (for immediate updates)
+    app.post('/subscription-plans/update-platform-features', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            body: Type.Object({
+                projectRolesEnabled: Type.Optional(Type.Boolean()),
+                customRolesEnabled: Type.Optional(Type.Boolean()),
+                environmentsEnabled: Type.Optional(Type.Boolean()),
+                analyticsEnabled: Type.Optional(Type.Boolean()),
+                auditLogEnabled: Type.Optional(Type.Boolean()),
+                managePiecesEnabled: Type.Optional(Type.Boolean()),
+                manageTemplatesEnabled: Type.Optional(Type.Boolean()),
+                customAppearanceEnabled: Type.Optional(Type.Boolean()),
+                customDomainsEnabled: Type.Optional(Type.Boolean()),
+                globalConnectionsEnabled: Type.Optional(Type.Boolean()),
+                apiKeysEnabled: Type.Optional(Type.Boolean()),
+                ssoEnabled: Type.Optional(Type.Boolean()),
+                tablesEnabled: Type.Optional(Type.Boolean()),
+                todosEnabled: Type.Optional(Type.Boolean()),
+                agentsEnabled: Type.Optional(Type.Boolean()),
+                mcpsEnabled: Type.Optional(Type.Boolean()),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    success: Type.Boolean(),
+                    message: Type.String(),
+                }),
+                [StatusCodes.BAD_REQUEST]: Type.Object({
+                    error: Type.String(),
+                }),
+                [StatusCodes.INTERNAL_SERVER_ERROR]: Type.Object({
+                    error: Type.String(),
+                }),
+            },
+        },
+    }, async (request, reply) => {
+        try {
+            const platformId = request.principal.platform.id
+            const features = request.body
+
+            const connection = databaseConnection()
+            if (!connection.isInitialized) {
+                return reply.status(StatusCodes.BAD_REQUEST).send({
+                    error: 'Database not initialized',
+                })
+            }
+
+            // Check if platform subscription exists
+            const existing = await connection.query(
+                'SELECT "platformId" FROM platform_subscription WHERE "platformId" = $1 LIMIT 1',
+                [platformId]
+            )
+
+            if (existing.length === 0) {
+                // Create a basic platform subscription if it doesn't exist
+                await platformSubscriptionService(request.log).upsert({
+                    platformId,
+                    ...features,
+                })
+            } else {
+                // Update existing subscription with provided features
+                const setClauses: string[] = []
+                const values: any[] = []
+                let paramIndex = 1
+
+                Object.entries(features).forEach(([key, value]) => {
+                    if (value !== undefined) {
+                        setClauses.push(`"${key}" = $${paramIndex++}`)
+                        values.push(value)
+                    }
+                })
+
+                if (setClauses.length === 0) {
+                    return reply.status(StatusCodes.BAD_REQUEST).send({
+                        error: 'No features provided to update',
+                    })
+                }
+
+                setClauses.push(`"updated" = now()`)
+                values.push(platformId)
+
+                await connection.query(
+                    `UPDATE platform_subscription SET ${setClauses.join(', ')} WHERE "platformId" = $${paramIndex}`,
+                    values
+                )
+            }
+
+            return reply.status(StatusCodes.OK).send({
+                success: true,
+                message: 'Platform subscription features updated successfully',
+            })
+        } catch (error: any) {
+            request.log.error(error, 'Error updating platform subscription features')
+            return reply.status(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                error: error?.message || 'Failed to update platform subscription features',
             })
         }
     })

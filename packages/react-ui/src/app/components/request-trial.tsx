@@ -1,9 +1,9 @@
 import { t } from 'i18next';
+import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { useManagePlanDialogStore } from '@/features/billing/components/upgrade-dialog/store';
 import { flagsHooks } from '@/hooks/flags-hooks';
-import { userHooks } from '@/hooks/user-hooks';
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 
 export type FeatureKey =
@@ -41,37 +41,24 @@ export const RequestTrial = ({
   buttonVariant = 'default',
 }: RequestTrialProps) => {
   const openDialog = useManagePlanDialogStore((state) => state.openDialog);
-  const { data: currentUser } = userHooks.useCurrentUser();
-  const { data: flags } = flagsHooks.useFlags();
   const { data: edition } = flagsHooks.useFlag(ApFlagId.EDITION);
   const selfHosted = edition !== ApEdition.CLOUD;
 
-  const createQueryParams = () => {
-    const params = {
-      firstName: currentUser?.firstName || '',
-      lastName: currentUser?.lastName || '',
-      email: currentUser?.email || '',
-      featureKey,
-      flags: btoa(JSON.stringify(flags)),
-    };
-
-    return Object.entries(params)
-      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-      .join('&');
-  };
-
-  const handleClick = () =>
-    selfHosted
-      ? window.open(
-          `https://www.activepieces.com/sales?${createQueryParams()}`,
-          '_blank',
-          'noopener noreferrer',
-        )
-      : openDialog();
+  // For COMMUNITY edition (self-hosted), link to billing page
+  // For CLOUD edition, open the upgrade dialog
+  if (selfHosted) {
+    return (
+      <Button variant={buttonVariant} asChild>
+        <Link to="/platform/setup/billing">
+          {t('Upgrade Subscription')}
+        </Link>
+      </Button>
+    );
+  }
 
   return (
-    <Button variant={buttonVariant} onClick={handleClick}>
-      {selfHosted ? t('Contact Sales') : t('Upgrade Now')}
+    <Button variant={buttonVariant} onClick={() => openDialog()}>
+      {t('Upgrade Subscription')}
     </Button>
   );
 };

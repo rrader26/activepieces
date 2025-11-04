@@ -3,7 +3,7 @@ import { t } from 'i18next';
 import { LockIcon, MailIcon, Earth } from 'lucide-react';
 import React from 'react';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SystemAdminGuard } from '@/app/components/subscription-feature-guard';
 import { AllowedDomainDialog } from '@/app/routes/platform/security/sso/allowed-domain';
 import { NewOAuth2Dialog } from '@/app/routes/platform/security/sso/oauth2-dialog';
 import { ConfigureSamlDialog } from '@/app/routes/platform/security/sso/saml-dialog';
@@ -92,13 +92,15 @@ const SSOPage = () => {
   });
 
   return (
-    <LockedFeatureGuard
-      featureKey="SSO"
-      locked={!platform.plan.ssoEnabled}
-      lockTitle={t('Enable Single Sign On')}
-      lockDescription={t(
-        'Let your users sign in with your current SSO provider or give them self serve sign up access',
-      )}
+    <SystemAdminGuard
+      fallback={
+        <div className="flex-col w-full">
+          <DashboardPageHeader
+            title={t('Single Sign On')}
+            description={t('This feature is only available to System Administrators')}
+          />
+        </div>
+      }
     >
       <div className="flex-col w-full">
         <DashboardPageHeader
@@ -159,7 +161,7 @@ const SSOPage = () => {
           />
         </div>
       </div>
-    </LockedFeatureGuard>
+    </SystemAdminGuard>
   );
 };
 

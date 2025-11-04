@@ -134,7 +134,7 @@ export const subscriptionBillingInfoController: FastifyPluginAsyncTypebox = asyn
                 managePiecesEnabled: platformSubscription?.managePiecesEnabled ?? false,
                 manageTemplatesEnabled: platformSubscription?.manageTemplatesEnabled ?? false,
                 manageProjectsEnabled: false, // Not in our custom table
-                projectRolesEnabled: false, // Not in our custom table
+                projectRolesEnabled: platformSubscription?.projectRolesEnabled ?? false,
                 customAppearanceEnabled: platformSubscription?.customAppearanceEnabled ?? false,
                 customDomainsEnabled: platformSubscription?.customDomainsEnabled ?? false,
                 globalConnectionsEnabled: platformSubscription?.globalConnectionsEnabled ?? false,
@@ -251,7 +251,7 @@ export const subscriptionBillingInfoController: FastifyPluginAsyncTypebox = asyn
             security: [SERVICE_KEY_SECURITY_OPENAPI],
             querystring: Type.Object({
                 cursor: Type.Optional(Type.String()),
-                limit: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 10 })),
+                limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000, default: 10 })),
             }),
             response: {
                 [StatusCodes.OK]: Type.Object({

@@ -5,7 +5,7 @@ import { CheckIcon, Lock, Package, Pencil, Plus, Trash } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { EditProjectDialog } from '@/features/projects/components/edit-project-dialog';
 import { projectHooks } from '@/hooks/project-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { projectApi } from '@/lib/project-api';
 import { formatUtils, validationUtils } from '@/lib/utils';
 import { isNil, ProjectWithLimits, SeekPage } from '@activepieces/shared';
@@ -150,6 +151,7 @@ export default function ProjectsPage() {
   const { setCurrentProject } = projectHooks.useCurrentProject();
   const navigate = useNavigate();
   const { data: currentProject } = projectHooks.useCurrentProject();
+  const { platform } = platformHooks.useCurrentPlatform();
 
   const [searchParams] = useSearchParams();
 
@@ -390,54 +392,61 @@ export default function ProjectsPage() {
   ];
 
   return (
-    <div className="flex flex-col w-full">
-      <DashboardPageHeader
-        title={t('Projects')}
-        description={t('Manage your automation projects')}
-      >
-        <NewProjectDialog onCreate={() => refetch()}>
-          <Button
-            size="sm"
-            className="flex items-center justify-center gap-2"
-          >
-            <Plus className="size-4" />
-            {t('New Project')}
-          </Button>
-        </NewProjectDialog>
-      </DashboardPageHeader>
-      <DataTable
-        emptyStateTextTitle={t('No projects found')}
-        emptyStateTextDescription={t(
-          'Start by creating projects to manage your automation teams',
-        )}
-        emptyStateIcon={<Package className="size-14" />}
-        onRowClick={async (project) => {
-          await setCurrentProject(queryClient, project);
-          navigate('/');
-        }}
-        filters={[
-          {
-            type: 'input',
-            title: t('Name'),
-            accessorKey: 'displayName',
-            icon: CheckIcon,
-          },
-        ]}
-        columns={columnsWithCheckbox}
-        page={data}
-        isLoading={isLoading}
-        bulkActions={bulkActions}
-        actions={actions}
-      />
-      <EditProjectDialog
-        open={editDialogOpen}
-        onClose={() => {
-          setEditDialogOpen(false);
-          refetch();
-        }}
-        initialValues={editDialogInitialValues}
-        projectId={editDialogProjectId}
-      />
-    </div>
+    <SubscriptionFeatureGuard
+      featureKey="PROJECTS"
+      featureEnabled={platform.plan.manageProjectsEnabled ?? false}
+      lockTitle={t('Projects')}
+      lockDescription={t('Manage and organize your automation projects')}
+    >
+      <div className="flex flex-col w-full">
+        <DashboardPageHeader
+          title={t('Projects')}
+          description={t('Manage your automation projects')}
+        >
+          <NewProjectDialog onCreate={() => refetch()}>
+            <Button
+              size="sm"
+              className="flex items-center justify-center gap-2"
+            >
+              <Plus className="size-4" />
+              {t('New Project')}
+            </Button>
+          </NewProjectDialog>
+        </DashboardPageHeader>
+        <DataTable
+          emptyStateTextTitle={t('No projects found')}
+          emptyStateTextDescription={t(
+            'Start by creating projects to manage your automation teams',
+          )}
+          emptyStateIcon={<Package className="size-14" />}
+          onRowClick={async (project) => {
+            await setCurrentProject(queryClient, project);
+            navigate('/');
+          }}
+          filters={[
+            {
+              type: 'input',
+              title: t('Name'),
+              accessorKey: 'displayName',
+              icon: CheckIcon,
+            },
+          ]}
+          columns={columnsWithCheckbox}
+          page={data}
+          isLoading={isLoading}
+          bulkActions={bulkActions}
+          actions={actions}
+        />
+        <EditProjectDialog
+          open={editDialogOpen}
+          onClose={() => {
+            setEditDialogOpen(false);
+            refetch();
+          }}
+          initialValues={editDialogInitialValues}
+          projectId={editDialogProjectId}
+        />
+      </div>
+    </SubscriptionFeatureGuard>
   );
 }

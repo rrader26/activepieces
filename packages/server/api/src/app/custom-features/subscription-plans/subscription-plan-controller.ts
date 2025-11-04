@@ -25,6 +25,7 @@ const SubscriptionPlanFeaturesSchema = Type.Object({
     manageTemplatesEnabled: Type.Optional(Type.Boolean()),
     customAppearanceEnabled: Type.Optional(Type.Boolean()),
     manageProjectsEnabled: Type.Optional(Type.Boolean()),
+    projectRolesEnabled: Type.Optional(Type.Boolean()),
     customDomainsEnabled: Type.Optional(Type.Boolean()),
     globalConnectionsEnabled: Type.Optional(Type.Boolean()),
     customRolesEnabled: Type.Optional(Type.Boolean()),

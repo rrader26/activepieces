@@ -95,6 +95,7 @@ export function PlatformSidebar() {
           to: '/platform/setup/branding',
           label: t('Branding'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.customAppearanceEnabled,
           show: true,
         },
         {
@@ -102,6 +103,7 @@ export function PlatformSidebar() {
           to: '/platform/setup/connections',
           label: t('Global Connections'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.globalConnectionsEnabled,
           show: true,
         },
         {
@@ -116,6 +118,7 @@ export function PlatformSidebar() {
           to: '/platform/setup/templates',
           label: t('Templates'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.manageTemplatesEnabled,
           show: true,
         },
         {
@@ -147,6 +150,7 @@ export function PlatformSidebar() {
           to: '/platform/security/audit-logs',
           label: t('Audit Logs'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.auditLogEnabled,
           show: true,
         },
         {
@@ -154,20 +158,21 @@ export function PlatformSidebar() {
           to: '/platform/security/sso',
           label: t('Single Sign On'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/security/signing-keys',
           label: t('Signing Keys'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/security/project-roles',
           label: t('Project Roles'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.projectRolesEnabled,
           show: true,
         },
         {
@@ -175,6 +180,7 @@ export function PlatformSidebar() {
           to: '/platform/security/api-keys',
           label: t('API Keys'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.apiKeysEnabled,
           show: true,
         },
       ],

@@ -33,6 +33,7 @@ export interface PlatformSubscriptionData {
     customAppearanceEnabled: boolean
     customDomainsEnabled: boolean
     globalConnectionsEnabled: boolean
+    projectRolesEnabled: boolean
     customRolesEnabled: boolean
     apiKeysEnabled: boolean
     ssoEnabled: boolean
@@ -53,7 +54,33 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 `SELECT * FROM platform_subscription WHERE "platformId" = $1 LIMIT 1`,
                 [platformId]
             )
-            return result.length > 0 ? (result[0] as PlatformSubscriptionData) : null
+            if (result.length > 0) {
+                const row = result[0] as any
+                // Ensure boolean fields are properly cast (PostgreSQL returns 't'/'f' or true/false)
+                const subscription: PlatformSubscriptionData = {
+                    ...row,
+                    environmentsEnabled: row.environmentsEnabled === true || row.environmentsEnabled === 't' || row.environmentsEnabled === 'true',
+                    analyticsEnabled: row.analyticsEnabled === true || row.analyticsEnabled === 't' || row.analyticsEnabled === 'true',
+                    showPoweredBy: row.showPoweredBy !== false && row.showPoweredBy !== 'f' && row.showPoweredBy !== 'false',
+                    auditLogEnabled: row.auditLogEnabled === true || row.auditLogEnabled === 't' || row.auditLogEnabled === 'true',
+                    managePiecesEnabled: row.managePiecesEnabled === true || row.managePiecesEnabled === 't' || row.managePiecesEnabled === 'true',
+                    manageTemplatesEnabled: row.manageTemplatesEnabled === true || row.manageTemplatesEnabled === 't' || row.manageTemplatesEnabled === 'true',
+                    customAppearanceEnabled: row.customAppearanceEnabled === true || row.customAppearanceEnabled === 't' || row.customAppearanceEnabled === 'true',
+                    customDomainsEnabled: row.customDomainsEnabled === true || row.customDomainsEnabled === 't' || row.customDomainsEnabled === 'true',
+                    globalConnectionsEnabled: row.globalConnectionsEnabled === true || row.globalConnectionsEnabled === 't' || row.globalConnectionsEnabled === 'true',
+                    projectRolesEnabled: row.projectRolesEnabled === true || row.projectRolesEnabled === 't' || row.projectRolesEnabled === 'true',
+                    customRolesEnabled: row.customRolesEnabled === true || row.customRolesEnabled === 't' || row.customRolesEnabled === 'true',
+                    apiKeysEnabled: row.apiKeysEnabled === true || row.apiKeysEnabled === 't' || row.apiKeysEnabled === 'true',
+                    ssoEnabled: row.ssoEnabled === true || row.ssoEnabled === 't' || row.ssoEnabled === 'true',
+                    tablesEnabled: row.tablesEnabled === true || row.tablesEnabled === 't' || row.tablesEnabled === 'true',
+                    todosEnabled: row.todosEnabled === true || row.todosEnabled === 't' || row.todosEnabled === 'true',
+                    agentsEnabled: row.agentsEnabled === true || row.agentsEnabled === 't' || row.agentsEnabled === 'true',
+                    mcpsEnabled: row.mcpsEnabled === true || row.mcpsEnabled === 't' || row.mcpsEnabled === 'true',
+                }
+                log.debug({ platformId, analyticsEnabled: subscription.analyticsEnabled }, 'Retrieved platform subscription')
+                return subscription
+            }
+            return null
         } catch (error) {
             log.warn(error, 'Could not get platform subscription')
             return null
@@ -80,7 +107,7 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 "includedAiCredits", "aiCreditsOverageLimit", "aiCreditsOverageState",
                 "environmentsEnabled", "analyticsEnabled", "showPoweredBy", "auditLogEnabled",
                 "managePiecesEnabled", "manageTemplatesEnabled", "customAppearanceEnabled",
-                "customDomainsEnabled", "globalConnectionsEnabled", "customRolesEnabled",
+                "customDomainsEnabled", "globalConnectionsEnabled", "projectRolesEnabled", "customRolesEnabled",
                 "apiKeysEnabled", "ssoEnabled", "tablesEnabled", "todosEnabled",
                 "agentsEnabled", "mcpsEnabled"
             ) VALUES (
@@ -93,7 +120,7 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 $26, $27, $28,
                 $29, $30, $31,
                 $32, $33, $34, $35,
-                $36, $37
+                $36, $37, $38
             )
             ON CONFLICT ("platformId") DO UPDATE SET
                 "updated" = to_timestamp($3),
@@ -124,6 +151,7 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 "customAppearanceEnabled" = COALESCE(EXCLUDED."customAppearanceEnabled", platform_subscription."customAppearanceEnabled"),
                 "customDomainsEnabled" = COALESCE(EXCLUDED."customDomainsEnabled", platform_subscription."customDomainsEnabled"),
                 "globalConnectionsEnabled" = COALESCE(EXCLUDED."globalConnectionsEnabled", platform_subscription."globalConnectionsEnabled"),
+                "projectRolesEnabled" = COALESCE(EXCLUDED."projectRolesEnabled", platform_subscription."projectRolesEnabled"),
                 "customRolesEnabled" = COALESCE(EXCLUDED."customRolesEnabled", platform_subscription."customRolesEnabled"),
                 "apiKeysEnabled" = COALESCE(EXCLUDED."apiKeysEnabled", platform_subscription."apiKeysEnabled"),
                 "ssoEnabled" = COALESCE(EXCLUDED."ssoEnabled", platform_subscription."ssoEnabled"),
@@ -162,6 +190,7 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 data.customAppearanceEnabled ?? false,
                 data.customDomainsEnabled ?? false,
                 data.globalConnectionsEnabled ?? false,
+                data.projectRolesEnabled ?? false,
                 data.customRolesEnabled ?? false,
                 data.apiKeysEnabled ?? false,
                 data.ssoEnabled ?? false,

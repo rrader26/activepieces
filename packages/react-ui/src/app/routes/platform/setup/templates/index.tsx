@@ -4,6 +4,7 @@ import { t } from 'i18next';
 import { FileText, Pencil, Plus, Trash } from 'lucide-react';
 import { useState, useMemo } from 'react';
 
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -23,12 +24,14 @@ import { useToast } from '@/components/ui/use-toast';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { customFlowTemplateHooks } from '@/features/custom-flow-templates/lib/custom-flow-template-hooks';
 import { CustomFlowTemplate } from '@/features/custom-flow-templates/lib/custom-flow-template-api';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/utils';
 
 import { UpsertCustomTemplateDialog } from '../custom-templates/upsert-custom-template-dialog';
 
 export default function TemplatesPage() {
   const { toast } = useToast();
+  const { platform } = platformHooks.useCurrentPlatform();
 
   const { data, isLoading, refetch } = customFlowTemplateHooks.useListTemplates();
 
@@ -168,58 +171,67 @@ export default function TemplatesPage() {
   );
 
   return (
-    <div className="flex flex-col w-full">
-      <DashboardPageHeader
-        description={t(
-          'Convert the most common automations into reusable templates',
-        )}
-        title={t('Templates')}
-      >
-        <UpsertCustomTemplateDialog onDone={() => refetch()}>
-          <Button
-            size="sm"
-            className="flex items-center justify-center gap-2"
-          >
-            <Plus className="size-4" />
-            {t('New Template')}
-          </Button>
-        </UpsertCustomTemplateDialog>
-      </DashboardPageHeader>
-      <DataTable
-        emptyStateTextTitle={t('No templates found')}
-        emptyStateTextDescription={t(
-          'Create a template for your user to inspire them',
-        )}
-        emptyStateIcon={<FileText className="size-14" />}
-        columns={columnsWithCheckbox}
-        page={data}
-        hidePagination={true}
-        isLoading={isLoading}
-        bulkActions={bulkActions}
-        actions={[
-          (row) => {
-            return (
-              <div className="flex items-end justify-end">
-                <Tooltip>
-                  <TooltipTrigger>
-                    <UpsertCustomTemplateDialog
-                      onDone={() => refetch()}
-                      template={row}
-                    >
-                      <Button variant="ghost" className="size-8 p-0">
-                        <Pencil className="size-4" />
-                      </Button>
-                    </UpsertCustomTemplateDialog>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    {t('Edit template')}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            );
-          },
-        ]}
-      />
-    </div>
+    <SubscriptionFeatureGuard
+      featureKey="TEMPLATES"
+      featureEnabled={platform.plan.manageTemplatesEnabled ?? false}
+      lockTitle={t('Templates')}
+      lockDescription={t(
+        'Create and manage reusable flow templates for your platform',
+      )}
+    >
+      <div className="flex flex-col w-full">
+        <DashboardPageHeader
+          description={t(
+            'Convert the most common automations into reusable templates',
+          )}
+          title={t('Templates')}
+        >
+          <UpsertCustomTemplateDialog onDone={() => refetch()}>
+            <Button
+              size="sm"
+              className="flex items-center justify-center gap-2"
+            >
+              <Plus className="size-4" />
+              {t('New Template')}
+            </Button>
+          </UpsertCustomTemplateDialog>
+        </DashboardPageHeader>
+        <DataTable
+          emptyStateTextTitle={t('No templates found')}
+          emptyStateTextDescription={t(
+            'Create a template for your user to inspire them',
+          )}
+          emptyStateIcon={<FileText className="size-14" />}
+          columns={columnsWithCheckbox}
+          page={data}
+          hidePagination={true}
+          isLoading={isLoading}
+          bulkActions={bulkActions}
+          actions={[
+            (row) => {
+              return (
+                <div className="flex items-end justify-end">
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <UpsertCustomTemplateDialog
+                        onDone={() => refetch()}
+                        template={row}
+                      >
+                        <Button variant="ghost" className="size-8 p-0">
+                          <Pencil className="size-4" />
+                        </Button>
+                      </UpsertCustomTemplateDialog>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      {t('Edit template')}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              );
+            },
+          ]}
+        />
+      </div>
+    </SubscriptionFeatureGuard>
   );
 }

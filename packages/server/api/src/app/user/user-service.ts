@@ -84,10 +84,15 @@ export const userService = {
                 beforeCursor: decodedCursor.previousCursor,
             },
         })
-        const { data, cursor } = await paginator.paginate(userRepo().createQueryBuilder('user').where({
-            platformId,
+        const queryBuilder = userRepo().createQueryBuilder('user')
+        const whereConditions: any = {
             ...spreadIfDefined('externalId', externalId),
-        }))
+        }
+        // Only filter by platformId if it's provided (system admins can see all users)
+        if (platformId) {
+            whereConditions.platformId = platformId
+        }
+        const { data, cursor } = await paginator.paginate(queryBuilder.where(whereConditions))
 
         const usersWithMetaInformation = await Promise.all(data.map(this.getMetaInformation))
         return paginationHelper.createPage<UserWithMetaInformation>(usersWithMetaInformation, cursor)
@@ -194,7 +199,7 @@ type DeleteParams = {
 
 
 type ListParams = {
-    platformId: PlatformId
+    platformId?: PlatformId // Optional for system admins to see all users
     externalId?: string
     cursorRequest: Cursor
     limit?: number

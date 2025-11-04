@@ -107,7 +107,7 @@ export const customProjectListController: FastifyPluginAsyncTypebox = async (app
             description: 'List all projects for the platform',
             querystring: Type.Object({
                 externalId: Type.Optional(Type.String()),
-                limit: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: DEFAULT_LIMIT_SIZE })),
+                limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000, default: DEFAULT_LIMIT_SIZE })),
                 cursor: Type.Optional(Type.String()),
                 displayName: Type.Optional(Type.String()),
             }),

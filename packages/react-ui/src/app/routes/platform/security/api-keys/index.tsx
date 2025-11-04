@@ -2,6 +2,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Key, Plus, Trash } from 'lucide-react';
 
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
@@ -68,49 +69,43 @@ const ApiKeysPage = () => {
   ];
 
   const { platform } = platformHooks.useCurrentPlatform();
-  const isLocked = !platform.plan.apiKeysEnabled;
 
-  if (isLocked) {
-    return (
+  return (
+    <SubscriptionFeatureGuard
+      featureKey="API_KEYS"
+      featureEnabled={platform.plan.apiKeysEnabled ?? false}
+      lockTitle={t('API Keys')}
+      lockDescription={t('Create and manage API keys for programmatic access')}
+    >
       <div className="flex-col w-full">
         <DashboardPageHeader
           title={t('API Keys')}
-          description={t('API Keys are not enabled for your plan.')}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex-col w-full">
-      <DashboardPageHeader
-        title={t('API Keys')}
-        description={t('Manage API keys')}
-      >
-        <NewApiKeyDialog
-          onCreate={() => {
-            refetch();
-          }}
+          description={t('Manage API keys')}
         >
-          <Button
-            size="sm"
-            className="flex items-center justify-center gap-2"
+          <NewApiKeyDialog
+            onCreate={() => {
+              refetch();
+            }}
           >
-            <Plus className="size-4" />
-            {t('New API Key')}
-          </Button>
-        </NewApiKeyDialog>
-      </DashboardPageHeader>
-      <DataTable
-        emptyStateTextTitle={t('No API keys found')}
-        emptyStateTextDescription={t(
-          'Start by creating an API key to communicate with Activepieces APIs',
-        )}
-        emptyStateIcon={<Key className="size-14" />}
-        page={data}
-        isLoading={isLoading}
-        columns={columns}
-        actions={[
+            <Button
+              size="sm"
+              className="flex items-center justify-center gap-2"
+            >
+              <Plus className="size-4" />
+              {t('New API Key')}
+            </Button>
+          </NewApiKeyDialog>
+        </DashboardPageHeader>
+        <DataTable
+          emptyStateTextTitle={t('No API keys found')}
+          emptyStateTextDescription={t(
+            'Start by creating an API key to communicate with Activepieces APIs',
+          )}
+          emptyStateIcon={<Key className="size-14" />}
+          page={data}
+          isLoading={isLoading}
+          columns={columns}
+          actions={[
           (row) => {
             return (
               <div className="flex items-end justify-end">
@@ -135,7 +130,8 @@ const ApiKeysPage = () => {
           },
         ]}
       />
-    </div>
+      </div>
+    </SubscriptionFeatureGuard>
   );
 };
 
