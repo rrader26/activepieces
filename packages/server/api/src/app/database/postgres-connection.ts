@@ -602,6 +602,9 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
             const { AddCustomGitRepos1762042836000 } = require('./migration/postgres/1762042836000-AddCustomGitRepos')
             const { AddProjectRolesEnabledToPlatformSubscription1762261763000 } = require('./migration/postgres/1762261763000-AddProjectRolesEnabledToPlatformSubscription')
             const { CreateProjectMemberTableForCommunity1762261793000 } = require('./migration/postgres/1762261793000-CreateProjectMemberTableForCommunity')
+            const { AddMarketplaceFieldsToCustomFlowTemplate1762300000000 } = require('./migration/postgres/1762300000000-AddMarketplaceFieldsToCustomFlowTemplate')
+            const { AddUserIdToCustomFlowTemplate1762400000000 } = require('./migration/postgres/1762400000000-AddUserIdToCustomFlowTemplate')
+            const { CreateTemplatePurchaseAndExecutionTables1762500000000 } = require('./migration/postgres/1762500000000-CreateTemplatePurchaseAndExecutionTables')
             
             commonMigration.push(
                 AddPlatformToPostgres1709052740378,
@@ -612,6 +615,9 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
                 AddCustomGitRepos1762042836000,
                 AddProjectRolesEnabledToPlatformSubscription1762261763000,
                 CreateProjectMemberTableForCommunity1762261793000,
+                AddMarketplaceFieldsToCustomFlowTemplate1762300000000,
+                AddUserIdToCustomFlowTemplate1762400000000,
+                CreateTemplatePurchaseAndExecutionTables1762500000000,
             )
             break
     }

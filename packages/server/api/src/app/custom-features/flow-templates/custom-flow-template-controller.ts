@@ -11,10 +11,15 @@ import {
     PlatformRole,
     SERVICE_KEY_SECURITY_OPENAPI,
     TemplateType,
+    ALL_PRINCIPAL_TYPES,
 } from '@activepieces/shared'
 import { customFlowTemplateService, CreateCustomFlowTemplateRequest, CustomFlowTemplateResponse } from './custom-flow-template-service'
+import { templatePurchaseService } from './template-purchase-service'
 import { ActivepiecesError, ErrorCode } from '@activepieces/shared'
 import { userService } from '../../user/user-service'
+import Stripe from 'stripe'
+import { AppSystemProp } from '@activepieces/server-shared'
+import { system } from '../../helper/system/system'
 
 const CreateCustomFlowTemplateRequestSchema = Type.Object({
     description: Type.Optional(Type.String()),
@@ -23,7 +28,12 @@ const CreateCustomFlowTemplateRequestSchema = Type.Object({
     blogUrl: Type.Optional(Type.String()),
     tags: Type.Optional(Type.Array(Type.String())),
     id: Type.Optional(Type.String()),
-    metadata: Type.Optional(Type.Record(Type.String(), Type.Any())),
+    metadata: Type.Optional(Type.Union([Type.Null(), Type.Record(Type.String(), Type.Any())])),
+    // Marketplace fields
+    isPublic: Type.Optional(Type.Boolean()),
+    monetizationType: Type.Optional(Type.Union([Type.Literal('FREE'), Type.Literal('RENT'), Type.Literal('SELL'), Type.Null()])),
+    costPerExecution: Type.Optional(Type.Union([Type.Number({ minimum: 0 }), Type.Null()])),
+    oneTimePurchasePrice: Type.Optional(Type.Union([Type.Number({ minimum: 0 }), Type.Null()])),
 })
 
 const GetIdParamsSchema = Type.Object({
@@ -94,6 +104,7 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
                 Type.Object({
                     limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
                     cursor: Type.Optional(Type.String()),
+                    publicOnly: Type.Optional(Type.Boolean()),
                 }),
             ]),
             response: {
@@ -101,12 +112,64 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
             },
         },
     }, async (request, reply) => {
+        // Log all requests to this endpoint for debugging
+        request.log.info({
+            url: request.url,
+            method: request.method,
+            query: request.query,
+            principalType: request.principal.type,
+            principalId: request.principal.id,
+        }, 'GET /v1/custom-flow-templates endpoint called')
+        
         const platformId = request.principal.platform.id
         assertNotNullOrUndefined(platformId, 'platformId')
 
         // Extract pagination params and template filter params
-        const { limit, cursor, ...templateFilters } = request.query
+        const { limit, cursor, publicOnly, ...templateFilters } = request.query
         const listRequest: ListFlowTemplatesRequest = templateFilters
+        
+        // Parse publicOnly from query string if not in request.query (TypeBox might not include it)
+        // Try to get it from request.query first, then from URL as fallback
+        let publicOnlyValue: boolean | string | undefined = publicOnly as boolean | string | undefined
+        
+        // If not found in request.query, parse from URL
+        if (publicOnlyValue === undefined && request.url.includes('publicOnly=')) {
+            const urlParams = new URLSearchParams(request.url.split('?')[1] || '')
+            const publicOnlyParam = urlParams.get('publicOnly')
+            if (publicOnlyParam !== null) {
+                publicOnlyValue = publicOnlyParam
+                request.log.debug({ publicOnlyFromUrl: publicOnlyParam }, 'Parsed publicOnly from URL')
+            }
+        }
+        
+        // Convert publicOnly to boolean (query params can be strings or booleans)
+        const isPublicOnly = publicOnlyValue === true || publicOnlyValue === 'true' || publicOnlyValue === '1'
+        
+        // If publicOnly is true, list public templates from all platforms (marketplace)
+        if (isPublicOnly) {
+            request.log.info({
+                platformId,
+                requestingUserId: request.principal.id,
+                publicOnlyValue: publicOnly,
+                publicOnlyType: typeof publicOnly,
+                isPublicOnly,
+                queryParams: request.query,
+                note: 'Marketplace query - listing public templates from ALL platforms (no platform filter)'
+            }, 'Marketplace template list request')
+            
+            const result = await customFlowTemplateService.listPublic(
+                listRequest,
+                request.log,
+            )
+            
+            request.log.info({
+                resultCount: result.data.length,
+                platformIdsInResults: [...new Set(result.data.map(t => t.platformId))],
+                note: 'Marketplace query results - should include templates from multiple platforms'
+            }, 'Marketplace template list response')
+            
+            return reply.status(StatusCodes.OK).send(result)
+        }
         
         const result = await customFlowTemplateService.list(
             platformId,
@@ -145,6 +208,7 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
         const result = await customFlowTemplateService.upsert(
             platformId,
             request.principal.projectId,
+            request.principal.id,
             request.body,
             request.log,
         )
@@ -185,6 +249,7 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
         const result = await customFlowTemplateService.upsert(
             platformId,
             request.principal.projectId,
+            request.principal.id,
             {
                 ...request.body,
                 id: request.params.id,
@@ -226,6 +291,169 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
 
         await customFlowTemplateService.delete(request.params.id, request.log)
         return reply.status(StatusCodes.NO_CONTENT).send()
+    })
+
+    // Purchase/rent a template
+    app.post('/:id/purchase', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            tags: ['custom-flow-templates'],
+            description: 'Purchase or rent a template',
+            security: [SERVICE_KEY_SECURITY_OPENAPI],
+            params: GetIdParamsSchema,
+            body: Type.Object({
+                projectId: Type.String(),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    purchaseId: Type.String(),
+                    flowId: Type.Union([Type.String(), Type.Null()]),
+                    checkoutUrl: Type.Union([Type.String(), Type.Null()]),
+                    status: Type.Union([Type.Literal('COMPLETED'), Type.Literal('PENDING_PAYMENT')]),
+                }),
+            },
+        },
+    }, async (request) => {
+        const platformId = request.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        const userId = request.principal.id
+        const result = await templatePurchaseService(request.log).purchaseTemplate(
+            userId,
+            platformId,
+            {
+                templateId: request.params.id,
+                projectId: request.body.projectId,
+            },
+        )
+
+        return result
+    })
+
+    // Checkout cart with multiple templates
+    app.post('/cart/checkout', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            tags: ['custom-flow-templates'],
+            description: 'Checkout multiple templates from cart',
+            security: [SERVICE_KEY_SECURITY_OPENAPI],
+            body: Type.Object({
+                items: Type.Array(
+                    Type.Object({
+                        templateId: Type.String(),
+                        projectId: Type.String(),
+                    }),
+                ),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    purchaseIds: Type.Array(Type.String()),
+                    flowIds: Type.Array(Type.String()),
+                    checkoutUrl: Type.Union([Type.String(), Type.Null()]),
+                    status: Type.Union([Type.Literal('COMPLETED'), Type.Literal('PENDING_PAYMENT')]),
+                    freeProcessed: Type.Number(),
+                    rentProcessed: Type.Number(),
+                    sellProcessed: Type.Number(),
+                }),
+            },
+        },
+    }, async (request) => {
+        const platformId = request.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        const userId = request.principal.id
+        const result = await templatePurchaseService(request.log).checkoutCart(
+            userId,
+            platformId,
+            request.body.items,
+            request.log,
+        )
+
+        return result
+    })
+
+    // Stripe webhook for template purchases
+    app.post('/webhook/stripe', {
+        config: {
+            allowedPrincipals: ALL_PRINCIPAL_TYPES,
+            rawBody: true,
+        },
+    }, async (request, reply) => {
+        const stripeSecret = system.get(AppSystemProp.STRIPE_SECRET_KEY)
+        const webhookSecret = system.get(AppSystemProp.STRIPE_WEBHOOK_SECRET)
+
+        if (!stripeSecret || !webhookSecret) {
+            request.log.warn('Stripe webhook received but Stripe is not configured')
+            return reply.status(StatusCodes.OK).send({ received: true })
+        }
+
+        const stripe = new Stripe(stripeSecret, {
+            apiVersion: '2025-05-28.basil',
+        })
+
+        const signature = request.headers['stripe-signature'] as string
+        if (!signature) {
+            return reply.status(StatusCodes.BAD_REQUEST).send({
+                error: 'Missing stripe-signature header',
+            })
+        }
+
+        let event: Stripe.Event
+
+        try {
+            // Get raw body - it might be a string or Buffer depending on how FastifyRawBody is configured
+            const rawBody = typeof request.rawBody === 'string'
+                ? Buffer.from(request.rawBody)
+                : (request.rawBody as Buffer)
+
+            event = stripe.webhooks.constructEvent(
+                rawBody,
+                signature,
+                webhookSecret,
+            )
+        } catch (err) {
+            request.log.error(err, 'Webhook signature verification failed')
+            return reply.status(StatusCodes.BAD_REQUEST).send({
+                error: 'Webhook signature verification failed',
+            })
+        }
+
+        try {
+            switch (event.type) {
+                case 'checkout.session.completed': {
+                    const session = event.data.object as Stripe.Checkout.Session
+                    
+                    // Check if this is a template purchase webhook
+                    const metadata = session.metadata || {}
+                    const purchaseType = metadata.type
+                    
+                    if (purchaseType === 'template_purchase' || purchaseType === 'template_cart_checkout') {
+                        await templatePurchaseService(request.log).handleCheckoutCompleted(
+                            session,
+                            request.log,
+                        )
+                    } else {
+                        request.log.debug({ metadata }, 'Ignoring checkout.session.completed - not a template purchase')
+                    }
+                    break
+                }
+                default:
+                    request.log.debug(`Unhandled webhook event type: ${event.type}`)
+            }
+
+            return reply.status(StatusCodes.OK).send({ received: true })
+        } catch (error) {
+            request.log.error(error, 'Error handling webhook')
+            return reply.status(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                error: 'Error processing webhook',
+            })
+        }
     })
 }
 

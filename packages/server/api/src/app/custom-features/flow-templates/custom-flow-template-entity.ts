@@ -19,7 +19,13 @@ export interface CustomFlowTemplateSchema {
     blogUrl?: string | null
     platformId: string
     projectId?: string | null
+    userId?: string | null
     metadata?: Record<string, unknown> | null
+    // Marketplace fields
+    isPublic: boolean
+    monetizationType: 'FREE' | 'RENT' | 'SELL' | null
+    costPerExecution: number | null
+    oneTimePurchasePrice: number | null
 }
 
 export const CustomFlowTemplateEntity = new EntitySchema<CustomFlowTemplateSchema>({
@@ -67,8 +73,33 @@ export const CustomFlowTemplateEntity = new EntitySchema<CustomFlowTemplateSchem
             type: String,
             nullable: true,
         },
+        userId: {
+            type: String,
+            nullable: true,
+        },
         metadata: {
             type: JSONB_COLUMN_TYPE,
+            nullable: true,
+        },
+        isPublic: {
+            type: Boolean,
+            nullable: false,
+            default: false,
+        },
+        monetizationType: {
+            type: String,
+            nullable: true,
+        },
+        costPerExecution: {
+            type: 'decimal',
+            precision: 10,
+            scale: 2,
+            nullable: true,
+        },
+        oneTimePurchasePrice: {
+            type: 'decimal',
+            precision: 10,
+            scale: 2,
             nullable: true,
         },
     },

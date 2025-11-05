@@ -18,6 +18,7 @@ import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
 import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
 import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
+import MarketplacePage from '@/app/routes/marketplace';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
 import { useEmbedding } from '@/components/embed-provider';
@@ -640,6 +641,16 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Platform Security">
           <Navigate to="/platform/security/audit-logs" replace />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/marketplace',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Template Marketplace">
+          <MarketplacePage />
         </PageTitle>
       </PlatformLayout>
     ),

@@ -16,6 +16,15 @@ export interface CustomFlowTemplate {
     projectId?: string | null
     platformId: string
     metadata?: Record<string, unknown> | null
+    // Marketplace fields
+    isPublic: boolean
+    monetizationType: 'FREE' | 'RENT' | 'SELL' | null
+    costPerExecution: number | null
+    oneTimePurchasePrice: number | null
+    // Author fields
+    authorName?: string | null
+    authorEmail?: string | null
+    authorVerified?: boolean
 }
 
 export interface CreateCustomFlowTemplateRequest {
@@ -26,12 +35,18 @@ export interface CreateCustomFlowTemplateRequest {
     tags?: string[]
     id?: string
     metadata?: Record<string, unknown> | null
+    // Marketplace fields
+    isPublic?: boolean
+    monetizationType?: 'FREE' | 'RENT' | 'SELL' | null
+    costPerExecution?: number | null
+    oneTimePurchasePrice?: number | null
 }
 
 export interface ListCustomFlowTemplatesRequest {
     pieces?: string[]
     tags?: string[]
     search?: string
+    publicOnly?: boolean
 }
 
 export interface SeekPage<T> {
@@ -59,6 +74,13 @@ export const customFlowTemplateApi = {
 
     list(request?: ListCustomFlowTemplatesRequest): Promise<SeekPage<CustomFlowTemplate>> {
         return api.get<SeekPage<CustomFlowTemplate>>('/v1/custom-flow-templates', request ?? {})
+    },
+
+    listPublic(request?: ListCustomFlowTemplatesRequest): Promise<SeekPage<CustomFlowTemplate>> {
+        return api.get<SeekPage<CustomFlowTemplate>>('/v1/custom-flow-templates', {
+            ...request,
+            publicOnly: true,
+        })
     },
 
     delete(templateId: string): Promise<void> {

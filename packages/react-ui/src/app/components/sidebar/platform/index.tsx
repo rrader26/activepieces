@@ -5,6 +5,7 @@ import {
   LineChart,
   Server,
   Shield,
+  Store,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -72,6 +73,14 @@ export function PlatformSidebar() {
       to: '/platform/users',
       label: t('Users'),
       icon: Users,
+      isSubItem: false,
+      show: true,
+    },
+    {
+      type: 'link',
+      to: '/marketplace',
+      label: t('Marketplace'),
+      icon: Store,
       isSubItem: false,
       show: true,
     },
