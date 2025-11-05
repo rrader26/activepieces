@@ -16,14 +16,12 @@ import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { useTemplateCartStore } from '@/features/template-cart/lib/template-cart-store';
 import { CartDrawer } from '@/features/template-cart/components/cart-drawer';
 import { CartIcon } from '@/features/template-cart/components/cart-icon';
-import { TemplatePreviewDialog } from '@/features/template-cart/components/template-preview-dialog';
 
 export default function MarketplacePage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
-  const [previewTemplate, setPreviewTemplate] = useState<CustomFlowTemplate | null>(null);
   
   const addItem = useTemplateCartStore((state) => state.addItem);
   const isInCart = useTemplateCartStore((state) => state.isInCart);
@@ -144,7 +142,7 @@ export default function MarketplacePage() {
               <Card
                 key={template.id}
                 className="hover:shadow-lg transition-shadow duration-200 flex flex-col cursor-pointer"
-                onClick={() => setPreviewTemplate(template)}
+                onClick={() => navigate(`/marketplace/${template.id}`)}
               >
                 <CardHeader className="pb-3">
                   {/* Piece Icons and Count */}
@@ -253,11 +251,6 @@ export default function MarketplacePage() {
       </div>
       
       <CartDrawer open={cartOpen} onOpenChange={setCartOpen} />
-      <TemplatePreviewDialog
-        template={previewTemplate}
-        open={!!previewTemplate}
-        onOpenChange={(open) => !open && setPreviewTemplate(null)}
-      />
     </div>
   );
 }

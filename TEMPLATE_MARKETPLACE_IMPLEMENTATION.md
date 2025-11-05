@@ -48,6 +48,17 @@ Implemented a complete template marketplace system that allows users to:
 - Location: `packages/react-ui/src/app/routes/marketplace/index.tsx`
 - API: `customFlowTemplateApi.listPublic()` calls `/v1/custom-flow-templates?publicOnly=true`
 - Displays: Template name, description, price/rent info, author, pieces used
+- **Template Preview**: Clicking a template navigates to `/marketplace/:templateId` for full canvas preview
+
+### 5. Template Preview Page (NEW)
+- Location: `packages/react-ui/src/app/routes/marketplace/template-id/index.tsx`
+- **Interactive Canvas**: Uses ActivePieces' existing FlowCanvas component in readonly mode
+- **Features**:
+  - Left sidebar: Template info, author, pricing, pieces, tags, "Add to Cart" button
+  - Right canvas: Full interactive flow visualization with zoom/pan controls
+  - Canvas controls: Zoom in/out, fit to view, pan mode
+  - Read-only view: Users can explore flow structure but cannot edit
+- **Canvas Component**: `TemplateCanvasPreview` wraps FlowCanvas with canvas controls
 
 ## Key Implementation Details
 

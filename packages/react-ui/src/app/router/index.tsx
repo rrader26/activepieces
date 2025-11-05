@@ -19,6 +19,7 @@ import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
 import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
 import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
 import MarketplacePage from '@/app/routes/marketplace';
+import { TemplatePreviewPage } from '@/app/routes/marketplace/template-id';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
 import { useEmbedding } from '@/components/embed-provider';
@@ -651,6 +652,16 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Template Marketplace">
           <MarketplacePage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/marketplace/:templateId',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Template Preview">
+          <TemplatePreviewPage />
         </PageTitle>
       </PlatformLayout>
     ),
