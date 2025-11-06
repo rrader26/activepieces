@@ -33,6 +33,7 @@ export interface CreateCustomFlowTemplateRequest {
     monetizationType?: 'FREE' | 'RENT' | 'SELL' | null
     costPerExecution?: number | null
     oneTimePurchasePrice?: number | null
+    category?: string | null
 }
 
 export interface CustomFlowTemplateResponse {
@@ -55,6 +56,7 @@ export interface CustomFlowTemplateResponse {
     monetizationType: 'FREE' | 'RENT' | 'SELL' | null
     costPerExecution: number | null
     oneTimePurchasePrice: number | null
+    category: string | null
     // Author fields
     authorName?: string | null
     authorEmail?: string | null
@@ -96,6 +98,7 @@ export const customFlowTemplateService = {
                 monetizationType: request.monetizationType ?? null,
                 costPerExecution: request.costPerExecution ?? null,
                 oneTimePurchasePrice: request.oneTimePurchasePrice ?? null,
+                category: request.category ?? null,
             },
             ['id'],
         )
@@ -123,6 +126,7 @@ export const customFlowTemplateService = {
             monetizationType: saved.monetizationType as 'FREE' | 'RENT' | 'SELL' | null,
             costPerExecution: saved.costPerExecution ? parseFloat(saved.costPerExecution.toString()) : null,
             oneTimePurchasePrice: saved.oneTimePurchasePrice ? parseFloat(saved.oneTimePurchasePrice.toString()) : null,
+            category: saved.category ?? null,
         }
     },
 
@@ -207,7 +211,7 @@ export const customFlowTemplateService = {
             }
 
             const rawResults = await connection.query(
-                `SELECT id, created, updated, name, description, type, template, tags, pieces, "blogUrl", "platformId", "projectId", metadata, "isPublic", "monetizationType", "costPerExecution" 
+                `SELECT id, created, updated, name, description, type, template, tags, pieces, "blogUrl", "platformId", "projectId", metadata, "isPublic", "monetizationType", "costPerExecution", category 
                  FROM custom_flow_template 
                  WHERE ${whereClause} 
                  ORDER BY created DESC`,
@@ -232,6 +236,7 @@ export const customFlowTemplateService = {
                 monetizationType: row.monetizationType,
                 costPerExecution: row.costPerExecution,
                 oneTimePurchasePrice: null, // Column doesn't exist yet
+                category: row.category || null,
             }))
         }
 
@@ -254,6 +259,7 @@ export const customFlowTemplateService = {
             monetizationType: template.monetizationType as 'FREE' | 'RENT' | 'SELL' | null,
             costPerExecution: template.costPerExecution ? parseFloat(template.costPerExecution.toString()) : null,
             oneTimePurchasePrice: template.oneTimePurchasePrice ? parseFloat(template.oneTimePurchasePrice.toString()) : null,
+            category: template.category ?? null,
         }))
 
         return paginationHelper.createPage(responses, null)
@@ -315,9 +321,15 @@ export const customFlowTemplateService = {
             paramIndex++
         }
 
+        if ((request as any).category) {
+            whereClause += ` AND cft.category = $${paramIndex}`
+            params.push((request as any).category)
+            paramIndex++
+        }
+
         const columns = hasOneTimePurchasePriceColumn
-            ? `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution", cft."oneTimePurchasePrice"`
-            : `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution"`
+            ? `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution", cft."oneTimePurchasePrice", cft.category`
+            : `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution", cft.category`
 
         const query = `SELECT ${columns}, 
                     ui.email as "authorEmail",
@@ -367,6 +379,7 @@ export const customFlowTemplateService = {
             monetizationType: row.monetizationType,
             costPerExecution: row.costPerExecution,
             oneTimePurchasePrice: hasOneTimePurchasePriceColumn ? row.oneTimePurchasePrice : null,
+            category: row.category || null,
             authorName: row.authorName || null,
             authorEmail: row.authorEmail || null,
         }))
@@ -390,6 +403,7 @@ export const customFlowTemplateService = {
             monetizationType: template.monetizationType as 'FREE' | 'RENT' | 'SELL' | null,
             costPerExecution: template.costPerExecution ? parseFloat(template.costPerExecution.toString()) : null,
             oneTimePurchasePrice: template.oneTimePurchasePrice ? parseFloat(template.oneTimePurchasePrice.toString()) : null,
+            category: template.category || null,
             authorName: template.authorName || null,
             authorEmail: template.authorEmail || null,
             authorVerified: false, // TODO: Add verification logic later
@@ -402,11 +416,52 @@ export const customFlowTemplateService = {
         id: string,
         log: FastifyBaseLogger,
     ): Promise<CustomFlowTemplateResponse> => {
-        const template = await templateRepo().findOneBy({
-            id,
-        })
+        // Check if oneTimePurchasePrice column exists
+        let hasOneTimePurchasePriceColumn = false
+        try {
+            const connection = databaseConnection()
+            if (connection.isInitialized) {
+                const columnExists = await connection.query(`
+                    SELECT EXISTS (
+                        SELECT FROM information_schema.columns 
+                        WHERE table_schema = 'public' 
+                        AND table_name = 'custom_flow_template'
+                        AND column_name = 'oneTimePurchasePrice'
+                    )
+                `)
+                hasOneTimePurchasePriceColumn = columnExists[0]?.exists || false
+            }
+        } catch (error) {
+            log.debug({ error }, 'Could not check for oneTimePurchasePrice column, assuming it does not exist')
+        }
 
-        if (isNil(template)) {
+        const connection = databaseConnection()
+        if (!connection.isInitialized) {
+            throw new ActivepiecesError({
+                code: ErrorCode.VALIDATION,
+                params: { message: 'Database connection not initialized' },
+            })
+        }
+
+        const columns = hasOneTimePurchasePriceColumn
+            ? `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution", cft."oneTimePurchasePrice", cft.category`
+            : `cft.id, cft.created, cft.updated, cft.name, cft.description, cft.type, cft.template, cft.tags, cft.pieces, cft."blogUrl", cft."platformId", cft."projectId", cft.metadata, cft."isPublic", cft."monetizationType", cft."costPerExecution", cft.category`
+
+        const query = `SELECT ${columns}, 
+                    ui.email as "authorEmail",
+                    COALESCE(
+                        NULLIF(TRIM(ui."firstName" || ' ' || ui."lastName"), ''),
+                        ui.email,
+                        ''
+                    ) as "authorName"
+             FROM custom_flow_template cft
+             LEFT JOIN "user" u ON cft."userId" = u.id
+             LEFT JOIN "user_identity" ui ON u."identityId" = ui.id
+             WHERE cft.id = $1`
+
+        const rawResults = await connection.query(query, [id])
+
+        if (rawResults.length === 0) {
             throw new ActivepiecesError({
                 code: ErrorCode.ENTITY_NOT_FOUND,
                 params: {
@@ -415,25 +470,31 @@ export const customFlowTemplateService = {
             })
         }
 
+        const row = rawResults[0]
+
         return {
-            id: template.id,
-            created: template.created.toISOString(),
-            updated: template.updated.toISOString(),
-            name: template.name,
-            description: template.description,
-            type: template.type as TemplateType,
-            tags: template.tags,
-            pieces: template.pieces,
-            schemaVersion: (template.template as any).schemaVersion ?? null,
-            blogUrl: template.blogUrl,
-            template: template.template,
-            projectId: template.projectId ?? null,
-            platformId: template.platformId,
-            metadata: template.metadata,
-            isPublic: template.isPublic ?? false,
-            monetizationType: template.monetizationType as 'FREE' | 'RENT' | 'SELL' | null,
-            costPerExecution: template.costPerExecution ? parseFloat(template.costPerExecution.toString()) : null,
-            oneTimePurchasePrice: template.oneTimePurchasePrice ? parseFloat(template.oneTimePurchasePrice.toString()) : null,
+            id: row.id,
+            created: row.created.toISOString(),
+            updated: row.updated.toISOString(),
+            name: row.name,
+            description: row.description,
+            type: row.type as TemplateType,
+            tags: row.tags || [],
+            pieces: row.pieces || [],
+            schemaVersion: (row.template as any).schemaVersion ?? null,
+            blogUrl: row.blogUrl,
+            template: row.template,
+            projectId: row.projectId ?? null,
+            platformId: row.platformId,
+            metadata: row.metadata,
+            isPublic: row.isPublic ?? false,
+            monetizationType: row.monetizationType as 'FREE' | 'RENT' | 'SELL' | null,
+            costPerExecution: row.costPerExecution ? parseFloat(row.costPerExecution.toString()) : null,
+            oneTimePurchasePrice: hasOneTimePurchasePriceColumn && row.oneTimePurchasePrice ? parseFloat(row.oneTimePurchasePrice.toString()) : null,
+            category: row.category || null,
+            authorName: row.authorName || null,
+            authorEmail: row.authorEmail || null,
+            authorVerified: false, // TODO: Add verification logic later
         }
     },
 

@@ -26,6 +26,7 @@ export interface CustomFlowTemplateSchema {
     monetizationType: 'FREE' | 'RENT' | 'SELL' | null
     costPerExecution: number | null
     oneTimePurchasePrice: number | null
+    category?: string | null
 }
 
 export const CustomFlowTemplateEntity = new EntitySchema<CustomFlowTemplateSchema>({
@@ -102,6 +103,10 @@ export const CustomFlowTemplateEntity = new EntitySchema<CustomFlowTemplateSchem
             scale: 2,
             nullable: true,
         },
+        category: {
+            type: String,
+            nullable: true,
+        },
     },
     indices: [
         {
@@ -115,6 +120,10 @@ export const CustomFlowTemplateEntity = new EntitySchema<CustomFlowTemplateSchem
         {
             name: 'idx_custom_flow_template_pieces',
             columns: ['pieces'],
+        },
+        {
+            name: 'idx_custom_flow_template_category',
+            columns: ['category'],
         },
     ],
 })

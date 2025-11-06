@@ -1,6 +1,7 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, FlowOperationType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import Stripe from 'stripe'
+import { LessThan } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { TemplatePurchaseEntity } from './template-purchase-entity'
 import { TemplateExecutionEntity } from './template-execution-entity'
@@ -158,7 +159,7 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                     },
                 ],
                 mode: 'payment',
-                success_url: `${getFrontendUrl()}/flows?purchaseId=${purchase.id}&status=success`,
+                success_url: `${getFrontendUrl()}/flows?purchaseId=${purchase.id}&status=success&session_id={CHECKOUT_SESSION_ID}`,
                 cancel_url: `${getFrontendUrl()}/marketplace?canceled=true`,
                 client_reference_id: purchase.id,
                 metadata: {
@@ -258,23 +259,33 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
             removeConnectionsName: false,
         })
 
-        await flowVersionService(log).applyOperation({
-            flowVersion,
-            projectId,
-            userId,
-            userOperation: {
-                type: FlowOperationType.IMPORT_FLOW,
-                request: {
-                    displayName: template.name,
-                    trigger: template.template.trigger,
-                    schemaVersion: template.template.schemaVersion || '1.0.0',
+        // Import the full template structure
+        // ImportFlowRequest expects: displayName, trigger (which contains the full flow structure), and schemaVersion
+        // The trigger contains all steps/actions through its nested structure
+        log.info({ templateId, flowId: flow.id, projectId, templateName: template.name }, 'Starting template import into project')
+        
+        try {
+            await flowVersionService(log).applyOperation({
+                flowVersion,
+                projectId,
+                userId,
+                userOperation: {
+                    type: FlowOperationType.IMPORT_FLOW,
+                    request: {
+                        displayName: template.name,
+                        trigger: template.template.trigger,
+                        schemaVersion: template.template.schemaVersion || '1.0.0',
+                    },
                 },
-            },
-            entityManager: undefined,
-            platformId,
-        })
+                entityManager: undefined,
+                platformId,
+            })
 
-        log.info({ templateId, flowId: flow.id, projectId }, 'Template loaded into project as flow')
+            log.info({ templateId, flowId: flow.id, projectId }, 'Template successfully loaded into project as flow')
+        } catch (error) {
+            log.error({ error, templateId, flowId: flow.id, projectId }, 'Failed to import template into project')
+            throw error
+        }
 
         return flow
     },
@@ -360,6 +371,228 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
     },
 
     /**
+     * Get purchase history for a user
+     */
+    async getPurchaseHistory(
+        userId: string,
+        platformId: string,
+        log?: FastifyBaseLogger,
+    ): Promise<Array<{
+        purchaseId: string
+        templateId: string
+        templateName: string
+        templateDescription: string
+        monetizationType: 'FREE' | 'RENT' | 'SELL'
+        purchasePrice: number | null
+        status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
+        purchasedAt: string
+        expiresAt: string | null
+    }>> {
+        // Clean up old PENDING purchases (older than 24 hours) before fetching
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+        const deleteResult = await templatePurchaseRepo().delete({
+            buyerUserId: userId,
+            buyerPlatformId: platformId,
+            status: 'PENDING',
+            created: LessThan(twentyFourHoursAgo),
+        })
+
+        if (deleteResult.affected && deleteResult.affected > 0 && log) {
+            log.info({ 
+                userId, 
+                platformId, 
+                deletedCount: deleteResult.affected 
+            }, 'Cleaned up old PENDING purchases')
+        }
+
+        // Only get COMPLETED purchases for history
+        const purchases = await templatePurchaseRepo().find({
+            where: {
+                buyerUserId: userId,
+                buyerPlatformId: platformId,
+                status: 'COMPLETED',
+            },
+            order: { created: 'DESC' },
+        })
+
+        if (log) {
+            log.info({ 
+                userId, 
+                platformId, 
+                purchaseCount: purchases.length
+            }, 'Retrieved purchase history (COMPLETED only)')
+        }
+
+        // Get template details for each purchase
+        const purchasesWithTemplates = await Promise.all(
+            purchases.map(async (purchase) => {
+                try {
+                    const template = await customFlowTemplateService.getById(purchase.templateId, system.globalLogger())
+                    return {
+                        purchaseId: purchase.id,
+                        templateId: purchase.templateId,
+                        templateName: template.name,
+                        templateDescription: template.description,
+                        monetizationType: purchase.monetizationType,
+                        purchasePrice: purchase.purchasePrice ? parseFloat(purchase.purchasePrice.toString()) : null,
+                        status: purchase.status,
+                        purchasedAt: purchase.created.toISOString(),
+                        expiresAt: purchase.expiresAt ? purchase.expiresAt.toISOString() : null,
+                    }
+                } catch (error) {
+                    system.globalLogger().warn({ error, templateId: purchase.templateId }, 'Failed to load template for purchase')
+                    return {
+                        purchaseId: purchase.id,
+                        templateId: purchase.templateId,
+                        templateName: 'Template Not Found',
+                        templateDescription: '',
+                        monetizationType: purchase.monetizationType,
+                        purchasePrice: purchase.purchasePrice ? parseFloat(purchase.purchasePrice.toString()) : null,
+                        status: purchase.status,
+                        purchasedAt: purchase.created.toISOString(),
+                        expiresAt: purchase.expiresAt ? purchase.expiresAt.toISOString() : null,
+                    }
+                }
+            }),
+        )
+
+        return purchasesWithTemplates
+    },
+
+    /**
+     * Re-install a purchased template into a project
+     */
+    async reinstallTemplate(
+        userId: string,
+        platformId: string,
+        purchaseId: string,
+        projectId: string,
+        log: FastifyBaseLogger,
+    ): Promise<{ flowId: string }> {
+        log.info({ purchaseId, userId, platformId, projectId }, 'Reinstalling template')
+        
+        // Verify the purchase belongs to the user - only COMPLETED purchases can be re-installed
+        const purchase = await templatePurchaseRepo().findOne({
+            where: {
+                id: purchaseId,
+                buyerUserId: userId,
+                buyerPlatformId: platformId,
+                status: 'COMPLETED',
+            },
+        })
+
+        if (!purchase) {
+            log.warn({ purchaseId, userId, platformId }, 'Purchase not found or not completed')
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: { message: 'Purchase not found or not completed. Only completed purchases can be re-installed.' },
+            })
+        }
+
+        log.info({ 
+            purchaseId, 
+            templateId: purchase.templateId,
+            status: purchase.status 
+        }, 'Found purchase for re-installation')
+
+        // Check if template still exists
+        const template = await customFlowTemplateService.getById(purchase.templateId, log)
+
+        // Load template into project
+        const flow = await this.loadTemplateIntoProject(
+            purchase.templateId,
+            projectId,
+            userId,
+            platformId,
+            log,
+        )
+
+        log.info({ purchaseId, templateId: purchase.templateId, flowId: flow.id, projectId }, 'Template re-installed')
+
+        return { flowId: flow.id }
+    },
+
+    /**
+     * Sync purchase status from Stripe checkout session (fallback if webhook fails)
+     */
+    async syncPurchaseFromCheckout(
+        userId: string,
+        platformId: string,
+        sessionId: string,
+        log: FastifyBaseLogger,
+    ): Promise<{ success: boolean; purchasesUpdated: number; flowsCreated: number }> {
+        const stripe = getStripeInstance()
+        if (!stripe) {
+            throw new ActivepiecesError({
+                code: ErrorCode.SYSTEM_PROP_INVALID,
+                params: { prop: 'STRIPE_SECRET_KEY' },
+            })
+        }
+
+        log.info({ sessionId, userId, platformId }, 'Syncing purchase from Stripe checkout session')
+
+        try {
+            // Retrieve the checkout session from Stripe
+            const session = await stripe.checkout.sessions.retrieve(sessionId, {
+                expand: ['payment_intent'],
+            })
+
+            if (session.payment_status !== 'paid') {
+                log.warn({ sessionId, paymentStatus: session.payment_status }, 'Checkout session not paid')
+                return { success: false, purchasesUpdated: 0, flowsCreated: 0 }
+            }
+
+            // Process the checkout completion
+            await this.handleCheckoutCompleted(session, log)
+
+            // Count how many purchases were updated
+            const metadata = session.metadata || {}
+            const purchaseType = metadata.type
+            
+            let purchasesUpdated = 0
+            let flowsCreated = 0
+
+            if (purchaseType === 'template_cart_checkout') {
+                const purchaseIdsStr = metadata.purchaseIds as string
+                if (purchaseIdsStr) {
+                    const purchaseIds = purchaseIdsStr.split(',').filter(id => id.trim())
+                    purchasesUpdated = purchaseIds.length
+                    
+                    // Count flows created
+                    for (const purchaseId of purchaseIds) {
+                        const purchase = await templatePurchaseRepo().findOne({
+                            where: { id: purchaseId, buyerUserId: userId, buyerPlatformId: platformId },
+                        })
+                        if (purchase && purchase.buyerProjectId) {
+                            flowsCreated++
+                        }
+                    }
+                }
+            } else if (purchaseType === 'template_purchase') {
+                const purchaseId = metadata.purchaseId as string
+                if (purchaseId) {
+                    const purchase = await templatePurchaseRepo().findOne({
+                        where: { id: purchaseId, buyerUserId: userId, buyerPlatformId: platformId },
+                    })
+                    if (purchase) {
+                        purchasesUpdated = 1
+                        if (purchase.buyerProjectId) {
+                            flowsCreated = 1
+                        }
+                    }
+                }
+            }
+
+            log.info({ sessionId, purchasesUpdated, flowsCreated }, 'Successfully synced purchase from checkout session')
+
+            return { success: true, purchasesUpdated, flowsCreated }
+        } catch (error) {
+            log.error({ error, sessionId }, 'Failed to sync purchase from checkout session')
+            throw error
+        }
+    },
+
+    /**
      * Checkout multiple templates from cart
      */
     async checkoutCart(
@@ -418,6 +651,14 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                 status: 'COMPLETED',
                 expiresAt: null,
             })
+            log.info({ 
+                purchaseId: purchase.id, 
+                templateId: item.template.id, 
+                projectId: item.projectId,
+                userId,
+                platformId,
+                status: purchase.status
+            }, 'Created FREE template purchase (COMPLETED)')
             purchaseIds.push(purchase.id)
 
             const flow = await this.loadTemplateIntoProject(
@@ -491,6 +732,13 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                     status: 'PENDING',
                     expiresAt: null,
                 })
+                log.info({ 
+                    purchaseId: purchase.id, 
+                    templateId: item.template.id, 
+                    projectId: item.projectId,
+                    price: item.template.oneTimePurchasePrice,
+                    status: purchase.status
+                }, 'Created PENDING purchase record for SELL template')
                 purchaseIds.push(purchase.id)
                 sellPurchaseIds.push(purchase.id)
                 sellProcessed++
@@ -511,19 +759,37 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                     quantity: 1,
                 }))
 
+            const checkoutMetadata = {
+                purchaseIds: sellPurchaseIds.join(','),
+                userId,
+                platformId,
+                type: 'template_cart_checkout',
+            }
+            
+            log.info({ 
+                purchaseIds: sellPurchaseIds,
+                userId,
+                platformId,
+                metadata: checkoutMetadata,
+                frontendUrl: getFrontendUrl(),
+                sellItemsCount: sellItems.length
+            }, 'Creating Stripe checkout session for SELL templates')
+            
             const checkoutSession = await stripe.checkout.sessions.create({
                 payment_method_types: ['card'],
                 line_items: lineItems,
                 mode: 'payment',
-                success_url: `${getFrontendUrl()}/marketplace?purchaseStatus=success&purchaseIds=${purchaseIds.join(',')}`,
+                success_url: `${getFrontendUrl()}/marketplace?purchaseStatus=success&purchaseIds=${purchaseIds.join(',')}&session_id={CHECKOUT_SESSION_ID}`,
                 cancel_url: `${getFrontendUrl()}/marketplace?canceled=true`,
-                metadata: {
-                    purchaseIds: sellPurchaseIds.join(','),
-                    userId,
-                    platformId,
-                    type: 'template_cart_checkout',
-                },
+                metadata: checkoutMetadata,
             })
+            
+            log.info({ 
+                sessionId: checkoutSession.id,
+                url: checkoutSession.url,
+                metadata: checkoutSession.metadata,
+                paymentStatus: checkoutSession.payment_status
+            }, 'Stripe checkout session created')
 
             // Update all purchase records with checkout session ID
             for (const purchaseId of sellPurchaseIds) {
@@ -531,6 +797,7 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                     { id: purchaseId },
                     { stripePaymentIntentId: checkoutSession.id },
                 )
+                log.info({ purchaseId, sessionId: checkoutSession.id }, 'Updated purchase with checkout session ID')
             }
 
             checkoutUrl = checkoutSession.url
@@ -554,8 +821,17 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
         session: Stripe.Checkout.Session,
         log: FastifyBaseLogger,
     ): Promise<void> {
+        log.info({ 
+            sessionId: session.id,
+            paymentStatus: session.payment_status,
+            paymentIntent: session.payment_intent,
+            metadata: session.metadata 
+        }, 'handleCheckoutCompleted called')
+        
         const metadata = session.metadata || {}
         const purchaseType = metadata.type
+        
+        log.info({ purchaseType, sessionId: session.id, metadata }, 'Processing checkout completion')
 
         if (purchaseType === 'template_cart_checkout') {
             // Handle cart checkout - multiple purchases
@@ -566,18 +842,27 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
             }
 
             const purchaseIds = purchaseIdsStr.split(',').filter(id => id.trim())
-            log.info({ purchaseIds, sessionId: session.id }, 'Processing cart checkout completion')
+            log.info({ purchaseIds, sessionId: session.id, purchaseIdsCount: purchaseIds.length }, 'Processing cart checkout completion')
 
             // Update all purchase records to COMPLETED
             for (const purchaseId of purchaseIds) {
+                log.info({ purchaseId }, 'Processing purchase record')
+                
                 const purchase = await templatePurchaseRepo().findOne({
                     where: { id: purchaseId },
                 })
 
                 if (!purchase) {
-                    log.warn({ purchaseId }, 'Purchase not found for cart checkout')
+                    log.error({ purchaseId }, 'Purchase not found for cart checkout')
                     continue
                 }
+
+                log.info({ 
+                    purchaseId, 
+                    currentStatus: purchase.status,
+                    templateId: purchase.templateId,
+                    projectId: purchase.buyerProjectId
+                }, 'Found purchase record, updating to COMPLETED')
 
                 // Update status to COMPLETED
                 await templatePurchaseRepo().update(
@@ -588,9 +873,19 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                     },
                 )
 
+                log.info({ purchaseId }, 'Purchase status updated to COMPLETED')
+
                 // Load template into project as flow
                 if (purchase.buyerProjectId && purchase.templateId) {
                     try {
+                        log.info({ 
+                            purchaseId, 
+                            templateId: purchase.templateId, 
+                            projectId: purchase.buyerProjectId,
+                            userId: purchase.buyerUserId,
+                            platformId: purchase.buyerPlatformId
+                        }, 'Loading template into project')
+                        
                         await this.loadTemplateIntoProject(
                             purchase.templateId,
                             purchase.buyerProjectId,
@@ -600,8 +895,20 @@ export const templatePurchaseService = (log: FastifyBaseLogger) => ({
                         )
                         log.info({ purchaseId, templateId: purchase.templateId }, 'Template loaded into project after payment')
                     } catch (error) {
-                        log.error({ error, purchaseId, templateId: purchase.templateId }, 'Failed to load template into project')
+                        log.error({ 
+                            error, 
+                            purchaseId, 
+                            templateId: purchase.templateId,
+                            errorMessage: error instanceof Error ? error.message : String(error),
+                            errorStack: error instanceof Error ? error.stack : undefined
+                        }, 'Failed to load template into project')
                     }
+                } else {
+                    log.warn({ 
+                        purchaseId, 
+                        hasProjectId: !!purchase.buyerProjectId,
+                        hasTemplateId: !!purchase.templateId
+                    }, 'Cannot load template - missing projectId or templateId')
                 }
             }
         } else if (purchaseType === 'template_purchase') {

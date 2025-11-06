@@ -21,6 +21,7 @@ export interface CustomFlowTemplate {
     monetizationType: 'FREE' | 'RENT' | 'SELL' | null
     costPerExecution: number | null
     oneTimePurchasePrice: number | null
+    category?: string | null
     // Author fields
     authorName?: string | null
     authorEmail?: string | null
@@ -40,12 +41,14 @@ export interface CreateCustomFlowTemplateRequest {
     monetizationType?: 'FREE' | 'RENT' | 'SELL' | null
     costPerExecution?: number | null
     oneTimePurchasePrice?: number | null
+    category?: string | null
 }
 
 export interface ListCustomFlowTemplatesRequest {
     pieces?: string[]
     tags?: string[]
     search?: string
+    category?: string
     publicOnly?: boolean
 }
 

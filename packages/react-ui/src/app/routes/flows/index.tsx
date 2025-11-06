@@ -1,7 +1,10 @@
 import { t } from 'i18next';
 import { History, CircleAlert, Workflow } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useToast } from '@/components/ui/use-toast';
+import { templatePurchaseApi } from '@/features/template-purchases/lib/template-purchase-api';
 
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { useEmbedding } from '@/components/embed-provider';
@@ -28,6 +31,9 @@ const FlowsPage = () => {
   const { data: showIssuesNotification } = issueHooks.useIssuesNotification();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const determineActiveTab = () => {
     if (location.pathname.includes('/runs')) {
@@ -46,6 +52,60 @@ const FlowsPage = () => {
   useEffect(() => {
     setActiveTab(determineActiveTab());
   }, [location.pathname]);
+
+      // Handle purchase success redirect from Stripe (single purchase)
+      useEffect(() => {
+        const purchaseId = searchParams.get('purchaseId');
+        const status = searchParams.get('status');
+        const sessionId = searchParams.get('session_id'); // Stripe session ID
+
+        if (status === 'success' && purchaseId) {
+          // Try to sync purchase from Stripe session if we have session_id (fallback if webhook failed)
+          if (sessionId) {
+            templatePurchaseApi.syncPurchaseFromCheckout(sessionId)
+              .then((result) => {
+                if (result.success) {
+                  console.log('Purchase synced successfully', result);
+                }
+              })
+              .catch((error) => {
+                console.error('Failed to sync purchase:', error);
+                // Don't show error to user, webhook might have already processed it
+              });
+          }
+          
+          // Show success message
+          toast({
+            title: t('Purchase Successful!'),
+            description: t('Your template has been added to your flows. You can find it below.'),
+            variant: 'default',
+          });
+
+          // Remove query params from URL
+          searchParams.delete('purchaseId');
+          searchParams.delete('status');
+          searchParams.delete('session_id');
+          setSearchParams(searchParams, { replace: true });
+
+          // Poll for flows to appear (webhook may take a moment)
+          let pollCount = 0;
+          const maxPolls = 10;
+          const pollInterval = setInterval(() => {
+            pollCount++;
+            queryClient.invalidateQueries({ queryKey: ['flows'] });
+            queryClient.invalidateQueries({ queryKey: ['template-purchases'] });
+            
+            if (pollCount >= maxPolls) {
+              clearInterval(pollInterval);
+            }
+          }, 1000);
+          
+          // Stop polling after 10 seconds
+          setTimeout(() => {
+            clearInterval(pollInterval);
+          }, 10000);
+        }
+      }, [searchParams, setSearchParams, toast, queryClient]);
 
   const { embedState } = useEmbedding();
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { t } from 'i18next';
-import { ArrowLeft, ShoppingCart, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, CheckCircle2, ExternalLink } from 'lucide-react';
 
 import { BuilderStateProvider } from '@/app/builder/builder-state-provider';
 import { LoadingSpinner } from '@/components/ui/spinner';
@@ -156,15 +156,42 @@ const TemplatePreviewPage = () => {
           {/* Template Title */}
           <div>
             <h1 className="text-2xl font-bold mb-2">{template.name}</h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground mb-3">
               {template.description || t('No description available')}
             </p>
+            
+            {/* Category */}
+            {template.category && (
+              <div className="mb-3">
+                <Badge variant="outline" className="text-sm font-medium">
+                  {template.category}
+                </Badge>
+              </div>
+            )}
           </div>
 
           {/* Price Badge */}
           <div>
             {getPriceDisplay()}
           </div>
+
+          {/* Blog URL */}
+          {template.blogUrl && (
+            <div>
+              <a
+                href={template.blogUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+              >
+                <ExternalLink className="size-4" />
+                <span>{t('View Documentation')}</span>
+              </a>
+              <p className="text-xs text-muted-foreground mt-1">
+                {template.blogUrl}
+              </p>
+            </div>
+          )}
 
           {/* Pieces Used */}
           <div>

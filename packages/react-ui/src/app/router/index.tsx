@@ -18,8 +18,10 @@ import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
 import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
 import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
+import TemplateCategoriesPage from '@/app/routes/platform/setup/template-categories';
 import MarketplacePage from '@/app/routes/marketplace';
 import { TemplatePreviewPage } from '@/app/routes/marketplace/template-id';
+import PurchasesPage from '@/app/routes/purchases';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
 import { useEmbedding } from '@/components/embed-provider';
@@ -467,6 +469,16 @@ const routes = [
     ),
   },
   {
+    path: '/platform/setup/template-categories',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Template Categories">
+          <TemplateCategoriesPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
     path: '/platform/setup/branding',
     element: (
       <PlatformLayout>
@@ -646,22 +658,32 @@ const routes = [
       </PlatformLayout>
     ),
   },
-  {
+  ...ProjectRouterWrapper({
     path: '/marketplace',
     element: (
-      <PlatformLayout>
+      <ProjectDashboardLayout>
         <PageTitle title="Template Marketplace">
           <MarketplacePage />
         </PageTitle>
-      </PlatformLayout>
+      </ProjectDashboardLayout>
     ),
-  },
-  {
+  }),
+  ...ProjectRouterWrapper({
     path: '/marketplace/:templateId',
     element: (
-      <PlatformLayout>
+      <ProjectDashboardLayout>
         <PageTitle title="Template Preview">
           <TemplatePreviewPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  {
+    path: '/purchases',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="My Purchases">
+          <PurchasesPage />
         </PageTitle>
       </PlatformLayout>
     ),

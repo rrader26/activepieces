@@ -6,6 +6,7 @@ import {
   MoreHorizontal,
   Package,
   Puzzle,
+  Store,
   Table2,
   Workflow,
 } from 'lucide-react';
@@ -106,7 +107,16 @@ export function ProjectDashboardSidebar() {
     isSubItem: false,
   };
 
-  const items = [flowsLink, tablesLink, todosLink, releasesLink].filter(
+  const marketplaceLink: SidebarItemType = {
+    type: 'link',
+    to: '/marketplace',
+    label: t('Marketplace'),
+    icon: Store,
+    isSubItem: false,
+    show: true,
+  };
+
+  const items = [flowsLink, tablesLink, todosLink, releasesLink, marketplaceLink].filter(
     permissionFilter,
   );
 

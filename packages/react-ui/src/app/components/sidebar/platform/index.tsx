@@ -4,6 +4,7 @@ import {
   LayoutGrid,
   LineChart,
   Server,
+  Settings,
   Shield,
   Store,
   Users,
@@ -38,6 +39,7 @@ import { SidebarUser } from '../sidebar-user';
 
 export function PlatformSidebar() {
   const [setupOpen, setSetupOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [infrastructureOpen, setInfrastructureOpen] = useState(false);
   const navigate = useNavigate();
@@ -73,14 +75,6 @@ export function PlatformSidebar() {
       to: '/platform/users',
       label: t('Users'),
       icon: Users,
-      isSubItem: false,
-      show: true,
-    },
-    {
-      type: 'link',
-      to: '/marketplace',
-      label: t('Marketplace'),
-      icon: Store,
       isSubItem: false,
       show: true,
     },
@@ -129,6 +123,25 @@ export function PlatformSidebar() {
           isSubItem: true,
           locked: !isSystemAdmin && !platform.plan.manageTemplatesEnabled,
           show: true,
+        },
+        {
+          type: 'group',
+          label: t('Settings'),
+          icon: Settings,
+          open: settingsOpen,
+          setOpen: setSettingsOpen,
+          isActive: (pathname: string) => pathname.includes('/setup/template-categories'),
+          isSubItem: true,
+          show: isSystemAdmin,
+          items: [
+            {
+              type: 'link',
+              to: '/platform/setup/template-categories',
+              label: t('Template Categories'),
+              isSubItem: true,
+              show: true,
+            },
+          ],
         },
         {
           type: 'link',

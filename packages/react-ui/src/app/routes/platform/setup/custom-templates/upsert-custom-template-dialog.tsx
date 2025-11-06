@@ -1,9 +1,8 @@
 import { typeboxResolver } from '@hookform/resolvers/typebox';
 import { Static, Type } from '@sinclair/typebox';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useState, useEffect } from 'react';
+import { useForm, useWatch, useFormContext } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -35,6 +34,12 @@ import {
 } from '@activepieces/shared';
 
 import { Textarea } from '../../../../../components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { templateCategoryApi } from '@/features/template-categories/lib/template-category-api';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
 
 const UpsertCustomFlowTemplateSchema = Type.Object({
   displayName: Type.String({
@@ -50,6 +55,7 @@ const UpsertCustomFlowTemplateSchema = Type.Object({
   monetizationType: Type.Optional(Type.Union([Type.Literal('FREE'), Type.Literal('RENT'), Type.Literal('SELL'), Type.Null()])),
   costPerExecution: Type.Optional(Type.Union([Type.Number({ minimum: 0 }), Type.Null()])),
   oneTimePurchasePrice: Type.Optional(Type.Union([Type.Number({ minimum: 0 }), Type.Null()])),
+  category: Type.Optional(Type.String()),
 });
 type UpsertCustomFlowTemplateSchema = Static<typeof UpsertCustomFlowTemplateSchema>;
 
@@ -77,9 +83,20 @@ export const UpsertCustomTemplateDialog = ({
       monetizationType: template?.monetizationType ?? null,
       costPerExecution: template?.costPerExecution ?? null,
       oneTimePurchasePrice: template?.oneTimePurchasePrice ?? null,
+      category: template?.category ?? '',
     },
     resolver: typeboxResolver(UpsertCustomFlowTemplateSchema),
   });
+
+  // Watch monetization type for conditional rendering
+  const monetizationType = useWatch({
+    control: form.control,
+    name: 'monetizationType',
+    defaultValue: template?.monetizationType ?? null,
+  });
+
+  // Also check template directly for initial render
+  const currentMonetizationType = monetizationType ?? template?.monetizationType ?? null;
 
   const { mutate, isPending } = useMutation({
     mutationKey: ['create-custom-template'],
@@ -102,6 +119,7 @@ export const UpsertCustomTemplateDialog = ({
         monetizationType: formValue.monetizationType ?? null,
         costPerExecution: formValue.costPerExecution ?? null,
         oneTimePurchasePrice: formValue.oneTimePurchasePrice ?? null,
+        category: formValue.category || null,
       };
 
       if (template?.id) {
@@ -128,6 +146,25 @@ export const UpsertCustomTemplateDialog = ({
     mutate();
   };
 
+  // Reset form when dialog opens/closes or template changes
+  useEffect(() => {
+    if (open) {
+      const resetValues = {
+        displayName: template?.name || '',
+        blogUrl: template?.blogUrl || '',
+        description: template?.description || '',
+        tags: template?.tags || [],
+        template: template?.template,
+        isPublic: template?.isPublic ?? false,
+        monetizationType: template?.monetizationType ?? null,
+        costPerExecution: template?.costPerExecution ?? null,
+        oneTimePurchasePrice: template?.oneTimePurchasePrice ?? null,
+        category: template?.category ?? '',
+      };
+      form.reset(resetValues);
+    }
+  }, [open, template?.id, form]);
+
   return (
     <Dialog
       open={open}
@@ -139,141 +176,179 @@ export const UpsertCustomTemplateDialog = ({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="max-w-4xl h-[90vh] max-h-[90vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="px-6 pt-6 pb-4 flex-shrink-0">
           <DialogTitle>
             {template ? t('Update Template') : t('Create New Template')}
           </DialogTitle>
         </DialogHeader>
-        <Form {...form}>
-          <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
-            <FormField
-              name="displayName"
-              render={({ field }) => (
-                <FormItem className="grid space-y-2">
-                  <Label htmlFor="name">
-                    {t('Name')}{' '}
-                    <span className="text-destructive-300">{'*'}</span>
-                  </Label>
-                  <Input
-                    {...field}
-                    required
-                    id="name"
-                    placeholder={t('Template Name')}
-                    className="rounded-sm"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="description"
-              render={({ field }) => (
-                <FormItem className="grid space-y-2">
-                  <Label htmlFor="description">{t('Description')}</Label>
-
-                  <Textarea
-                    {...field}
-                    required
-                    id="description"
-                    className="rounded-sm"
-                    placeholder={t('Template Description')}
-                  />
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="blogUrl"
-              render={({ field }) => (
-                <FormItem className="grid space-y-2">
-                  <Label htmlFor="blogUrl">{t('Blog URL')}</Label>
-                  <Input
-                    {...field}
-                    required
-                    id="blogUrl"
-                    placeholder={t('Template Blog URL')}
-                    className="rounded-sm"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="template"
-              render={({ field }) => (
-                <FormItem className="grid space-y-2">
-                  <Label htmlFor="template">
-                    {t('Template')}
-                    {!template && (
-                      <span className="text-destructive-300">{' *'} </span>
+        <ScrollArea className="flex-1 px-6 min-h-0 overflow-y-auto">
+          <Form {...form}>
+            <form className="grid space-y-6 pb-8" onSubmit={(e) => e.preventDefault()}>
+              {/* Basic Information Section */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-foreground">{t('Basic Information')}</h3>
+                
+                <FormField
+                  name="displayName"
+                  render={({ field }) => (
+                    <FormItem className="grid space-y-2">
+                      <Label htmlFor="name">
+                        {t('Name')}{' '}
+                        <span className="text-destructive-300">{'*'}</span>
+                      </Label>
+                      <Input
+                        {...field}
+                        required
+                        id="name"
+                        placeholder={t('Template Name')}
+                        className="rounded-sm"
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem className="grid space-y-2">
+                      <Label htmlFor="description">{t('Description')}</Label>
+                      <Textarea
+                        {...field}
+                        required
+                        id="description"
+                        className="rounded-sm min-h-[140px] resize-y"
+                        placeholder={t('Provide a detailed description of what this template does, what problems it solves, and how to use it. You can add as much detail as needed.')}
+                        rows={7}
+                      />
+                      <div className="text-xs text-muted-foreground">
+                        {t('A detailed description helps users understand and find your template')}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <CategorySelectField />
+                  
+                  <FormField
+                    name="blogUrl"
+                    render={({ field }) => (
+                      <FormItem className="grid space-y-2">
+                        <Label htmlFor="blogUrl">{t('Blog URL')}</Label>
+                        <Input
+                          {...field}
+                          required
+                          id="blogUrl"
+                          placeholder={t('Template Blog URL')}
+                          className="rounded-sm"
+                        />
+                        <FormMessage />
+                      </FormItem>
                     )}
-                  </Label>
-                  <Input
-                    type="file"
-                    accept=".json"
-                    onChange={(e) => {
-                      e.target.files &&
-                        e.target.files[0].text().then((text) => {
-                          try {
-                            const json = JSON.parse(text);
-                            // Migration will be handled by backend when saving
-                            const flowVersion = {
-                              agentIds: [],
-                              connectionIds: [],
-                              created: new Date().toISOString(),
-                              displayName: '',
-                              flowId: '',
-                              id: '',
-                              updated: new Date().toISOString(),
-                              updatedBy: '',
-                              valid: false,
-                              trigger: json.template?.trigger || json.trigger,
-                              state: FlowVersionState.DRAFT,
-                            } as any; // Partial FlowVersion - backend will complete
-                            const template: FlowVersionTemplate = {
-                              trigger: flowVersion.trigger,
-                              agentIds: flowVersion.agentIds || [],
-                              connectionIds: flowVersion.connectionIds || [],
-                              displayName: flowVersion.displayName || '',
-                              valid: flowVersion.valid || false,
-                              schemaVersion: flowVersion.schemaVersion || undefined,
-                            };
-                            field.onChange(template);
-                          } catch (e) {
-                            form.setError('template', {
-                              message: t('Invalid JSON'),
+                  />
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Template File Section */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-foreground">{t('Template File')}</h3>
+                
+                <FormField
+                  name="template"
+                  render={({ field }) => (
+                    <FormItem className="grid space-y-2">
+                      <Label htmlFor="template">
+                        {t('Template File')}
+                        {!template && (
+                          <span className="text-destructive-300">{' *'} </span>
+                        )}
+                      </Label>
+                      <Input
+                        type="file"
+                        accept=".json"
+                        onChange={(e) => {
+                          e.target.files &&
+                            e.target.files[0].text().then((text) => {
+                              try {
+                                const json = JSON.parse(text);
+                                // Migration will be handled by backend when saving
+                                const flowVersion = {
+                                  agentIds: [],
+                                  connectionIds: [],
+                                  created: new Date().toISOString(),
+                                  displayName: '',
+                                  flowId: '',
+                                  id: '',
+                                  updated: new Date().toISOString(),
+                                  updatedBy: '',
+                                  valid: false,
+                                  trigger: json.template?.trigger || json.trigger,
+                                  state: FlowVersionState.DRAFT,
+                                } as any; // Partial FlowVersion - backend will complete
+                                const template: FlowVersionTemplate = {
+                                  trigger: flowVersion.trigger,
+                                  agentIds: flowVersion.agentIds || [],
+                                  connectionIds: flowVersion.connectionIds || [],
+                                  displayName: flowVersion.displayName || '',
+                                  valid: flowVersion.valid || false,
+                                  schemaVersion: flowVersion.schemaVersion || undefined,
+                                };
+                                field.onChange(template);
+                              } catch (e) {
+                                form.setError('template', {
+                                  message: t('Invalid JSON'),
+                                });
+                              }
                             });
-                          }
-                        });
-                    }}
-                    required={!template}
-                    id="template"
-                    placeholder={t('Template')}
-                    className="rounded-sm"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="tags"
-              render={({ field }) => (
-                <FormItem className="grid space-y-2">
-                  <Label htmlFor="tags">{t('Tags')}</Label>
-                  <TagInput
-                    onChange={(tags) => field.onChange(tags)}
-                    value={field.value}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                        }}
+                        required={!template}
+                        id="template"
+                        placeholder={t('Select template JSON file')}
+                        className="rounded-sm"
+                      />
+                      <div className="text-xs text-muted-foreground">
+                        {t('Upload a JSON file containing your flow template')}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <Separator />
+
+              {/* Organization Section */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-foreground">{t('Organization')}</h3>
+                
+                <FormField
+                  name="tags"
+                  render={({ field }) => (
+                    <FormItem className="grid space-y-2">
+                      <Label htmlFor="tags">{t('Tags')}</Label>
+                      <TagInput
+                        onChange={(tags) => field.onChange(tags)}
+                        value={field.value}
+                      />
+                      <div className="text-xs text-muted-foreground">
+                        {t('Add tags to help users find your template')}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <Separator />
             
-            {/* Marketplace Fields */}
-            <div className="space-y-4 pt-4 border-t">
-              <h3 className="text-sm font-medium">{t('Marketplace Settings')}</h3>
+              {/* Marketplace Fields */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-foreground">{t('Marketplace Settings')}</h3>
               
               <FormField
                 name="isPublic"
@@ -306,7 +381,7 @@ export const UpsertCustomTemplateDialog = ({
                       onValueChange={(value) => {
                         field.onChange(value === 'null' || value === '' ? null : value);
                       }}
-                      value={field.value ?? 'null'}
+                      value={field.value === null || field.value === undefined ? 'null' : field.value}
                     >
                       <SelectTrigger id="monetizationType">
                         <SelectValue placeholder={t('Select monetization type')} />
@@ -314,7 +389,6 @@ export const UpsertCustomTemplateDialog = ({
                       <SelectContent>
                         <SelectItem value="null">{t('Not Set')}</SelectItem>
                         <SelectItem value="FREE">{t('Free')}</SelectItem>
-                        <SelectItem value="RENT">{t('Rent (Pay per Execution)')}</SelectItem>
                         <SelectItem value="SELL">{t('Sell (One-time Purchase)')}</SelectItem>
                       </SelectContent>
                     </Select>
@@ -327,7 +401,7 @@ export const UpsertCustomTemplateDialog = ({
               />
 
               {/* Cost per Execution - Only for RENT */}
-              {form.watch('monetizationType') === 'RENT' && (
+              {currentMonetizationType === 'RENT' && (
                 <FormField
                   name="costPerExecution"
                   render={({ field }) => (
@@ -356,7 +430,7 @@ export const UpsertCustomTemplateDialog = ({
               )}
 
               {/* One-time Purchase Price - Only for SELL */}
-              {form.watch('monetizationType') === 'SELL' && (
+              {currentMonetizationType === 'SELL' && (
                 <FormField
                   name="oneTimePurchasePrice"
                   render={({ field }) => (
@@ -383,10 +457,11 @@ export const UpsertCustomTemplateDialog = ({
                   )}
                 />
               )}
-            </div>
-          </form>
-        </Form>
-        <DialogFooter>
+              </div>
+            </form>
+          </Form>
+        </ScrollArea>
+        <DialogFooter className="px-6 pb-6 pt-4 border-t flex-shrink-0">
           <Button
             variant={'outline'}
             onClick={(e) => {
@@ -409,6 +484,125 @@ export const UpsertCustomTemplateDialog = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CategorySelectField() {
+  const form = useFormContext<UpsertCustomFlowTemplateSchema>();
+  const { data: categories, isLoading } = useQuery({
+    queryKey: ['template-categories'],
+    queryFn: () => templateCategoryApi.list(),
+  });
+  const [showRequestDialog, setShowRequestDialog] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const createCategoryMutation = useMutation({
+    mutationFn: (name: string) => templateCategoryApi.create({ name, description: null }),
+    onSuccess: () => {
+      toast({
+        title: t('Category Requested'),
+        description: t('Your category request has been submitted. An admin will review it.'),
+        variant: 'default',
+      });
+      queryClient.invalidateQueries({ queryKey: ['template-categories'] });
+      setShowRequestDialog(false);
+      setNewCategoryName('');
+    },
+    onError: (error: any) => {
+      toast({
+        title: t('Error'),
+        description: error?.response?.data?.error || error?.message || t('Failed to request category'),
+        variant: 'destructive',
+      });
+    },
+  });
+
+  return (
+    <>
+      <FormField
+        name="category"
+        control={form.control}
+        render={({ field }) => (
+          <FormItem className="grid space-y-2">
+            <Label htmlFor="category">{t('Category')}</Label>
+            <div className="flex gap-2">
+              <Select
+                value={field.value || 'none'}
+                onValueChange={(value) => field.onChange(value === 'none' ? null : value)}
+              >
+                <SelectTrigger id="category" className="flex-1">
+                  <SelectValue placeholder={t('Select a category')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t('None')}</SelectItem>
+                  {categories?.map((category) => (
+                    <SelectItem key={category.id} value={category.name}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setShowRequestDialog(true)}
+                title={t('Request new category')}
+              >
+                <Plus className="size-4" />
+              </Button>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {t('Organize your template by category for easier discovery')}
+            </div>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      
+      <Dialog open={showRequestDialog} onOpenChange={setShowRequestDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('Request New Category')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <Label htmlFor="newCategoryName">{t('Category Name')}</Label>
+              <Input
+                id="newCategoryName"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder={t('e.g., E-commerce, Marketing')}
+                className="mt-2"
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowRequestDialog(false);
+                  setNewCategoryName('');
+                }}
+              >
+                {t('Cancel')}
+              </Button>
+              <Button
+                onClick={() => {
+                  if (newCategoryName.trim()) {
+                    createCategoryMutation.mutate(newCategoryName.trim());
+                  }
+                }}
+                disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
+              >
+                {createCategoryMutation.isPending ? t('Submitting...') : t('Request Category')}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
 

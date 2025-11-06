@@ -605,6 +605,8 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
             const { AddMarketplaceFieldsToCustomFlowTemplate1762300000000 } = require('./migration/postgres/1762300000000-AddMarketplaceFieldsToCustomFlowTemplate')
             const { AddUserIdToCustomFlowTemplate1762400000000 } = require('./migration/postgres/1762400000000-AddUserIdToCustomFlowTemplate')
             const { CreateTemplatePurchaseAndExecutionTables1762500000000 } = require('./migration/postgres/1762500000000-CreateTemplatePurchaseAndExecutionTables')
+            const { AddCategoryToCustomFlowTemplate1762600000000 } = require('./migration/postgres/1762600000000-AddCategoryToCustomFlowTemplate')
+            const { CreateTemplateCategoryTable1762700000000 } = require('./migration/postgres/1762700000000-CreateTemplateCategoryTable')
             
             commonMigration.push(
                 AddPlatformToPostgres1709052740378,
@@ -618,6 +620,8 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
                 AddMarketplaceFieldsToCustomFlowTemplate1762300000000,
                 AddUserIdToCustomFlowTemplate1762400000000,
                 CreateTemplatePurchaseAndExecutionTables1762500000000,
+                AddCategoryToCustomFlowTemplate1762600000000,
+                CreateTemplateCategoryTable1762700000000,
             )
             break
     }

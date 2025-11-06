@@ -385,11 +385,21 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
             rawBody: true,
         },
     }, async (request, reply) => {
+        request.log.info({ 
+            headers: Object.keys(request.headers),
+            hasRawBody: !!request.rawBody,
+            rawBodyType: typeof request.rawBody,
+            rawBodyLength: request.rawBody ? (typeof request.rawBody === 'string' ? request.rawBody.length : (request.rawBody as Buffer)?.length) : 0
+        }, 'Stripe webhook request received')
+        
         const stripeSecret = system.get(AppSystemProp.STRIPE_SECRET_KEY)
         const webhookSecret = system.get(AppSystemProp.STRIPE_WEBHOOK_SECRET)
 
         if (!stripeSecret || !webhookSecret) {
-            request.log.warn('Stripe webhook received but Stripe is not configured')
+            request.log.warn({ 
+                hasStripeSecret: !!stripeSecret,
+                hasWebhookSecret: !!webhookSecret 
+            }, 'Stripe webhook received but Stripe is not configured')
             return reply.status(StatusCodes.OK).send({ received: true })
         }
 
@@ -425,35 +435,163 @@ export const customFlowTemplateController: FastifyPluginAsyncTypebox = async (ap
         }
 
         try {
+            request.log.info({ eventType: event.type, eventId: event.id }, 'Stripe webhook received')
+            
             switch (event.type) {
                 case 'checkout.session.completed': {
                     const session = event.data.object as Stripe.Checkout.Session
+                    request.log.info({ 
+                        sessionId: session.id, 
+                        paymentStatus: session.payment_status,
+                        metadata: session.metadata 
+                    }, 'Processing checkout.session.completed event')
                     
                     // Check if this is a template purchase webhook
                     const metadata = session.metadata || {}
                     const purchaseType = metadata.type
                     
                     if (purchaseType === 'template_purchase' || purchaseType === 'template_cart_checkout') {
+                        request.log.info({ purchaseType, sessionId: session.id }, 'Template purchase webhook detected, processing...')
                         await templatePurchaseService(request.log).handleCheckoutCompleted(
                             session,
                             request.log,
                         )
+                        request.log.info({ sessionId: session.id }, 'Template purchase webhook processed successfully')
                     } else {
-                        request.log.debug({ metadata }, 'Ignoring checkout.session.completed - not a template purchase')
+                        request.log.debug({ metadata, sessionId: session.id }, 'Ignoring checkout.session.completed - not a template purchase')
                     }
                     break
                 }
                 default:
-                    request.log.debug(`Unhandled webhook event type: ${event.type}`)
+                    request.log.debug({ eventType: event.type }, `Unhandled webhook event type: ${event.type}`)
             }
 
             return reply.status(StatusCodes.OK).send({ received: true })
         } catch (error) {
-            request.log.error(error, 'Error handling webhook')
+            request.log.error({ error, eventType: event.type, eventId: event.id }, 'Error handling webhook')
             return reply.status(StatusCodes.INTERNAL_SERVER_ERROR).send({
                 error: 'Error processing webhook',
             })
         }
+    })
+
+    // Get user's purchase history
+    app.get('/purchases', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            tags: ['custom-flow-templates'],
+            description: 'Get purchase history for current user',
+            security: [SERVICE_KEY_SECURITY_OPENAPI],
+            response: {
+                [StatusCodes.OK]: Type.Array(
+                    Type.Object({
+                        purchaseId: Type.String(),
+                        templateId: Type.String(),
+                        templateName: Type.String(),
+                        templateDescription: Type.String(),
+                        monetizationType: Type.Union([Type.Literal('FREE'), Type.Literal('RENT'), Type.Literal('SELL')]),
+                        purchasePrice: Type.Union([Type.Number(), Type.Null()]),
+                        status: Type.Union([
+                            Type.Literal('PENDING'),
+                            Type.Literal('COMPLETED'),
+                            Type.Literal('FAILED'),
+                            Type.Literal('CANCELLED'),
+                        ]),
+                        purchasedAt: Type.String(),
+                        expiresAt: Type.Union([Type.String(), Type.Null()]),
+                    }),
+                ),
+            },
+        },
+    }, async (request) => {
+        const platformId = request.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        const userId = request.principal.id
+        const purchases = await templatePurchaseService(request.log).getPurchaseHistory(
+            userId,
+            platformId,
+            request.log,
+        )
+
+        return purchases
+    })
+
+    // Re-install a purchased template
+    app.post('/purchases/:purchaseId/reinstall', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            tags: ['custom-flow-templates'],
+            description: 'Re-install a purchased template into a project',
+            security: [SERVICE_KEY_SECURITY_OPENAPI],
+            params: Type.Object({
+                purchaseId: Type.String(),
+            }),
+            body: Type.Object({
+                projectId: Type.String(),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    flowId: Type.String(),
+                }),
+            },
+        },
+    }, async (request) => {
+        const platformId = request.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        const userId = request.principal.id
+        const result = await templatePurchaseService(request.log).reinstallTemplate(
+            userId,
+            platformId,
+            request.params.purchaseId,
+            request.body.projectId,
+            request.log,
+        )
+
+        return result
+    })
+
+    // Sync purchase from Stripe checkout session (fallback if webhook fails)
+    app.post('/purchases/sync-checkout', {
+        config: {
+            allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+            scope: EndpointScope.PLATFORM,
+        },
+        schema: {
+            tags: ['custom-flow-templates'],
+            description: 'Sync purchase status from Stripe checkout session',
+            security: [SERVICE_KEY_SECURITY_OPENAPI],
+            body: Type.Object({
+                sessionId: Type.String(),
+            }),
+            response: {
+                [StatusCodes.OK]: Type.Object({
+                    success: Type.Boolean(),
+                    purchasesUpdated: Type.Number(),
+                    flowsCreated: Type.Number(),
+                }),
+            },
+        },
+    }, async (request) => {
+        const platformId = request.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        const userId = request.principal.id
+        const result = await templatePurchaseService(request.log).syncPurchaseFromCheckout(
+            userId,
+            platformId,
+            request.body.sessionId,
+            request.log,
+        )
+
+        return result
     })
 }
 

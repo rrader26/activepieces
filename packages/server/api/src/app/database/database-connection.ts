@@ -65,6 +65,9 @@ import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/su
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
 import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
 import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
+import { TemplatePurchaseEntity } from '../custom-features/flow-templates/template-purchase-entity'
+import { TemplateCategoryEntity } from '../custom-features/flow-templates/template-category-entity'
+import { TemplateExecutionEntity } from '../custom-features/flow-templates/template-execution-entity'
 import { CustomApiKeyEntity } from '../custom-features/api-keys/custom-api-key-entity'
 import { CustomGitRepoEntity } from '../custom-features/git-sync/custom-git-repo-entity'
 import { PlatformSubscriptionEntity } from '../custom-features/subscription-plans/platform-subscription-entity'
@@ -109,6 +112,9 @@ function getEntities(): EntitySchema<unknown>[] {
         CustomBrandingEntity,
         CustomAuditLogEntity,
         CustomFlowTemplateEntity,
+        TemplatePurchaseEntity,
+        TemplateExecutionEntity,
+        TemplateCategoryEntity,
         CustomApiKeyEntity,
         CustomGitRepoEntity,
         PlatformSubscriptionEntity,
