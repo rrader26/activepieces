@@ -41,16 +41,18 @@ export const AppSidebarHeader = () => {
             <ProjectSwitcher />
           </SidebarMenuItem>
         ) : (
-          <Link
-            to={defaultRoute}
-            className={cn(buttonVariants({ variant: 'ghost' }))}
-          >
-            <img
-              src={branding.logos.fullLogoUrl}
-              alt={t('home')}
-              className="object-contain w-40"
-            />
-          </Link>
+          <div className="w-full flex items-center justify-center py-4">
+            <Link
+              to={defaultRoute}
+              className="flex items-center justify-center"
+            >
+              <img
+                src={branding.logos.fullLogoUrl || branding.logos.logoIconUrl}
+                alt={t('home')}
+                className="h-20 w-auto object-contain"
+              />
+            </Link>
+          </div>
         )}
       </SidebarMenu>
     </SidebarHeader>

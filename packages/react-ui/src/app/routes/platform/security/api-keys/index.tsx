@@ -1,9 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Key, Plus, Trash } from 'lucide-react';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
@@ -11,38 +10,32 @@ import { Button } from '@/components/ui/button';
 import { DataTable, RowDataWithActions } from '@/components/ui/data-table';
 import { DataTableColumnHeader } from '@/components/ui/data-table/data-table-column-header';
 import { INTERNAL_ERROR_TOAST, toast } from '@/components/ui/use-toast';
-import { apiKeyApi } from '@/features/platform-admin/lib/api-key-api';
+import { customApiKeyHooks } from '@/features/custom-api-keys/lib/custom-api-key-hooks';
+import { CustomApiKey } from '@/features/custom-api-keys/lib/custom-api-key-api';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/utils';
-import { ApiKeyResponseWithoutValue } from '@activepieces/ee-shared';
 
 const ApiKeysPage = () => {
-  const queryClient = useQueryClient();
+  const { data, isLoading, refetch } = customApiKeyHooks.useList();
+  const deleteMutation = customApiKeyHooks.useDelete();
 
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['api-keys'],
-    gcTime: 0,
-    staleTime: 0,
-    queryFn: () => apiKeyApi.list(),
-  });
-
-  const columns: ColumnDef<RowDataWithActions<ApiKeyResponseWithoutValue>>[] = [
+  const columns: ColumnDef<RowDataWithActions<CustomApiKey>>[] = [
     {
-      accessorKey: 'id',
+      accessorKey: 'name',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('Id')} />
+        <DataTableColumnHeader column={column} title={t('Name')} />
       ),
       cell: ({ row }) => {
-        return <div className="text-left">{row.original.id}</div>;
+        return <div className="text-left">{row.original.name}</div>;
       },
     },
     {
-      accessorKey: 'displayName',
+      accessorKey: 'keyPrefix',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('Display Name')} />
+        <DataTableColumnHeader column={column} title={t('Key')} />
       ),
       cell: ({ row }) => {
-        return <div className="text-left">{row.original.displayName}</div>;
+        return <div className="text-left font-mono text-sm">{row.original.keyPrefix}</div>;
       },
     },
     {
@@ -58,35 +51,48 @@ const ApiKeysPage = () => {
         );
       },
     },
+    {
+      accessorKey: 'lastUsedAt',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Last Used')} />
+      ),
+      cell: ({ row }) => {
+        return (
+          <div className="text-left">
+            {row.original.lastUsedAt
+              ? formatUtils.formatDate(new Date(row.original.lastUsedAt))
+              : t('Never')}
+          </div>
+        );
+      },
+    },
   ];
 
   const { platform } = platformHooks.useCurrentPlatform();
+
   return (
-    <LockedFeatureGuard
-      featureKey="API"
-      locked={!platform.plan.apiKeysEnabled}
-      lockTitle={t('Enable API Keys')}
-      lockDescription={t(
-        'Create and manage API keys to access Activepieces APIs.',
-      )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/api-keys.mp4"
+    <SubscriptionFeatureGuard
+      featureKey="API_KEYS"
+      featureEnabled={platform.plan.apiKeysEnabled ?? false}
+      lockTitle={t('API Keys')}
+      lockDescription={t('Create and manage API keys for programmatic access')}
     >
       <div className="flex-col w-full">
         <DashboardPageHeader
           title={t('API Keys')}
-          description={t('Mange API keys')}
+          description={t('Manage API keys')}
         >
           <NewApiKeyDialog
-            onCreate={() =>
-              queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-            }
+            onCreate={() => {
+              refetch();
+            }}
           >
             <Button
               size="sm"
               className="flex items-center justify-center gap-2"
             >
               <Plus className="size-4" />
-              {t('New Api Key')}
+              {t('New API Key')}
             </Button>
           </NewApiKeyDialog>
         </DashboardPageHeader>
@@ -100,32 +106,32 @@ const ApiKeysPage = () => {
           isLoading={isLoading}
           columns={columns}
           actions={[
-            (row) => {
-              return (
-                <div className="flex items-end justify-end">
-                  <ConfirmationDeleteDialog
-                    title={t('Delete API Key')}
-                    message={t('Are you sure you want to delete this API key?')}
-                    entityName={t('API Key')}
-                    mutationFn={async () => {
-                      await apiKeyApi.delete(row.id);
-                      refetch();
-                    }}
-                    onError={() => {
-                      toast(INTERNAL_ERROR_TOAST);
-                    }}
-                  >
-                    <Button variant="ghost" className="size-8 p-0">
-                      <Trash className="size-4 text-destructive" />
-                    </Button>
-                  </ConfirmationDeleteDialog>
-                </div>
-              );
-            },
-          ]}
-        />
+          (row) => {
+            return (
+              <div className="flex items-end justify-end">
+                <ConfirmationDeleteDialog
+                  title={t('Delete API Key')}
+                  message={t('Are you sure you want to delete this API key?')}
+                  entityName={t('API Key')}
+                  mutationFn={async () => {
+                    await deleteMutation.mutateAsync(row.id);
+                    refetch();
+                  }}
+                  onError={() => {
+                    toast(INTERNAL_ERROR_TOAST);
+                  }}
+                >
+                  <Button variant="ghost" className="size-8 p-0">
+                    <Trash className="size-4 text-destructive" />
+                  </Button>
+                </ConfirmationDeleteDialog>
+              </div>
+            );
+          },
+        ]}
+      />
       </div>
-    </LockedFeatureGuard>
+    </SubscriptionFeatureGuard>
   );
 };
 

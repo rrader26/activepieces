@@ -11,6 +11,7 @@ import {
   isNil,
   Permission,
   PlatformRole,
+  SystemRole,
 } from '@activepieces/shared';
 
 export const useAuthorization = () => {
@@ -45,4 +46,9 @@ export const useAuthorization = () => {
 export const useShowPlatformAdminDashboard = () => {
   const platformRole = userHooks.getCurrentUserPlatformRole();
   return platformRole === PlatformRole.ADMIN;
+};
+
+export const useIsSystemAdmin = () => {
+  const { data: user } = userHooks.useCurrentUser();
+  return user?.systemRole === SystemRole.SYSTEM_ADMIN;
 };

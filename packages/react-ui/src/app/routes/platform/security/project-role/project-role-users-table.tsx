@@ -16,9 +16,8 @@ import {
 } from '@/components/ui/breadcrumb';
 import { DataTable, RowDataWithActions } from '@/components/ui/data-table';
 import { DataTableColumnHeader } from '@/components/ui/data-table/data-table-column-header';
-import { projectRoleApi } from '@/features/platform-admin/lib/project-role-api';
+import { projectRoleApi, ProjectMemberWithUser } from '@/features/platform-admin/lib/project-role-api';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { ProjectMemberWithUser } from '@activepieces/ee-shared';
 import { assertNotNullOrUndefined, isNil } from '@activepieces/shared';
 
 export const ProjectRoleUsersTable = () => {
@@ -115,7 +114,7 @@ export const ProjectRoleUsersTable = () => {
       )}
       lockVideoUrl="https://cdn.activepieces.com/videos/showcase/roles.mp4"
     >
-      <div className="flex-colw-full">
+      <div className="flex-col w-full">
         <DashboardPageHeader
           title={`${projectRole?.name} ${t('Role')} ${t('Users')}`}
           description={t('View the users assigned to this role')}

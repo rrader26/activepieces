@@ -1,6 +1,6 @@
+import React from 'react';
 import { typeboxResolver } from '@hookform/resolvers/typebox';
 import { Static, Type } from '@sinclair/typebox';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useForm } from 'react-hook-form';
 
@@ -16,8 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/components/ui/use-toast';
-import { platformHooks } from '@/hooks/platform-hooks';
-import { platformApi } from '@/lib/platforms-api';
+import { customBrandingHooks } from '@/features/custom-branding/lib/custom-branding-hooks';
 
 const FromSchema = Type.Object({
   name: Type.String(),
@@ -30,44 +29,80 @@ const FromSchema = Type.Object({
 type FromSchema = Static<typeof FromSchema>;
 
 export const AppearanceSection = () => {
-  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: branding, isLoading } = customBrandingHooks.useGet();
+  const { mutate: updateBranding, isPending } = customBrandingHooks.useUpdate();
+  const { toast } = useToast();
+
   const form = useForm({
     defaultValues: {
-      name: platform?.name,
-      logoUrl: platform?.fullLogoUrl,
-      iconUrl: platform?.logoIconUrl,
-      faviconUrl: platform?.favIconUrl,
-      color: platform?.primaryColor,
+      name: branding?.platformName || '',
+      logoUrl: branding?.logoUrl || '',
+      iconUrl: branding?.logoIconUrl || '',
+      faviconUrl: branding?.faviconUrl || '',
+      color: branding?.primaryColor ? `#${branding.primaryColor}` : '#6366f1',
     },
     resolver: typeboxResolver(FromSchema),
   });
 
-  const { toast } = useToast();
-
-  const { mutate: updatePlatform, isPending } = useMutation({
-    mutationFn: async () => {
-      platformApi.update(
-        {
-          name: form.getValues().name,
-          fullLogoUrl: form.getValues().logoUrl,
-          logoIconUrl: form.getValues().iconUrl,
-          favIconUrl: form.getValues().faviconUrl,
-          primaryColor: form.getValues().color,
-        },
-        platform.id,
-      );
-      window.location.reload();
-    },
-    onSuccess: () => {
-      toast({
-        title: t('Success'),
-        description: t('Your changes have been saved.'),
-        duration: 3000,
+  // Update form when branding data loads
+  React.useEffect(() => {
+    if (branding) {
+      form.reset({
+        name: branding.platformName || '',
+        logoUrl: branding.logoUrl || '',
+        iconUrl: branding.logoIconUrl || '',
+        faviconUrl: branding.faviconUrl || '',
+        color: branding.primaryColor ? `#${branding.primaryColor}` : '#6366f1',
       });
-      form.reset(form.getValues());
-    },
-  });
-  console.log(form.formState.isValid, form.getValues());
+    }
+  }, [branding, form]);
+
+  const handleSubmit = async () => {
+    const values = form.getValues();
+    // Remove # from color if present
+    const primaryColor = values.color.replace(/^#/, '');
+    
+    updateBranding(
+      {
+        platformName: values.name,
+        logoUrl: values.logoUrl,
+        logoIconUrl: values.iconUrl,
+        faviconUrl: values.faviconUrl,
+        primaryColor: primaryColor,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: t('Success'),
+            description: t('Your changes have been saved.'),
+            duration: 3000,
+          });
+          // Optionally reload to see changes
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        },
+        onError: (error: any) => {
+          toast({
+            title: t('Error'),
+            description: error?.response?.data?.message || t('Failed to save changes'),
+            variant: 'destructive',
+            duration: 3000,
+          });
+        },
+      },
+    );
+  };
+  if (isLoading) {
+    return (
+      <>
+        <Separator className="my-2" />
+        <div className="text-lg font-bold">{t('Appearance')}</div>
+        <div className="text-muted-foreground">{t('Loading...')}</div>
+      </>
+    );
+  }
+
   return (
     <>
       <Separator className="my-2" />
@@ -77,7 +112,7 @@ export const AppearanceSection = () => {
         <Form {...form}>
           <form
             className="grid space-y-4 mt-4"
-            onSubmit={form.handleSubmit(() => updatePlatform())}
+            onSubmit={form.handleSubmit(handleSubmit)}
           >
             <div className="max-w-[600px] grid space-y-4">
               <FormField
@@ -176,7 +211,7 @@ export const AppearanceSection = () => {
               <Button
                 type="submit"
                 loading={isPending}
-                disabled={!form.formState.isValid}
+                disabled={isPending || !form.formState.isValid}
               >
                 {t('Save')}
               </Button>

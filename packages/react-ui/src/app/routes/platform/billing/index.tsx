@@ -21,14 +21,20 @@ import {
   billingMutations,
   billingQueries,
 } from '@/features/billing/lib/billing-hooks';
+import { SubscriptionPlansDialog } from '@/features/subscription-plans/components/subscription-plans-dialog';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { ApSubscriptionStatus } from '@activepieces/ee-shared';
 import { ApEdition, ApFlagId, isNil, PlanName } from '@activepieces/shared';
+import { subscriptionBillingHooks } from '@/features/subscription-plans/lib/subscription-billing-hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from '@/components/ui/use-toast';
+import { RefreshCw } from 'lucide-react';
 
 export default function Billing() {
   const [isActivateLicenseKeyDialogOpen, setIsActivateLicenseKeyDialogOpen] =
     useState(false);
+  const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
   const { platform } = platformHooks.useCurrentPlatform();
   const openDialog = useManagePlanDialogStore((state) => state.openDialog);
 
@@ -39,6 +45,9 @@ export default function Billing() {
   } = billingQueries.usePlatformSubscription(platform.id);
 
   const { mutate: redirectToPortalSession } = billingMutations.usePortalLink();
+  const { mutate: syncFromPlan, isPending: isSyncing } = subscriptionBillingHooks.useSyncFromPlan();
+  const { mutate: updatePlatformFeatures, isPending: isUpdatingFeatures } = subscriptionBillingHooks.useUpdatePlatformFeatures();
+  const queryClient = useQueryClient();
 
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const status = platformPlanInfo?.plan?.stripeSubscriptionStatus;
@@ -97,9 +106,77 @@ export default function Billing() {
             )
           )}
           {!isEnterprise && (
-            <Button variant="default" onClick={() => openDialog()}>
-              {t('Upgrade Plan')}
-            </Button>
+            <>
+              {edition === ApEdition.COMMUNITY && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      syncFromPlan(undefined, {
+                        onSuccess: (data) => {
+                          toast({
+                            title: t('Success'),
+                            description: data.message || t('Subscription synced successfully'),
+                          });
+                          // Refresh platform data
+                          queryClient.invalidateQueries({ queryKey: ['platform'] });
+                          queryClient.invalidateQueries({ queryKey: ['platform-billing-subscription'] });
+                        },
+                        onError: (error: any) => {
+                          toast({
+                            title: t('Error'),
+                            description: error?.response?.data?.error || error?.message || t('Failed to sync subscription'),
+                            variant: 'destructive',
+                          });
+                        },
+                      });
+                    }}
+                    disabled={isSyncing}
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                    {t('Sync Subscription')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      updatePlatformFeatures({ projectRolesEnabled: true, customRolesEnabled: true }, {
+                        onSuccess: (data) => {
+                          toast({
+                            title: t('Success'),
+                            description: data.message || t('Platform features updated successfully'),
+                          });
+                          // Refresh platform data
+                          queryClient.invalidateQueries({ queryKey: ['platform'] });
+                          queryClient.invalidateQueries({ queryKey: ['platform-billing-subscription'] });
+                        },
+                        onError: (error: any) => {
+                          toast({
+                            title: t('Error'),
+                            description: error?.response?.data?.error || error?.message || t('Failed to update features'),
+                            variant: 'destructive',
+                          });
+                        },
+                      });
+                    }}
+                    disabled={isUpdatingFeatures}
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isUpdatingFeatures ? 'animate-spin' : ''}`} />
+                    {t('Enable Project Roles')}
+                  </Button>
+                </>
+              )}
+              <Button variant="default" onClick={() => {
+                // In COMMUNITY edition, use our custom subscription plans dialog
+                if (edition === ApEdition.COMMUNITY) {
+                  setIsUpgradeDialogOpen(true);
+                } else {
+                  // In CLOUD edition, use the existing upgrade dialog
+                  openDialog();
+                }
+              }}>
+                {t('Upgrade Plan')}
+              </Button>
+            </>
           )}
         </div>
       </DashboardPageHeader>
@@ -154,7 +231,12 @@ export default function Billing() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 p-6">
-              <FeatureStatus platform={platform} />
+              <FeatureStatus 
+                platform={{
+                  ...platform,
+                  plan: platformPlanInfo.plan
+                }} 
+              />
             </CardContent>
           </Card>
         )}
@@ -162,7 +244,14 @@ export default function Billing() {
           isOpen={isActivateLicenseKeyDialogOpen}
           onOpenChange={setIsActivateLicenseKeyDialogOpen}
         />
-      </section>{' '}
+        {/* Custom subscription plans dialog for COMMUNITY edition */}
+        {edition === ApEdition.COMMUNITY && (
+          <SubscriptionPlansDialog
+            open={isUpgradeDialogOpen}
+            onOpenChange={setIsUpgradeDialogOpen}
+          />
+        )}
+      </section>
     </>
   );
 }

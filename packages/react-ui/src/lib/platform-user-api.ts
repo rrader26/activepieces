@@ -17,4 +17,9 @@ export const platformUserApi = {
   update(id: string, request: UpdateUserRequestBody): Promise<User> {
     return api.post<User>(`/v1/users/${id}`, request);
   },
+  resetPassword(id: string, newPassword: string): Promise<{ success: boolean }> {
+    return api.post<{ success: boolean }>(`/v1/users/${id}/reset-password`, {
+      newPassword,
+    });
+  },
 };

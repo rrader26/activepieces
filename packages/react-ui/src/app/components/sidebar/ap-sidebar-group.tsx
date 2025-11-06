@@ -22,11 +22,13 @@ export type SidebarGroupType = {
   name?: string;
   label: string;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
-  items: SidebarItemType[];
+  items: SidebarGeneralItemType[];
   type: 'group';
   open: boolean;
   setOpen: (open: boolean) => void;
   isActive?: (pathname: string) => boolean;
+  show?: boolean;
+  isSubItem?: boolean;
 };
 
 export function ApSidebareGroup(item: SidebarGroupType) {
@@ -51,23 +53,35 @@ export function ApSidebareGroup(item: SidebarGroupType) {
         <CollapsibleContent>
           <SidebarMenuSub>
             {item.items.map(
-              (link, index) =>
-                link.show && (
-                  <SidebarMenuSubItem key={link.label}>
-                    <SidebarMenuButton asChild>
-                      <ApSidebarItem
-                        to={link.to}
-                        label={link.label}
-                        icon={link.icon}
-                        key={index}
-                        notification={link.notification}
-                        locked={link.locked}
-                        isActive={link.isActive}
-                        type={link.type}
-                      />
-                    </SidebarMenuButton>
-                  </SidebarMenuSubItem>
-                ),
+              (subItem, index) => {
+                if (!subItem.show) return null;
+                
+                if (subItem.type === 'group') {
+                  // Render nested group
+                  return (
+                    <div key={subItem.label || index} className="pl-4">
+                      <ApSidebareGroup {...subItem} />
+                    </div>
+                  );
+                } else {
+                  // Render link
+                  return (
+                    <SidebarMenuSubItem key={subItem.label || index}>
+                      <SidebarMenuButton asChild>
+                        <ApSidebarItem
+                          to={subItem.to}
+                          label={subItem.label}
+                          icon={subItem.icon}
+                          notification={subItem.notification}
+                          locked={subItem.locked}
+                          isActive={subItem.isActive}
+                          type={subItem.type}
+                        />
+                      </SidebarMenuButton>
+                    </SidebarMenuSubItem>
+                  );
+                }
+              },
             )}
           </SidebarMenuSub>
         </CollapsibleContent>

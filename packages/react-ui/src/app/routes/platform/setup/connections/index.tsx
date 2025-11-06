@@ -4,7 +4,6 @@ import { CheckIcon, Trash, Globe } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { NewConnectionDialog } from '@/app/connections/new-connection-dialog';
 import { ReconnectButtonDialog } from '@/app/connections/reconnect-button-dialog';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
@@ -29,6 +28,7 @@ import {
 } from '@/features/connections/lib/global-connections-hooks';
 import { appConnectionUtils } from '@/features/connections/lib/utils';
 import PieceIconWithPieceName from '@/features/pieces/components/piece-icon-from-name';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/utils';
@@ -309,16 +309,15 @@ const GlobalConnectionsTable = () => {
   );
 
   return (
-    <div className="flex-col w-full">
-      <LockedFeatureGuard
-        featureKey="GLOBAL_CONNECTIONS"
-        locked={!platform.plan.globalConnectionsEnabled}
-        lockTitle={t('Enable Global Connections')}
-        lockDescription={t(
-          'Manage platform-wide connections to external systems.',
-        )}
-        lockVideoUrl="https://cdn.activepieces.com/videos/showcase/global-connections.mp4"
-      >
+    <SubscriptionFeatureGuard
+      featureKey="GLOBAL_CONNECTIONS"
+      featureEnabled={platform.plan.globalConnectionsEnabled ?? false}
+      lockTitle={t('Global Connections')}
+      lockDescription={t(
+        'Manage platform-wide connections that can be shared across projects',
+      )}
+    >
+      <div className="flex-col w-full">
         <DashboardPageHeader
           description={t(
             'Manage platform-wide connections to external systems.',
@@ -349,8 +348,8 @@ const GlobalConnectionsTable = () => {
           filters={filters}
           bulkActions={bulkActions}
         />
-      </LockedFeatureGuard>
-    </div>
+      </div>
+    </SubscriptionFeatureGuard>
   );
 };
 

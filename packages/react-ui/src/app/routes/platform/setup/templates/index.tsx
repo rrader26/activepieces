@@ -1,11 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Plus, Trash } from 'lucide-react';
 import { useState, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -23,32 +22,26 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/use-toast';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
-import { templatesApi } from '@/features/templates/lib/templates-api';
+import { customFlowTemplateHooks } from '@/features/custom-flow-templates/lib/custom-flow-template-hooks';
+import { CustomFlowTemplate } from '@/features/custom-flow-templates/lib/custom-flow-template-api';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/utils';
-import { FlowTemplate } from '@activepieces/shared';
 
-import { UpsertTemplateDialog } from './upsert-template-dialog';
+import { UpsertCustomTemplateDialog } from '../custom-templates/upsert-custom-template-dialog';
 
 export default function TemplatesPage() {
+  const { toast } = useToast();
   const { platform } = platformHooks.useCurrentPlatform();
 
-  const { toast } = useToast();
+  const { data, isLoading, refetch } = customFlowTemplateHooks.useListTemplates();
 
-  const [searchParams] = useSearchParams();
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['templates', searchParams.toString()],
-    staleTime: 0,
-    queryFn: () => {
-      return templatesApi.list({});
-    },
-  });
+  const [selectedRows, setSelectedRows] = useState<CustomFlowTemplate[]>([]);
 
-  const [selectedRows, setSelectedRows] = useState<FlowTemplate[]>([]);
-
+  const deleteMutation = customFlowTemplateHooks.useDeleteTemplate();
+  
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(ids.map((id) => templatesApi.delete(id)));
+      await Promise.all(ids.map((id) => deleteMutation.mutateAsync(id)));
     },
     onSuccess: () => {
       refetch();
@@ -60,7 +53,7 @@ export default function TemplatesPage() {
     },
   });
 
-  const columnsWithCheckbox: ColumnDef<RowDataWithActions<FlowTemplate>>[] = [
+  const columnsWithCheckbox: ColumnDef<RowDataWithActions<CustomFlowTemplate>>[] = [
     {
       id: 'select',
       header: ({ table }) => (
@@ -116,7 +109,7 @@ export default function TemplatesPage() {
       },
     },
     {
-      accessorKey: 'createdAt',
+      accessorKey: 'created',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Created')} />
       ),
@@ -144,7 +137,7 @@ export default function TemplatesPage() {
     },
   ];
 
-  const bulkActions: BulkAction<FlowTemplate>[] = useMemo(
+  const bulkActions: BulkAction<CustomFlowTemplate>[] = useMemo(
     () => [
       {
         render: (_, resetSelection) => (
@@ -177,16 +170,14 @@ export default function TemplatesPage() {
     [selectedRows, bulkDeleteMutation],
   );
 
-  const isEnabled = platform.plan.manageTemplatesEnabled;
   return (
-    <LockedFeatureGuard
+    <SubscriptionFeatureGuard
       featureKey="TEMPLATES"
-      locked={!isEnabled}
-      lockTitle={t('Unlock Templates')}
+      featureEnabled={platform.plan.manageTemplatesEnabled ?? false}
+      lockTitle={t('Templates')}
       lockDescription={t(
-        'Convert the most common automations into reusable templates 1 click away from your users',
+        'Create and manage reusable flow templates for your platform',
       )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/templates.mp4"
     >
       <div className="flex flex-col w-full">
         <DashboardPageHeader
@@ -195,7 +186,7 @@ export default function TemplatesPage() {
           )}
           title={t('Templates')}
         >
-          <UpsertTemplateDialog onDone={() => refetch()}>
+          <UpsertCustomTemplateDialog onDone={() => refetch()}>
             <Button
               size="sm"
               className="flex items-center justify-center gap-2"
@@ -203,7 +194,7 @@ export default function TemplatesPage() {
               <Plus className="size-4" />
               {t('New Template')}
             </Button>
-          </UpsertTemplateDialog>
+          </UpsertCustomTemplateDialog>
         </DashboardPageHeader>
         <DataTable
           emptyStateTextTitle={t('No templates found')}
@@ -222,14 +213,14 @@ export default function TemplatesPage() {
                 <div className="flex items-end justify-end">
                   <Tooltip>
                     <TooltipTrigger>
-                      <UpsertTemplateDialog
+                      <UpsertCustomTemplateDialog
                         onDone={() => refetch()}
                         template={row}
                       >
                         <Button variant="ghost" className="size-8 p-0">
                           <Pencil className="size-4" />
                         </Button>
-                      </UpsertTemplateDialog>
+                      </UpsertCustomTemplateDialog>
                     </TooltipTrigger>
                     <TooltipContent side="bottom">
                       {t('Edit template')}
@@ -241,6 +232,6 @@ export default function TemplatesPage() {
           ]}
         />
       </div>
-    </LockedFeatureGuard>
+    </SubscriptionFeatureGuard>
   );
 }

@@ -5,7 +5,7 @@ import { CheckIcon, Lock, Package, Pencil, Plus, Trash } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -25,27 +25,50 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/use-toast';
 import { EditProjectDialog } from '@/features/projects/components/edit-project-dialog';
-import { platformHooks } from '@/hooks/platform-hooks';
 import { projectHooks } from '@/hooks/project-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { projectApi } from '@/lib/project-api';
 import { formatUtils, validationUtils } from '@/lib/utils';
-import { isNil, ProjectWithLimits } from '@activepieces/shared';
+import { isNil, ProjectWithLimits, SeekPage } from '@activepieces/shared';
+
+// Extended type to include tasks from our custom project service
+type CustomProjectWithLimits = ProjectWithLimits & {
+  usage: ProjectWithLimits['usage'] & {
+    tasks?: number;
+  };
+  plan: ProjectWithLimits['plan'] & {
+    tasks?: number | null;
+  };
+};
 
 import { NewProjectDialog } from './new-project-dialog';
 
-const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
+const columns: ColumnDef<RowDataWithActions<CustomProjectWithLimits>>[] = [
   {
     accessorKey: 'displayName',
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={t('Name')} />
     ),
+      cell: ({ row }) => {
+        return (
+          <div className="text-left flex items-center justify-start ">
+            {row.original.displayName}
+          </div>
+        );
+      },
+  },
+  {
+    accessorKey: 'tasks',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title={t('Used Tasks')} />
+    ),
     cell: ({ row }) => {
-      const locked = row.original.plan.locked;
-
       return (
-        <div className="text-left flex items-center justify-start ">
-          {locked && <Lock className="size-3 mr-1.5" strokeWidth={2.5} />}
-          {row.original.displayName}
+        <div className="text-left">
+          {formatUtils.formatNumber(row.original.usage.tasks ?? 0)} /{' '}
+          {!isNil(row.original.plan.tasks)
+            ? formatUtils.formatNumber(row.original.plan.tasks)
+            : t('Unlimited')}
         </div>
       );
     },
@@ -74,8 +97,8 @@ const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
     cell: ({ row }) => {
       return (
         <div className="text-left">
-          {row.original.analytics.activeUsers} /{' '}
-          {row.original.analytics.totalUsers}
+          {row.original.analytics?.activeUsers ?? 0} /{' '}
+          {row.original.analytics?.totalUsers ?? 0}
         </div>
       );
     },
@@ -88,8 +111,8 @@ const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
     cell: ({ row }) => {
       return (
         <div className="text-left">
-          {row.original.analytics.activeFlows} /{' '}
-          {row.original.analytics.totalFlows}
+          {row.original.analytics?.activeFlows ?? 0} /{' '}
+          {row.original.analytics?.totalFlows ?? 0}
         </div>
       );
     },
@@ -123,32 +146,33 @@ const columns: ColumnDef<RowDataWithActions<ProjectWithLimits>>[] = [
 ];
 
 export default function ProjectsPage() {
-  const { platform } = platformHooks.useCurrentPlatform();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { setCurrentProject } = projectHooks.useCurrentProject();
   const navigate = useNavigate();
-  const isEnabled = platform.plan.manageProjectsEnabled;
   const { data: currentProject } = projectHooks.useCurrentProject();
+  const { platform } = platformHooks.useCurrentPlatform();
 
   const [searchParams] = useSearchParams();
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch } = useQuery<SeekPage<CustomProjectWithLimits>>({
     queryKey: ['projects', searchParams.toString()],
     staleTime: 0,
-    queryFn: () => {
+    queryFn: async () => {
       const cursor = searchParams.get(CURSOR_QUERY_PARAM);
       const limit = searchParams.get(LIMIT_QUERY_PARAM);
       const displayName = searchParams.get('displayName') ?? undefined;
-      return projectApi.list({
+      const result = await projectApi.list({
         cursor: cursor ?? undefined,
         limit: limit ? parseInt(limit) : undefined,
         displayName,
       });
+      // Cast to CustomProjectWithLimits to include tasks properties from our custom backend
+      return result as unknown as SeekPage<CustomProjectWithLimits>;
     },
   });
 
-  const [selectedRows, setSelectedRows] = useState<ProjectWithLimits[]>([]);
+  const [selectedRows, setSelectedRows] = useState<CustomProjectWithLimits[]>([]);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editDialogInitialValues, setEditDialogInitialValues] =
     useState<any>(null);
@@ -161,11 +185,17 @@ export default function ProjectsPage() {
     onSuccess: () => {
       refetch();
     },
-    onError: () => {},
+    onError: (error) => {
+      toast({
+        title: t('Error'),
+        description: errorToastMessage(error),
+        duration: 3000,
+      });
+    },
   });
 
   const columnsWithCheckbox: ColumnDef<
-    RowDataWithActions<ProjectWithLimits>
+    RowDataWithActions<CustomProjectWithLimits>
   >[] = [
     {
       id: 'select',
@@ -263,7 +293,7 @@ export default function ProjectsPage() {
     ...columns,
   ];
 
-  const bulkActions: BulkAction<ProjectWithLimits>[] = useMemo(
+  const bulkActions: BulkAction<CustomProjectWithLimits>[] = useMemo(
     () => [
       {
         render: (_, resetSelection) => {
@@ -332,7 +362,7 @@ export default function ProjectsPage() {
   };
 
   const actions = [
-    (row: ProjectWithLimits) => {
+    (row: CustomProjectWithLimits) => {
       return (
         <div className="flex items-end justify-end">
           <Tooltip>
@@ -345,7 +375,7 @@ export default function ProjectsPage() {
                   e.preventDefault();
                   setEditDialogInitialValues({
                     projectName: row.displayName,
-                    aiCredits: row.plan?.aiCredits?.toString() ?? '',
+                    externalId: row.externalId ?? undefined,
                   });
                   setEditDialogProjectId(row.id);
                   setEditDialogOpen(true);
@@ -362,14 +392,11 @@ export default function ProjectsPage() {
   ];
 
   return (
-    <LockedFeatureGuard
+    <SubscriptionFeatureGuard
       featureKey="PROJECTS"
-      locked={!isEnabled}
-      lockTitle={t('Unlock Projects')}
-      lockDescription={t(
-        'Orchestrate your automation teams across projects with their own flows, connections and usage quotas',
-      )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/projects.mp4"
+      featureEnabled={platform.plan.manageProjectsEnabled ?? false}
+      lockTitle={t('Projects')}
+      lockDescription={t('Manage and organize your automation projects')}
     >
       <div className="flex flex-col w-full">
         <DashboardPageHeader
@@ -420,6 +447,6 @@ export default function ProjectsPage() {
           projectId={editDialogProjectId}
         />
       </div>
-    </LockedFeatureGuard>
+    </SubscriptionFeatureGuard>
   );
 }

@@ -1,6 +1,6 @@
 import { Project, User, UserIdentity } from '@activepieces/shared'
 import { EntitySchema } from 'typeorm'
-import { BaseColumnSchemaPart, TIMESTAMP_COLUMN_TYPE } from '../database/database-common'
+import { BaseColumnSchemaPart } from '../database/database-common'
 
 export type UserSchema = User & {
     projects: Project[]
@@ -14,13 +14,14 @@ export const UserEntity = new EntitySchema<UserSchema>({
         status: {
             type: String,
         },
-        lastChangelogDismissed: {
-            type: TIMESTAMP_COLUMN_TYPE,
-            nullable: true,
-        },
         platformRole: {
             type: String,
             nullable: false,
+        },
+        systemRole: {
+            type: String,
+            nullable: true,
+            default: 'USER',
         },
         identityId: {
             type: String,

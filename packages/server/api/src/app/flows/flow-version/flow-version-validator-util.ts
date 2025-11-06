@@ -143,27 +143,35 @@ async function validateAction(
         return { valid: false }
     }
 
-    const piece = await pieceMetadataService(log).getOrThrow({
-        projectId,
-        platformId,
-        name: settings.pieceName,
-        version: settings.pieceVersion,
-    })
+    try {
+        const piece = await pieceMetadataService(log).getOrThrow({
+            projectId,
+            platformId,
+            name: settings.pieceName,
+            version: settings.pieceVersion,
+        })
 
-    if (isNil(piece)) {
+        if (isNil(piece)) {
+            log.warn({ pieceName: settings.pieceName, pieceVersion: settings.pieceVersion }, 'Piece not found during validation, marking action as invalid')
+            return { valid: false }
+        }
+
+        const action = piece.actions[settings.actionName]
+        if (isNil(action)) {
+            log.warn({ pieceName: settings.pieceName, actionName: settings.actionName }, 'Action not found in piece, marking as invalid')
+            return { valid: false }
+        }
+
+        const props = action.props
+        if (!isNil(piece.auth) && action.requireAuth !== false) {
+            props.auth = piece.auth
+        }
+        return validateProps(props, settings.input)
+    } catch (error) {
+        // Piece not found - mark as invalid instead of throwing (allows template imports to proceed)
+        log.warn({ error, pieceName: settings.pieceName, pieceVersion: settings.pieceVersion }, 'Failed to validate piece action, marking as invalid')
         return { valid: false }
     }
-
-    const action = piece.actions[settings.actionName]
-    if (isNil(action)) {
-        return { valid: false }
-    }
-
-    const props = action.props
-    if (!isNil(piece.auth) && action.requireAuth !== false) {
-        props.auth = piece.auth
-    }
-    return validateProps(props, settings.input)
 }
 
 async function validateTrigger(
@@ -181,24 +189,32 @@ async function validateTrigger(
         return { valid: false }
     }
 
-    const piece = await pieceMetadataService(log).getOrThrow({
-        projectId,
-        platformId,
-        name: settings.pieceName,
-        version: settings.pieceVersion,
-    })
-    if (isNil(piece)) {
+    try {
+        const piece = await pieceMetadataService(log).getOrThrow({
+            projectId,
+            platformId,
+            name: settings.pieceName,
+            version: settings.pieceVersion,
+        })
+        if (isNil(piece)) {
+            log.warn({ pieceName: settings.pieceName, pieceVersion: settings.pieceVersion }, 'Piece not found during trigger validation, marking as invalid')
+            return { valid: false }
+        }
+        const trigger = piece.triggers[settings.triggerName]
+        if (isNil(trigger)) {
+            log.warn({ pieceName: settings.pieceName, triggerName: settings.triggerName }, 'Trigger not found in piece, marking as invalid')
+            return { valid: false }
+        }
+        const props = trigger.props
+        if (!isNil(piece.auth) && trigger.requireAuth !== false) {
+            props.auth = piece.auth
+        }
+        return validateProps(props, settings.input)
+    } catch (error) {
+        // Piece not found - mark as invalid instead of throwing (allows template imports to proceed)
+        log.warn({ error, pieceName: settings.pieceName, pieceVersion: settings.pieceVersion }, 'Failed to validate piece trigger, marking as invalid')
         return { valid: false }
     }
-    const trigger = piece.triggers[settings.triggerName]
-    if (isNil(trigger)) {
-        return { valid: false }
-    }
-    const props = trigger.props
-    if (!isNil(piece.auth) && trigger.requireAuth !== false) {
-        props.auth = piece.auth
-    }
-    return validateProps(props, settings.input)
 }
 
 function validateProps(

@@ -22,6 +22,18 @@ export enum PlatformRole {
     OPERATOR = 'OPERATOR',
 }
 
+export enum SystemRole {
+    /**
+     * System administrator with super access to everything across all platforms
+     * Can see all menu items and has unrestricted access
+     */
+    SYSTEM_ADMIN = 'SYSTEM_ADMIN',
+    /**
+     * Regular user with no special system-level permissions
+     */
+    USER = 'USER',
+}
+
 export enum UserStatus {
     /* user is active */
     ACTIVE = 'ACTIVE',
@@ -41,11 +53,11 @@ export const PasswordType = Type.String({
 export const User = Type.Object({
     ...BaseModelSchema,
     platformRole: Type.Enum(PlatformRole),
+    systemRole: Type.Optional(Type.Enum(SystemRole)),
     status: Type.Enum(UserStatus),
     identityId: Type.String(),
     externalId: Nullable(Type.String()),
     platformId: Nullable(Type.String()),
-    lastChangelogDismissed: Nullable(Type.String()),
 })
 
 export type User = Static<typeof User>
@@ -56,9 +68,9 @@ export const UserWithMetaInformation = Type.Object({
     firstName: Type.String(),
     status: Type.Enum(UserStatus),
     externalId: Nullable(Type.String()),
-    lastChangelogDismissed: Nullable(Type.String()),
     platformId: Nullable(Type.String()),
     platformRole: Type.Enum(PlatformRole),
+    systemRole: Type.Optional(Type.Enum(SystemRole)),
     lastName: Type.String(),
     created: Type.String(),
     updated: Type.String(),
@@ -73,8 +85,8 @@ export const UserWithMetaInformationAndProject = Type.Object({
     status: Type.Enum(UserStatus),
     externalId: Nullable(Type.String()),
     platformId: Nullable(Type.String()),
-    lastChangelogDismissed: Nullable(Type.String()),
     platformRole: Type.Enum(PlatformRole),
+    systemRole: Type.Optional(Type.Enum(SystemRole)),
     lastName: Type.String(),
     created: Type.String(),
     updated: Type.String(),

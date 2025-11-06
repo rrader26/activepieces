@@ -284,6 +284,8 @@ import { AddMaximumConcurrentJobsPerProject1761245180906 } from './migration/pos
 import { RemoveTasksAndTasksLimit1761570485475 } from './migration/postgres/1761570485475-RemoveTasksAndTasksLimit'
 import { RemoveEligibleForTrial1761588441492 } from './migration/postgres/1761588441492-remove-eligible-for-trial'
 import { AddRunUsageForPlatformAnalyticsReport1761668284685 } from './migration/postgres/1761668284685-AddRunUsageForPlatformAnalyticsReport'
+import { AddSystemRoleToUser1762180677000 } from './migration/postgres/1762180677000-AddSystemRoleToUser'
+import { DeleteLastChangelogDismissedAt1762018344394 } from './migration/postgres/1762018344394-DeleteLastChangelogDismissedAt'
 
 const getSslConfig = (): boolean | TlsOptions => {
     const useSsl = system.get(AppSystemProp.POSTGRES_USE_SSL)
@@ -485,6 +487,8 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         RemoveProjectNotifyStatus1761056570728,
         AddMaximumConcurrentJobsPerProject1761245180906,
         RemoveTasksAndTasksLimit1761570485475,
+        DeleteLastChangelogDismissedAt1762018344394,
+        AddSystemRoleToUser1762180677000,
     ]
 
     const edition = system.getEdition()
@@ -591,9 +595,33 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
             )
             break
         case ApEdition.COMMUNITY:
+            // Import custom migrations for COMMUNITY edition
+            const { CreatePlatformSubscriptionTable1762000000000 } = require('./migration/postgres/1762000000000-CreatePlatformSubscriptionTable')
+            const { AddSubscriptionPlans1761922813000 } = require('./migration/postgres/1761922813000-AddSubscriptionPlans')
+            const { AddCustomFlowTemplates1761995791000 } = require('./migration/postgres/1761995791000-AddCustomFlowTemplates')
+            const { AddCustomGitRepos1762042836000 } = require('./migration/postgres/1762042836000-AddCustomGitRepos')
+            const { AddProjectRolesEnabledToPlatformSubscription1762261763000 } = require('./migration/postgres/1762261763000-AddProjectRolesEnabledToPlatformSubscription')
+            const { CreateProjectMemberTableForCommunity1762261793000 } = require('./migration/postgres/1762261793000-CreateProjectMemberTableForCommunity')
+            const { AddMarketplaceFieldsToCustomFlowTemplate1762300000000 } = require('./migration/postgres/1762300000000-AddMarketplaceFieldsToCustomFlowTemplate')
+            const { AddUserIdToCustomFlowTemplate1762400000000 } = require('./migration/postgres/1762400000000-AddUserIdToCustomFlowTemplate')
+            const { CreateTemplatePurchaseAndExecutionTables1762500000000 } = require('./migration/postgres/1762500000000-CreateTemplatePurchaseAndExecutionTables')
+            const { AddCategoryToCustomFlowTemplate1762600000000 } = require('./migration/postgres/1762600000000-AddCategoryToCustomFlowTemplate')
+            const { CreateTemplateCategoryTable1762700000000 } = require('./migration/postgres/1762700000000-CreateTemplateCategoryTable')
+            
             commonMigration.push(
                 AddPlatformToPostgres1709052740378,
                 SetNotNullOnPlatform1709505632771,
+                AddSubscriptionPlans1761922813000,
+                CreatePlatformSubscriptionTable1762000000000,
+                AddCustomFlowTemplates1761995791000,
+                AddCustomGitRepos1762042836000,
+                AddProjectRolesEnabledToPlatformSubscription1762261763000,
+                CreateProjectMemberTableForCommunity1762261793000,
+                AddMarketplaceFieldsToCustomFlowTemplate1762300000000,
+                AddUserIdToCustomFlowTemplate1762400000000,
+                CreateTemplatePurchaseAndExecutionTables1762500000000,
+                AddCategoryToCustomFlowTemplate1762600000000,
+                CreateTemplateCategoryTable1762700000000,
             )
             break
     }

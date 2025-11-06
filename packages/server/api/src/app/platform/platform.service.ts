@@ -1,4 +1,5 @@
-import { BillingCycle, OPEN_SOURCE_PLAN } from '@activepieces/ee-shared'
+import { OPEN_SOURCE_PLAN } from '@activepieces/ee-shared'
+import { platformSubscriptionService } from '../custom-features/subscription-plans/platform-subscription-service'
 import {
     ActivepiecesError,
     ApEdition,
@@ -185,14 +186,185 @@ async function getUsage(platform: Platform): Promise<PlatformUsage | undefined> 
     return platformUsageService(system.globalLogger()).getAllPlatformUsage(platform.id)
 }
 
+// Helper function to safely convert database values to boolean
+// Handles PostgreSQL boolean values that might be returned as 't'/'f', true/false, or null
+function toBoolean(value: any): boolean {
+    if (value === true || value === 't' || value === 'true' || value === 1) {
+        return true
+    }
+    return false
+}
+
+// Helper function to safely convert database values to boolean, defaulting to true (for showPoweredBy)
+// Handles PostgreSQL boolean values that might be returned as 't'/'f', true/false, or null
+function toBooleanDefaultTrue(value: any): boolean {
+    if (value === false || value === 'f' || value === 'false' || value === 0) {
+        return false
+    }
+    return true
+}
+
 async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
     const edition = system.getEdition()
     if (edition === ApEdition.COMMUNITY) {
+        // Use our custom platform subscription service
+        const log = system.globalLogger()
+        const subscription = await platformSubscriptionService(log).getByPlatformId(platform.id)
+        
+        // If subscription has a subscriptionPlanId, read features directly from the plan
+        // This ensures we always have the latest features even if platform_subscription is outdated
+        let planFeatures: any = null
+        if (subscription?.subscriptionPlanId) {
+            try {
+                const { subscriptionPlanService } = await import('../custom-features/subscription-plans/subscription-plan-service')
+                const plan = await subscriptionPlanService.getById(subscription.subscriptionPlanId)
+                if (plan) {
+                    planFeatures = plan.features
+                    log.debug({ platformId: platform.id, subscriptionPlanId: subscription.subscriptionPlanId }, 'Using features from subscription plan')
+                }
+            } catch (error) {
+                log.warn({ error, platformId: platform.id }, 'Failed to load subscription plan, using platform_subscription')
+            }
+        }
+        
+        // If no subscription plan found, try to get default plan
+        if (!planFeatures && !subscription?.subscriptionPlanId) {
+            try {
+                const { subscriptionPlanService } = await import('../custom-features/subscription-plans/subscription-plan-service')
+                const defaultPlan = await subscriptionPlanService.getDefault()
+                if (defaultPlan) {
+                    planFeatures = defaultPlan.features
+                    log.debug({ platformId: platform.id }, 'Using features from default subscription plan')
+                }
+            } catch (error) {
+                log.warn({ error, platformId: platform.id }, 'Failed to load default subscription plan')
+            }
+        }
+        
+        if (subscription) {
+            // Use plan features if available, otherwise fall back to subscription features
+            const features = planFeatures || {}
+            
+            // Ensure boolean values are properly set (handle null/undefined)
+            const analyticsEnabled = toBoolean(planFeatures?.analyticsEnabled ?? subscription.analyticsEnabled)
+            const customAppearanceEnabled = toBoolean(planFeatures?.customAppearanceEnabled ?? subscription.customAppearanceEnabled)
+            const projectRolesEnabled = toBoolean(planFeatures?.projectRolesEnabled ?? subscription.projectRolesEnabled)
+            
+            log.debug({ 
+                platformId: platform.id, 
+                analyticsEnabled, 
+                subscriptionAnalyticsEnabled: subscription.analyticsEnabled,
+                planAnalyticsEnabled: planFeatures?.analyticsEnabled,
+                customAppearanceEnabled,
+                projectRolesEnabled 
+            }, 'Platform plan retrieved')
+            
+            // Return subscription plan data
+            return {
+                plan: subscription.planName || undefined,
+                includedAiCredits: planFeatures?.includedAiCredits ?? subscription.includedAiCredits,
+                aiCreditsOverageLimit: planFeatures?.aiCreditsOverageLimit ?? subscription.aiCreditsOverageLimit ?? undefined,
+                aiCreditsOverageState: subscription.aiCreditsOverageState ?? undefined,
+                environmentsEnabled: toBoolean(planFeatures?.environmentsEnabled ?? subscription.environmentsEnabled),
+                analyticsEnabled: analyticsEnabled,
+                showPoweredBy: toBooleanDefaultTrue(planFeatures?.showPoweredBy ?? subscription.showPoweredBy),
+                agentsEnabled: toBoolean(planFeatures?.agentsEnabled ?? subscription.agentsEnabled),
+                mcpsEnabled: toBoolean(planFeatures?.mcpsEnabled ?? subscription.mcpsEnabled),
+                tablesEnabled: toBoolean(planFeatures?.tablesEnabled ?? subscription.tablesEnabled),
+                todosEnabled: toBoolean(planFeatures?.todosEnabled ?? subscription.todosEnabled),
+                auditLogEnabled: toBoolean(planFeatures?.auditLogEnabled ?? subscription.auditLogEnabled),
+                embeddingEnabled: false, // Not in our custom table
+                managePiecesEnabled: toBoolean(planFeatures?.managePiecesEnabled ?? subscription.managePiecesEnabled),
+                manageTemplatesEnabled: toBoolean(planFeatures?.manageTemplatesEnabled ?? subscription.manageTemplatesEnabled),
+                customAppearanceEnabled: customAppearanceEnabled,
+                manageProjectsEnabled: false, // Not in our custom table
+                projectRolesEnabled: projectRolesEnabled,
+                customDomainsEnabled: toBoolean(planFeatures?.customDomainsEnabled ?? subscription.customDomainsEnabled),
+                globalConnectionsEnabled: toBoolean(planFeatures?.globalConnectionsEnabled ?? subscription.globalConnectionsEnabled),
+                customRolesEnabled: toBoolean(planFeatures?.customRolesEnabled ?? subscription.customRolesEnabled),
+                apiKeysEnabled: toBoolean(planFeatures?.apiKeysEnabled ?? subscription.apiKeysEnabled),
+                ssoEnabled: toBoolean(planFeatures?.ssoEnabled ?? subscription.ssoEnabled),
+                licenseKey: undefined,
+                licenseExpiresAt: undefined,
+                stripeCustomerId: subscription.stripeCustomerId ?? undefined,
+                stripeSubscriptionId: subscription.stripeSubscriptionId ?? undefined,
+                stripeSubscriptionStatus: subscription.stripeSubscriptionStatus ?? undefined,
+                stripeSubscriptionStartDate: subscription.stripeSubscriptionStartDate ?? undefined,
+                stripeSubscriptionEndDate: subscription.stripeSubscriptionEndDate ?? undefined,
+                stripeSubscriptionCancelDate: subscription.stripeSubscriptionCancelDate ?? undefined,
+                stripePaymentMethod: subscription.stripePaymentMethod ?? undefined,
+                stripeBillingCycle: subscription.stripeBillingCycle as any,
+                userSeatsLimit: planFeatures?.userSeatsLimit ?? subscription.userSeatsLimit ?? null,
+                projectsLimit: null, // Not in our custom table
+                tablesLimit: planFeatures?.tablesLimit ?? subscription.tablesLimit ?? null,
+                mcpLimit: planFeatures?.mcpLimit ?? subscription.mcpLimit ?? null,
+                activeFlowsLimit: planFeatures?.activeFlowsLimit ?? subscription.activeFlowsLimit ?? null,
+                dedicatedWorkers: null,
+            }
+        }
+        
+        // Fallback: Try to get default plan first, otherwise use OPEN_SOURCE_PLAN
+        try {
+            const { subscriptionPlanService } = await import('../custom-features/subscription-plans/subscription-plan-service')
+            const defaultPlan = await subscriptionPlanService.getDefault()
+            if (defaultPlan && defaultPlan.features) {
+                const features = defaultPlan.features
+                log.debug({ platformId: platform.id }, 'Using default subscription plan features')
+                return {
+                    plan: defaultPlan.name,
+                    includedAiCredits: features.includedAiCredits ?? 200,
+                    aiCreditsOverageLimit: features.aiCreditsOverageLimit ?? undefined,
+                    aiCreditsOverageState: undefined,
+                    environmentsEnabled: toBoolean(features.environmentsEnabled),
+                    analyticsEnabled: toBoolean(features.analyticsEnabled),
+                    showPoweredBy: toBooleanDefaultTrue(features.showPoweredBy),
+                    agentsEnabled: toBoolean(features.agentsEnabled),
+                    mcpsEnabled: toBoolean(features.mcpsEnabled),
+                    tablesEnabled: toBoolean(features.tablesEnabled),
+                    todosEnabled: toBoolean(features.todosEnabled),
+                    auditLogEnabled: toBoolean(features.auditLogEnabled),
+                    embeddingEnabled: false,
+                    managePiecesEnabled: toBoolean(features.managePiecesEnabled),
+                    manageTemplatesEnabled: toBoolean(features.manageTemplatesEnabled),
+                    customAppearanceEnabled: toBoolean(features.customAppearanceEnabled),
+                    manageProjectsEnabled: false,
+                    projectRolesEnabled: toBoolean(features.projectRolesEnabled),
+                    customDomainsEnabled: toBoolean(features.customDomainsEnabled),
+                    globalConnectionsEnabled: toBoolean(features.globalConnectionsEnabled),
+                    customRolesEnabled: toBoolean(features.customRolesEnabled),
+                    apiKeysEnabled: toBoolean(features.apiKeysEnabled),
+                    ssoEnabled: toBoolean(features.ssoEnabled),
+                    licenseKey: undefined,
+                    licenseExpiresAt: undefined,
+                    stripeCustomerId: undefined,
+                    stripeSubscriptionId: undefined,
+                    stripeSubscriptionStatus: undefined,
+                    stripeSubscriptionStartDate: 0,
+                    stripeSubscriptionEndDate: 0,
+                    stripeSubscriptionCancelDate: undefined,
+                    stripePaymentMethod: undefined,
+                    stripeBillingCycle: 'monthly',
+                    userSeatsLimit: features.userSeatsLimit ?? null,
+                    projectsLimit: null,
+                    tablesLimit: features.tablesLimit ?? null,
+                    mcpLimit: features.mcpLimit ?? null,
+                    activeFlowsLimit: features.activeFlowsLimit ?? null,
+                    dedicatedWorkers: null,
+                }
+            }
+        } catch (error) {
+            log.warn({ error, platformId: platform.id }, 'Failed to load default subscription plan, using OPEN_SOURCE_PLAN')
+        }
+        
+        // Fallback to OPEN_SOURCE_PLAN if no subscription or default plan exists
+        // Features should be disabled by default unless explicitly enabled in a subscription plan
         return {
             ...OPEN_SOURCE_PLAN,
             stripeSubscriptionStartDate: 0,
             stripeSubscriptionEndDate: 0,
-            stripeBillingCycle: BillingCycle.MONTHLY,
+            stripeBillingCycle: 'monthly',
+            customAppearanceEnabled: false, // Disable branding by default - requires subscription
+            projectRolesEnabled: OPEN_SOURCE_PLAN.projectRolesEnabled ?? false, // Ensure it's explicitly set
         }
     }
     return platformPlanService(system.globalLogger()).getOrCreateForPlatform(platform.id)

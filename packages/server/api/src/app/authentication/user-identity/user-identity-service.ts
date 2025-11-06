@@ -43,14 +43,33 @@ export const userIdentityService = (log: FastifyBaseLogger) => ({
         return identity
     },
     async verifyIdentityPassword(params: VerifyIdentityPasswordParams): Promise<UserIdentity> {
+        log.debug({
+            email: params.email,
+        }, 'Verifying identity password')
+        
         const userIdentity = await getIdentityByEmail(params.email)
         if (isNil(userIdentity)) {
+            log.warn({
+                email: params.email,
+            }, 'Identity not found for email')
             throw new ActivepiecesError({
                 code: ErrorCode.INVALID_CREDENTIALS,
                 params: null,
             })
         }
+        
+        log.debug({
+            identityId: userIdentity.id,
+            email: params.email,
+            verified: userIdentity.verified,
+            hasPassword: !!userIdentity.password,
+        }, 'Identity found, checking verification status')
+        
         if (!userIdentity.verified) {
+            log.warn({
+                identityId: userIdentity.id,
+                email: params.email,
+            }, 'Identity not verified')
             throw new ActivepiecesError({
                 code: ErrorCode.EMAIL_IS_NOT_VERIFIED,
                 params: {
@@ -59,13 +78,34 @@ export const userIdentityService = (log: FastifyBaseLogger) => ({
             })
         }
 
+        log.debug({
+            identityId: userIdentity.id,
+            storedPasswordPrefix: userIdentity.password ? userIdentity.password.substring(0, 10) + '...' : 'null',
+        }, 'Comparing passwords')
+        
         const passwordMatches = await passwordHasher.compare(params.password, userIdentity.password)
+        
+        log.debug({
+            identityId: userIdentity.id,
+            passwordMatches,
+        }, 'Password comparison result')
+        
         if (!passwordMatches) {
+            log.warn({
+                identityId: userIdentity.id,
+                email: params.email,
+            }, 'Password mismatch')
             throw new ActivepiecesError({
                 code: ErrorCode.INVALID_CREDENTIALS,
                 params: null,
             })
         }
+        
+        log.info({
+            identityId: userIdentity.id,
+            email: params.email,
+        }, 'Password verified successfully')
+        
         return userIdentity
     },
     async getIdentityByEmail(email: string): Promise<UserIdentity | null> {
@@ -87,11 +127,58 @@ export const userIdentityService = (log: FastifyBaseLogger) => ({
         }
     },
     async updatePassword(params: UpdatePasswordParams): Promise<void> {
+        log.info({
+            identityId: params.id,
+        }, 'Starting password update')
+        
         const hashedPassword = await passwordHasher.hash(params.newPassword)
-        await userIdentityRepository().update(params.id, {
+        log.debug({
+            identityId: params.id,
+            hashedPasswordPrefix: hashedPassword.substring(0, 10) + '...',
+        }, 'Password hashed, updating database')
+        
+        const result = await userIdentityRepository().update(params.id, {
             password: hashedPassword,
             tokenVersion: nanoid(),
         })
+        
+        log.info({
+            identityId: params.id,
+            affected: result.affected,
+        }, 'Password update completed')
+        
+        // Verify the password was actually saved by fetching it
+        const updatedIdentity = await userIdentityRepository().findOneBy({ id: params.id })
+        if (!updatedIdentity) {
+            log.error({
+                identityId: params.id,
+            }, 'Identity not found after password update')
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: {
+                    entityType: 'UserIdentity',
+                    entityId: params.id,
+                },
+            })
+        }
+        
+        // Verify the password matches what we just set
+        const passwordMatches = await passwordHasher.compare(params.newPassword, updatedIdentity.password)
+        if (!passwordMatches) {
+            log.error({
+                identityId: params.id,
+            }, 'Password verification failed immediately after update - password may not have been saved correctly')
+            throw new ActivepiecesError({
+                code: ErrorCode.VALIDATION,
+                params: {
+                    message: 'Password update verification failed',
+                },
+            })
+        }
+        
+        log.info({
+            identityId: params.id,
+        }, 'Password update verified successfully')
     },
     async verify(id: string): Promise<UserIdentity> {
         const user = await userIdentityRepository().findOneByOrFail({ id })

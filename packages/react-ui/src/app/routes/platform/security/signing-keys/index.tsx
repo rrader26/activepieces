@@ -5,7 +5,7 @@ import { Key, Plus, Trash } from 'lucide-react';
 import { Trans } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
+import { SystemAdminGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { ConfirmationDeleteDialog } from '@/components/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -58,15 +58,16 @@ const SigningKeysPage = () => {
     },
   ];
 
-  const { platform } = platformHooks.useCurrentPlatform();
   return (
-    <LockedFeatureGuard
-      featureKey="SIGNING_KEYS"
-      locked={!platform.plan.embeddingEnabled}
-      lockTitle={t('Unlock Embedding Through JS SDK')}
-      lockDescription={t(
-        'Enable signing keys to access embedding functionalities.',
-      )}
+    <SystemAdminGuard
+      fallback={
+        <div className="flex-col w-full">
+          <DashboardPageHeader
+            title={t('Signing Keys')}
+            description={t('This feature is only available to System Administrators')}
+          />
+        </div>
+      }
     >
       <div className="flex-col w-full">
         <DashboardPageHeader
@@ -134,7 +135,7 @@ const SigningKeysPage = () => {
           ]}
         />
       </div>
-    </LockedFeatureGuard>
+    </SystemAdminGuard>
   );
 };
 

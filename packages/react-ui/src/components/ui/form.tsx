@@ -147,11 +147,11 @@ const FormError = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement> & {
     formMessageId: string;
   }
->(({ className, children, ...props }, ref) => {
+>(({ className, children, formMessageId, ...props }, ref) => {
   return (
     <p
       ref={ref}
-      id={props.formMessageId}
+      id={formMessageId}
       className={cn(
         'text-sm font-medium text-destructive break-words',
         className,

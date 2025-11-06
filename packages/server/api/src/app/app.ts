@@ -11,7 +11,6 @@ import { aiProviderModule } from './ai/ai-provider.module'
 import { setPlatformOAuthService } from './app-connection/app-connection-service/oauth2'
 import { appConnectionModule } from './app-connection/app-connection.module'
 import { authenticationModule } from './authentication/authentication.module'
-import { changelogModule } from './changelog/changelog.module'
 import { rateLimitModule } from './core/security/rate-limit'
 import { securityHandlerChain } from './core/security/security-handler-chain'
 import { websocketService } from './core/websockets.service'
@@ -88,6 +87,16 @@ import { webhookModule } from './webhooks/webhook-module'
 import { engineResponseWatcher } from './workers/engine-response-watcher'
 import { queueMetricsModule } from './workers/queue/metrics/queue-metrics.module'
 import { migrateQueuesAndRunConsumers, workerModule } from './workers/worker-module'
+import { customApiKeyModule } from './custom-features/api-keys/custom-api-key-module'
+import { customAuditLogModule } from './custom-features/audit-logs/custom-audit-log-module'
+import { customBrandingModule } from './custom-features/branding/custom-branding-module'
+import { subscriptionPlanModule } from './custom-features/subscription-plans/subscription-plan-module'
+import { customFlowTemplateModule } from './custom-features/flow-templates/custom-flow-template-module'
+import { customGlobalConnectionModule } from './custom-features/global-connections/custom-global-connection-module'
+import { customProjectModule } from './custom-features/projects/custom-project-module'
+import { customAnalyticsModule } from './custom-features/analytics/custom-analytics-module'
+import { customGitRepoModule } from './custom-features/git-sync/custom-git-repo-module'
+import { customProjectRoleModule } from './custom-features/project-roles/custom-project-role-module'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
 
@@ -209,7 +218,6 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     await app.register(tablesModule)
     await app.register(userModule)
     await app.register(todoModule)
-    await app.register(changelogModule)
     await app.register(todoActivityModule)
     await app.register(solutionsModule)
 
@@ -323,10 +331,29 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             flagHooks.set(enterpriseFlagsHooks)
             break
         case ApEdition.COMMUNITY:
-            await app.register(projectModule)
+            // Register custom project module first (it will handle /v1/users/projects and /v1/projects)
+            // Then register only the project worker controller from core projectModule (needed for workers)
+            await app.register(customProjectModule)
+            // Import and register only the worker controller separately
+            const { projectWorkerController } = await import('./project/project-worker-controller')
+            await app.register(projectWorkerController, { prefix: '/v1/worker/project' })
+            
             await app.register(communityPiecesModule)
             await app.register(communityFlowTemplateModule)
             await app.register(queueMetricsModule)
+            // Custom features
+            await app.register(customApiKeyModule)
+            await app.register(customAuditLogModule)
+            await app.register(customBrandingModule)
+            await app.register(subscriptionPlanModule)
+            await app.register(customFlowTemplateModule)
+            await app.register(customGlobalConnectionModule)
+            await app.register(customAnalyticsModule)
+            await app.register(customGitRepoModule)
+            await app.register(customProjectRoleModule)
+            // Register custom flags hooks for branding
+            const { customFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
+            flagHooks.set(customFlagsHooks)
             break
     }
 

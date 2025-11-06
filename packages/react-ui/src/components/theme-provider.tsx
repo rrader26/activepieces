@@ -3,6 +3,7 @@ import * as RippleHook from 'use-ripple-hook';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { colorsUtils } from '@/lib/color-util';
+import { customBrandingHooks } from '@/features/custom-branding/lib/custom-branding-hooks';
 
 type Theme = 'dark' | 'light' | 'system';
 
@@ -45,6 +46,34 @@ export function ThemeProvider({
     () => (localStorage.getItem(storageKey) as Theme) || defaultTheme,
   );
   const branding = flagsHooks.useWebsiteBranding();
+  const { data: customBranding } = customBrandingHooks.useGet();
+
+  // Inject custom CSS
+  useEffect(() => {
+    let styleElement: HTMLStyleElement | null = document.getElementById('custom-branding-css') as HTMLStyleElement;
+    
+    if (customBranding?.customCss) {
+      if (!styleElement) {
+        styleElement = document.createElement('style');
+        styleElement.id = 'custom-branding-css';
+        document.head.appendChild(styleElement);
+      }
+      styleElement.textContent = customBranding.customCss;
+    } else {
+      // Remove custom CSS if it exists and branding is disabled/removed
+      if (styleElement) {
+        styleElement.remove();
+      }
+    }
+
+    return () => {
+      // Cleanup on unmount
+      if (styleElement && !customBranding?.customCss) {
+        styleElement.remove();
+      }
+    };
+  }, [customBranding?.customCss]);
+
   useEffect(() => {
     if (!branding) {
       console.warn('Website brand is not defined');

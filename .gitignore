@@ -72,3 +72,5 @@ scratch.md
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+/redis-binaries/
+packages/server/api/.env

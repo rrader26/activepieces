@@ -10,6 +10,7 @@ import {
     ProjectId,
     SeekPage,
     spreadIfDefined,
+    SystemRole,
     User,
     UserId,
     UserStatus,
@@ -40,7 +41,7 @@ export const userService = {
         }
         return userRepo().save(user)
     },
-    async update({ id, status, platformId, platformRole, externalId, lastChangelogDismissed }: UpdateParams): Promise<UserWithMetaInformation> {
+    async update({ id, status, platformId, platformRole, systemRole, externalId }: UpdateParams): Promise<UserWithMetaInformation> {
         const user = await this.getOrThrow({ id })
         const platform = await platformService.getOneOrThrow(user.platformId!)
         if (platform.ownerId === user.id && status === UserStatus.INACTIVE) {
@@ -58,8 +59,8 @@ export const userService = {
         }, {
             ...spreadIfDefined('status', status),
             ...spreadIfDefined('platformRole', platformRole),
+            ...spreadIfDefined('systemRole', systemRole),
             ...spreadIfDefined('externalId', externalId),
-            ...spreadIfDefined('lastChangelogDismissed', lastChangelogDismissed),
         })
 
         if (updateResult.affected !== 1) {
@@ -83,10 +84,15 @@ export const userService = {
                 beforeCursor: decodedCursor.previousCursor,
             },
         })
-        const { data, cursor } = await paginator.paginate(userRepo().createQueryBuilder('user').where({
-            platformId,
+        const queryBuilder = userRepo().createQueryBuilder('user')
+        const whereConditions: any = {
             ...spreadIfDefined('externalId', externalId),
-        }))
+        }
+        // Only filter by platformId if it's provided (system admins can see all users)
+        if (platformId) {
+            whereConditions.platformId = platformId
+        }
+        const { data, cursor } = await paginator.paginate(queryBuilder.where(whereConditions))
 
         const usersWithMetaInformation = await Promise.all(data.map(this.getMetaInformation))
         return paginationHelper.createPage<UserWithMetaInformation>(usersWithMetaInformation, cursor)
@@ -150,9 +156,9 @@ export const userService = {
             lastName: identity.lastName,
             platformId: user.platformId,
             platformRole: user.platformRole,
+            systemRole: user.systemRole,
             status: user.status,
             externalId: user.externalId,
-            lastChangelogDismissed: user.lastChangelogDismissed,
             created: user.created,
             updated: user.updated,
         }
@@ -193,7 +199,7 @@ type DeleteParams = {
 
 
 type ListParams = {
-    platformId: PlatformId
+    platformId?: PlatformId // Optional for system admins to see all users
     externalId?: string
     cursorRequest: Cursor
     limit?: number
@@ -218,8 +224,8 @@ type UpdateParams = {
     status?: UserStatus
     platformId: PlatformId
     platformRole?: PlatformRole
+    systemRole?: SystemRole
     externalId?: string
-    lastChangelogDismissed?: string
 }
 
 type CreateParams = {

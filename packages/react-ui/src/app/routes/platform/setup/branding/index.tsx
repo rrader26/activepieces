@@ -1,23 +1,21 @@
 import { t } from 'i18next';
 
-import LockedFeatureGuard from '@/app/components/locked-feature-guard';
-import { AppearanceSection } from '@/app/routes/platform/setup/branding/appearance-section';
-import { CustomDomainsCard } from '@/app/routes/platform/setup/branding/custom-domain-section';
-import { SmtpSection } from '@/app/routes/platform/setup/branding/smtp-section';
+import { SubscriptionFeatureGuard } from '@/app/components/subscription-feature-guard';
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
+import { CustomBrandingPage } from '@/app/routes/custom/branding';
 import { platformHooks } from '@/hooks/platform-hooks';
 
 export const BrandingPage = () => {
   const { platform } = platformHooks.useCurrentPlatform();
+
   return (
-    <LockedFeatureGuard
+    <SubscriptionFeatureGuard
       featureKey="BRANDING"
-      locked={!platform.plan.customAppearanceEnabled}
-      lockTitle={t('Brand Activepieces')}
+      featureEnabled={platform.plan.customAppearanceEnabled ?? false}
+      lockTitle={t('Branding')}
       lockDescription={t(
-        'Give your users an experience that looks like you by customizing the color, logo and more',
+        'Customize the appearance and branding of your platform',
       )}
-      lockVideoUrl="https://cdn.activepieces.com/videos/showcase/appearance.mp4"
     >
       <div className="w-full flex flex-col gap-4">
         <DashboardPageHeader
@@ -26,10 +24,8 @@ export const BrandingPage = () => {
             'Configure the appearance and SMTP settings for your platform.',
           )}
         />
-        <SmtpSection />
-        <CustomDomainsCard />
-        <AppearanceSection />
+        <CustomBrandingPage />
       </div>
-    </LockedFeatureGuard>
+    </SubscriptionFeatureGuard>
   );
 };

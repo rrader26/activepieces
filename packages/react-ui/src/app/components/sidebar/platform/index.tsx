@@ -4,7 +4,9 @@ import {
   LayoutGrid,
   LineChart,
   Server,
+  Settings,
   Shield,
+  Store,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -21,7 +23,11 @@ import {
   SidebarGroup,
   SidebarMenuButton,
 } from '@/components/ui/sidebar-shadcn';
-import { useAuthorization } from '@/hooks/authorization-hooks';
+import {
+  useAuthorization,
+  useIsSystemAdmin,
+  useShowPlatformAdminDashboard,
+} from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { cn, determineDefaultRoute } from '@/lib/utils';
@@ -33,12 +39,15 @@ import { SidebarUser } from '../sidebar-user';
 
 export function PlatformSidebar() {
   const [setupOpen, setSetupOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [infrastructureOpen, setInfrastructureOpen] = useState(false);
   const navigate = useNavigate();
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { checkAccess } = useAuthorization();
+  const isSystemAdmin = useIsSystemAdmin();
+  const isPlatformAdmin = useShowPlatformAdminDashboard();
   const defaultRoute = determineDefaultRoute(checkAccess);
   const branding = flagsHooks.useWebsiteBranding();
 
@@ -89,6 +98,7 @@ export function PlatformSidebar() {
           to: '/platform/setup/branding',
           label: t('Branding'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.customAppearanceEnabled,
           show: true,
         },
         {
@@ -96,6 +106,7 @@ export function PlatformSidebar() {
           to: '/platform/setup/connections',
           label: t('Global Connections'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.globalConnectionsEnabled,
           show: true,
         },
         {
@@ -110,14 +121,41 @@ export function PlatformSidebar() {
           to: '/platform/setup/templates',
           label: t('Templates'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.manageTemplatesEnabled,
           show: true,
+        },
+        {
+          type: 'group',
+          label: t('Settings'),
+          icon: Settings,
+          open: settingsOpen,
+          setOpen: setSettingsOpen,
+          isActive: (pathname: string) => pathname.includes('/setup/template-categories'),
+          isSubItem: true,
+          show: isSystemAdmin,
+          items: [
+            {
+              type: 'link',
+              to: '/platform/setup/template-categories',
+              label: t('Template Categories'),
+              isSubItem: true,
+              show: true,
+            },
+          ],
+        },
+        {
+          type: 'link',
+          to: '/platform/setup/subscriptions',
+          label: t('Subscriptions'),
+          isSubItem: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/setup/billing',
           label: t('Billing'),
           isSubItem: true,
-          show: edition !== ApEdition.COMMUNITY,
+          show: isPlatformAdmin,
         },
       ],
     },
@@ -134,6 +172,7 @@ export function PlatformSidebar() {
           to: '/platform/security/audit-logs',
           label: t('Audit Logs'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.auditLogEnabled,
           show: true,
         },
         {
@@ -141,20 +180,21 @@ export function PlatformSidebar() {
           to: '/platform/security/sso',
           label: t('Single Sign On'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/security/signing-keys',
           label: t('Signing Keys'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/security/project-roles',
           label: t('Project Roles'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.projectRolesEnabled,
           show: true,
         },
         {
@@ -162,6 +202,7 @@ export function PlatformSidebar() {
           to: '/platform/security/api-keys',
           label: t('API Keys'),
           isSubItem: true,
+          locked: !isSystemAdmin && !platform.plan.apiKeysEnabled,
           show: true,
         },
       ],
@@ -173,27 +214,28 @@ export function PlatformSidebar() {
       open: infrastructureOpen,
       setOpen: setInfrastructureOpen,
       isActive: (pathname: string) => pathname.includes('/infrastructure'),
+      show: isSystemAdmin,
       items: [
         {
           type: 'link',
           to: '/platform/infrastructure/workers',
           label: t('Workers'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/infrastructure/health',
           label: t('Health'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
         {
           type: 'link',
           to: '/platform/infrastructure/triggers',
           label: t('Triggers'),
           isSubItem: true,
-          show: true,
+          show: isSystemAdmin,
         },
       ],
     },
@@ -202,31 +244,32 @@ export function PlatformSidebar() {
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
-        <div className="w-full py-2 flex items-center gap-2">
+        <div className="w-full py-4 flex items-center justify-center gap-3">
           <Link
             to={defaultRoute}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
+            className="flex items-center justify-center"
           >
             <img
-              src={branding.logos.logoIconUrl}
+              src={branding.logos.logoIconUrl || branding.logos.fullLogoUrl}
               alt={t('home')}
-              className="h-5 w-5 object-contain"
+              className="h-20 w-auto object-contain"
             />
           </Link>
-          <h1 className="truncate font-semibold">{branding.websiteName}</h1>
         </div>
       </SidebarHeader>
 
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {items.map((item) =>
-              item.type === 'group' ? (
-                <ApSidebareGroup key={item.label} {...item} />
-              ) : (
-                <ApSidebarItem key={item.label} {...item} />
-              ),
-            )}
+            {items
+              .filter((item) => item.show !== false)
+              .map((item) =>
+                item.type === 'group' ? (
+                  <ApSidebareGroup key={item.label} {...item} />
+                ) : (
+                  <ApSidebarItem key={item.label} {...item} />
+                ),
+              )}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>

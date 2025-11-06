@@ -66,10 +66,26 @@ export class AxiosHttpClient extends BaseHttpClient {
     } catch (e) {
       if (axios.isAxiosError(e)) {
         const httpError =  new HttpError(request.body, e);
-        console.error(
-          '[HttpClient#(sanitized error message)] Request failed:',
-          httpError
-        );
+        const status = e.response?.status;
+        const responseBody = e.response?.data;
+        
+        // Log more detailed error information for debugging
+        if (status && status >= 500) {
+          console.error(
+            `[HttpClient#(sanitized error message)] Request failed with ${status} error:`,
+            {
+              status,
+              url: request.url,
+              method: request.method,
+              responseBody: typeof responseBody === 'object' ? JSON.stringify(responseBody).substring(0, 500) : responseBody,
+            }
+          );
+        } else {
+          console.error(
+            '[HttpClient#(sanitized error message)] Request failed:',
+            httpError
+          );
+        }
         throw httpError;
       }
       throw e;

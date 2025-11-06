@@ -32,18 +32,35 @@ export const authenticationUtils = {
 
     async getProjectAndToken(params: GetProjectAndTokenParams): Promise<AuthenticationResponse> {
         const user = await userService.getOneOrFail({ id: params.userId })
-        const projects = await projectService.getAllForUser({
+        let projects = await projectService.getAllForUser({
             platformId: params.platformId,
             userId: params.userId,
         })
-        const project = isNil(params.projectId) ? projects?.[0] : projects.find((project) => project.id === params.projectId)
+        let project = isNil(params.projectId) ? projects?.[0] : projects.find((project) => project.id === params.projectId)
+        
+        // If user has no project, create a default one (COMMUNITY edition behavior)
         if (isNil(project)) {
-            throw new ActivepiecesError({
-                code: ErrorCode.INVITATION_ONLY_SIGN_UP,
-                params: {
-                    message: 'No project found for user',
-                },
+            const log = system.globalLogger()
+            log.warn({
+                userId: params.userId,
+                platformId: params.platformId,
+            }, 'User has no project, creating default project')
+            
+            // Create a default project for the user
+            const userIdentity = await userIdentityService(log).getOneOrFail({ id: user.identityId })
+            const defaultProjectName = `${userIdentity.firstName}'s Project` || 'My Project'
+            
+            project = await projectService.create({
+                displayName: defaultProjectName,
+                ownerId: params.userId,
+                platformId: params.platformId,
             })
+            
+            log.info({
+                userId: params.userId,
+                platformId: params.platformId,
+                projectId: project.id,
+            }, 'Default project created for user')
         }
         const identity = await userIdentityService(system.globalLogger()).getOneOrFail({ id: user.identityId })
         if (!identity.verified) {

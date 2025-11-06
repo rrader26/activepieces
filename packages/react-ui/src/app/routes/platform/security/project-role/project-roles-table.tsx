@@ -38,7 +38,7 @@ export const ProjectRolesTable = ({
 
   const { mutate: deleteProjectRole, isPending: isDeleting } = useMutation({
     mutationKey: ['delete-project-role'],
-    mutationFn: (name: string) => projectRoleApi.delete(name),
+    mutationFn: (id: string) => projectRoleApi.delete(id),
     onSuccess: () => {
       refetch();
       toast({
@@ -156,7 +156,7 @@ export const ProjectRolesTable = ({
                         } and all associated invitations. Are you sure you want to proceed?`,
                       )}
                       entityName={`${t('Project Role')} ${row.name}`}
-                      mutationFn={async () => deleteProjectRole(row.name)}
+                      mutationFn={async () => deleteProjectRole(row.id)}
                     >
                       <Button
                         loading={isDeleting}

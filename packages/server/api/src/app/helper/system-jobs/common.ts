@@ -9,6 +9,7 @@ export enum SystemJobName {
     ISSUES_SUMMARY = 'issues-summary',
     RUN_TELEMETRY = 'run-telemetry',
     AI_USAGE_REPORT = 'ai-usage-report',
+    SUBSCRIPTION_SYNC = 'subscription-sync',
 }
 
 type IssuesSummarySystemJobData = {
@@ -23,6 +24,11 @@ type AiUsageReportSystemJobData = {
     idempotencyKey: string
 }
 
+type SubscriptionSyncSystemJobData = {
+    subscriptionPlanId?: string
+    platformId?: PlatformId
+}
+
 type SystemJobDataMap = {
     [SystemJobName.ISSUES_SUMMARY]: IssuesSummarySystemJobData
     [SystemJobName.AI_USAGE_REPORT]: AiUsageReportSystemJobData
@@ -31,6 +37,7 @@ type SystemJobDataMap = {
     [SystemJobName.FILE_CLEANUP_TRIGGER]: Record<string, never>
     [SystemJobName.RUN_TELEMETRY]: Record<string, never>
     [SystemJobName.TRIAL_TRACKER]: Record<string, never>
+    [SystemJobName.SUBSCRIPTION_SYNC]: SubscriptionSyncSystemJobData
 }
 
 export type SystemJobData<T extends SystemJobName = SystemJobName> = T extends SystemJobName ? SystemJobDataMap[T] : never

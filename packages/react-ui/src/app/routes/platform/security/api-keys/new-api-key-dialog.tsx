@@ -1,9 +1,9 @@
-import { typeboxResolver } from '@hookform/resolvers/typebox';
-import { Type, Static } from '@sinclair/typebox';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import { Button } from '@/components/ui/button';
@@ -23,36 +23,44 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { apiKeyApi } from '@/features/platform-admin/lib/api-key-api';
-import { ApiKeyResponseWithValue } from '@activepieces/ee-shared';
+import { customApiKeyHooks } from '@/features/custom-api-keys/lib/custom-api-key-hooks';
+import { CustomApiKeyWithSecret } from '@/features/custom-api-keys/lib/custom-api-key-api';
 
 type NewApiKeyDialogProps = {
   children: React.ReactNode;
   onCreate: () => void;
 };
-const FormSchema = Type.Object({
-  displayName: Type.String({
-    minLength: 1,
-    errorMessage: t('Name is required'),
-  }),
+
+const FormSchema = z.object({
+  name: z.string().min(1, t('Name is required')),
+  description: z.string().optional(),
 });
 
-type FormSchema = Static<typeof FormSchema>;
+type FormSchema = z.infer<typeof FormSchema>;
 
 export const NewApiKeyDialog = ({
   children,
   onCreate,
 }: NewApiKeyDialogProps) => {
   const [open, setOpen] = useState(false);
-  const [apiKey, setApiKey] = useState<ApiKeyResponseWithValue | undefined>(
+  const [apiKey, setApiKey] = useState<CustomApiKeyWithSecret | undefined>(
     undefined,
   );
   const form = useForm<FormSchema>({
-    resolver: typeboxResolver(FormSchema),
+    resolver: zodResolver(FormSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+    },
   });
 
+  const createMutation = customApiKeyHooks.useCreate();
+
   const { mutate, isPending } = useMutation({
-    mutationFn: () => apiKeyApi.create(form.getValues()),
+    mutationFn: async () => {
+      const result = await createMutation.mutateAsync(form.getValues());
+      return result;
+    },
     onSuccess: (apiKey) => {
       setApiKey(apiKey);
       onCreate();
@@ -90,8 +98,8 @@ export const NewApiKeyDialog = ({
                 </span>
                 <CopyToClipboardInput
                   useInput={true}
-                  textToCopy={apiKey.value}
-                  fileName={`${apiKey.displayName}`}
+                  textToCopy={apiKey.secret}
+                  fileName={`${apiKey.name}`}
                 />
               </div>
             </div>
@@ -117,7 +125,7 @@ export const NewApiKeyDialog = ({
             >
               <FormField
                 control={form.control}
-                name="displayName"
+                name="name"
                 render={({ field }) => (
                   <FormItem className="grid space-y-4">
                     <FormLabel>{t('Name')}</FormLabel>
@@ -125,6 +133,21 @@ export const NewApiKeyDialog = ({
                       {...field}
                       required
                       placeholder={t('API Key Name')}
+                      className="rounded-sm"
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem className="grid space-y-4">
+                    <FormLabel>{t('Description')}</FormLabel>
+                    <Input
+                      {...field}
+                      placeholder={t('Optional description')}
                       className="rounded-sm"
                     />
                     <FormMessage />

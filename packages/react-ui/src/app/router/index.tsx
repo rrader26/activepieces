@@ -16,6 +16,12 @@ import { SSOPage } from '@/app/routes/platform/security/sso';
 import AIProvidersPage from '@/app/routes/platform/setup/ai';
 import { BrandingPage } from '@/app/routes/platform/setup/branding';
 import { PlatformPiecesPage } from '@/app/routes/platform/setup/pieces';
+import { SubscriptionsPage } from '@/app/routes/platform/setup/subscriptions';
+import CustomTemplatesPage from '@/app/routes/platform/setup/custom-templates';
+import TemplateCategoriesPage from '@/app/routes/platform/setup/template-categories';
+import MarketplacePage from '@/app/routes/marketplace';
+import { TemplatePreviewPage } from '@/app/routes/marketplace/template-id';
+import PurchasesPage from '@/app/routes/purchases';
 import { RedirectPage } from '@/app/routes/redirect';
 import { ProjectPiecesPage } from '@/app/routes/settings/pieces';
 import { useEmbedding } from '@/components/embed-provider';
@@ -443,6 +449,36 @@ const routes = [
     ),
   },
   {
+    path: '/platform/setup/subscriptions',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Subscriptions">
+          <SubscriptionsPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/custom-templates',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Custom Templates">
+          <CustomTemplatesPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/setup/template-categories',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Template Categories">
+          <TemplateCategoriesPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
     path: '/platform/setup/branding',
     element: (
       <PlatformLayout>
@@ -618,6 +654,36 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Platform Security">
           <Navigate to="/platform/security/audit-logs" replace />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  ...ProjectRouterWrapper({
+    path: '/marketplace',
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Template Marketplace">
+          <MarketplacePage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: '/marketplace/:templateId',
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Template Preview">
+          <TemplatePreviewPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  {
+    path: '/purchases',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="My Purchases">
+          <PurchasesPage />
         </PageTitle>
       </PlatformLayout>
     ),
