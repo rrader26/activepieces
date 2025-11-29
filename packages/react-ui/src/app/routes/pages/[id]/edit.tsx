@@ -1,0 +1,299 @@
+/**
+ * Page Editor Route
+ * 
+ * Route for editing a page with the page builder.
+ */
+
+import React, { useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { usePage, useUpdatePage } from '@/features/page-builder/lib/pages-hooks'
+import { PageBuilderEditor } from '@/features/page-builder/editor/page-builder-editor'
+import { PageDefinition } from '@/features/page-builder/blocks/types'
+import { Loader2, ArrowLeft, Save, Settings, Globe } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/use-toast'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+
+export function PageEditRoute(): React.ReactElement {
+    const { id } = useParams<{ id: string }>()
+    const navigate = useNavigate()
+    const { toast } = useToast()
+    const { data: pageData, isLoading } = usePage(id || null)
+    const updatePage = useUpdatePage()
+    const [showUrlDialog, setShowUrlDialog] = useState(false)
+    const [urlFormData, setUrlFormData] = useState({
+        slug: '',
+        url: '',
+        customDomain: '',
+    })
+    
+    // Initialize URL form data when page loads - MUST be before any conditional returns
+    React.useEffect(() => {
+        if (pageData) {
+            setUrlFormData({
+                slug: pageData.slug || '',
+                url: pageData.url || '',
+                customDomain: pageData.customDomain || '',
+            })
+        }
+    }, [pageData])
+    
+    if (isLoading || !id) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+        )
+    }
+    
+    if (!pageData) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <div className="text-center">
+                    <h2 className="text-2xl font-bold mb-2">Page not found</h2>
+                    <p className="text-muted-foreground mb-4">
+                        The page you're looking for doesn't exist.
+                    </p>
+                    <Button onClick={() => navigate('/pages')}>
+                        <ArrowLeft className="w-4 h-4 mr-2" />
+                        Back to Pages
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+    
+    // Convert API page definition to block page definition
+    const blockPage: PageDefinition = {
+        id: pageData.id,
+        title: pageData.title,
+        description: pageData.description,
+        blocks: pageData.blocks || [],
+        version: pageData.version,
+    }
+    
+    const handleUrlSave = () => {
+        if (!id) return
+        
+        updatePage.mutate(
+            {
+                id,
+                data: {
+                    slug: urlFormData.slug || undefined,
+                    url: urlFormData.url || undefined,
+                    customDomain: urlFormData.customDomain || undefined,
+                },
+            },
+            {
+                onSuccess: () => {
+                    toast({
+                        title: 'URL settings updated',
+                        description: 'Page URL and domain settings have been saved.',
+                    })
+                    setShowUrlDialog(false)
+                },
+                onError: (error) => {
+                    console.error('Update URL error:', error)
+                    toast({
+                        title: 'Error',
+                        description: 'Failed to update URL settings. Please try again.',
+                        variant: 'destructive',
+                    })
+                },
+            }
+        )
+    }
+    
+    const handlePageChange = (updatedPage: PageDefinition) => {
+        // Page changes are handled by auto-save in the editor
+    }
+    
+    const handleSave = () => {
+        updatePage.mutate(
+            {
+                id: id,
+                data: {
+                    title: blockPage.title,
+                    description: blockPage.description,
+                    blocks: blockPage.blocks,
+                    version: (blockPage.version || 1) + 1,
+                },
+            },
+            {
+                onSuccess: () => {
+                    toast({
+                        title: 'Page saved',
+                        description: 'Your changes have been saved successfully.',
+                    })
+                },
+                onError: (error) => {
+                    console.error('Save error:', error)
+                    toast({
+                        title: 'Save failed',
+                        description: 'Failed to save page. Please try again.',
+                        variant: 'destructive',
+                    })
+                },
+            }
+        )
+    }
+    
+    return (
+        <div className="h-screen flex flex-col">
+            {/* Header */}
+            <div className="border-b bg-background px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate('/pages')}
+                    >
+                        <ArrowLeft className="w-4 h-4 mr-2" />
+                        Back
+                    </Button>
+                    <div>
+                        <h1 className="text-lg font-semibold">{pageData.title}</h1>
+                        {pageData.description && (
+                            <p className="text-sm text-muted-foreground">{pageData.description}</p>
+                        )}
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowUrlDialog(true)}
+                    >
+                        <Globe className="w-4 h-4 mr-2" />
+                        URL Settings
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSave}
+                        disabled={updatePage.isPending}
+                    >
+                        {updatePage.isPending ? (
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                            <Save className="w-4 h-4 mr-2" />
+                        )}
+                        Save
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/pages/${id}/view`)}
+                    >
+                        Preview
+                    </Button>
+                </div>
+            </div>
+            
+            {/* Editor */}
+            <div className="flex-1 overflow-hidden">
+                <PageBuilderEditor
+                    page={blockPage}
+                    pageId={id}
+                    autoSave={true}
+                    autoSaveDelay={3000}
+                    onPageChange={handlePageChange}
+                />
+            </div>
+            
+            {/* URL Settings Dialog */}
+            <Dialog open={showUrlDialog} onOpenChange={setShowUrlDialog}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>URL Settings</DialogTitle>
+                        <DialogDescription>
+                            Configure the URL and custom domain for this page
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="slug">Slug</Label>
+                            <Input
+                                id="slug"
+                                value={urlFormData.slug}
+                                onChange={(e) => setUrlFormData({ ...urlFormData, slug: e.target.value })}
+                                placeholder="my-page"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                URL-friendly identifier (auto-generated from title if not set)
+                            </p>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="url">URL Path</Label>
+                            <Input
+                                id="url"
+                                value={urlFormData.url}
+                                onChange={(e) => setUrlFormData({ ...urlFormData, url: e.target.value })}
+                                placeholder="/pages/my-page"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Full URL path for the page (defaults to /pages/{'{slug}'})
+                            </p>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="customDomain">Custom Domain</Label>
+                            <Input
+                                id="customDomain"
+                                value={urlFormData.customDomain}
+                                onChange={(e) => {
+                                    const value = e.target.value.trim().toLowerCase()
+                                    setUrlFormData({ ...urlFormData, customDomain: value })
+                                }}
+                                placeholder="example.com or subdomain.example.com"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Optional custom domain for this page (e.g., app.example.com)
+                            </p>
+                            {urlFormData.customDomain && (
+                                <div className="mt-2 p-3 border rounded-lg bg-muted/50">
+                                    <p className="text-xs font-medium mb-2">DNS Configuration Required:</p>
+                                    <div className="text-xs space-y-1 text-muted-foreground">
+                                        <p>1. Add a CNAME record pointing to your Activepieces domain</p>
+                                        <p className="font-mono bg-background px-2 py-1 rounded">
+                                            {urlFormData.customDomain} → pages.activepieces.com
+                                        </p>
+                                        <p className="mt-2">2. Wait for DNS propagation (can take up to 48 hours)</p>
+                                        <p>3. SSL certificate will be automatically provisioned</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowUrlDialog(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={handleUrlSave}
+                            disabled={updatePage.isPending}
+                        >
+                            {updatePage.isPending && (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            )}
+                            Save
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
+    )
+}
+

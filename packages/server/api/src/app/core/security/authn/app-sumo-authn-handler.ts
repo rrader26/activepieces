@@ -10,8 +10,9 @@ const ROUTE_PREFIX = '/v1/appsumo'
 
 export class AppSumoAuthnHandler extends BaseSecurityHandler {
     protected canHandle(request: FastifyRequest): Promise<boolean> {
-        const routerPath = request.routeOptions.url
-        assertNotNullOrUndefined(routerPath, 'routerPath is undefined'  )    
+        // routeOptions.url is not available until after route matching
+        // Use request.url as fallback, but check routeOptions.url first if available
+        const routerPath = request.routeOptions?.url || request.url?.split('?')[0] || ''
         const routeMatches = routerPath.startsWith(ROUTE_PREFIX)
         return Promise.resolve(routeMatches)
     }

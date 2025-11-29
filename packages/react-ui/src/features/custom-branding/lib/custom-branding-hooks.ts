@@ -2,14 +2,45 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { customBrandingApi, CreateCustomBrandingRequest, UpdateCustomBrandingRequest, ValidateSmtpRequest, ValidateDomainRequest } from './custom-branding-api';
 import { toast } from '@/components/ui/use-toast';
 import { t } from 'i18next';
+import { authenticationSession } from '@/lib/authentication-session';
+import { api } from '@/lib/api';
 
 export const customBrandingHooks = {
   queryKey: ['custom-branding'],
   useGet: () => {
+    const isLoggedIn = authenticationSession.isLoggedIn();
     return useQuery({
       queryKey: customBrandingHooks.queryKey,
-      queryFn: () => customBrandingApi.get(),
+      queryFn: async () => {
+        // Only fetch if user is authenticated
+        if (!isLoggedIn) {
+          return null;
+        }
+        try {
+          return await customBrandingApi.get();
+        } catch (error) {
+          // Handle 403/401 errors gracefully - return null instead of throwing
+          if (api.isError(error)) {
+            const status = error.response?.status;
+            if (status === 403 || status === 401) {
+              return null;
+            }
+          }
+          throw error;
+        }
+      },
+      enabled: isLoggedIn, // Only run query when authenticated
       staleTime: 30 * 1000, // 30 seconds
+      retry: (failureCount, error) => {
+        // Don't retry on 403/401 errors
+        if (api.isError(error)) {
+          const status = error.response?.status;
+          if (status === 403 || status === 401) {
+            return false;
+          }
+        }
+        return failureCount < 3;
+      },
     });
   },
   useCreate: () => {

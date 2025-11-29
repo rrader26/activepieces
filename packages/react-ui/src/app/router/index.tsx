@@ -29,6 +29,12 @@ import { VerifyEmail } from '@/features/authentication/components/verify-email';
 import { Error } from '@/features/billing/components/error';
 import { Success } from '@/features/billing/components/success';
 import { AcceptInvitation } from '@/features/team/component/accept-invitation';
+import { PluginTestPage } from '@/features/plugins/components/plugin-test-page';
+import { CollectionsTestPage } from '@/features/collections/components/collections-test-page';
+import { CollectionsPage } from '@/app/routes/collections';
+import { PagesPage } from '@/app/routes/pages';
+import { PageEditRoute } from '@/app/routes/pages/[id]/edit';
+import { PageViewRoute } from '@/app/routes/pages/[id]/view';
 import { routesThatRequireProjectId } from '@/lib/utils';
 import { Permission } from '@activepieces/shared';
 
@@ -212,6 +218,42 @@ const routes = [
           </PageTitle>
         </RoutePermissionGuard>
       </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.collections,
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Collections">
+          <CollectionsPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.pages,
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Pages">
+          <PagesPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.pageEdit,
+    element: (
+      <PageTitle title="Edit Page">
+        <PageEditRoute />
+      </PageTitle>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.pageView,
+    element: (
+      <PageTitle title="View Page">
+        <PageViewRoute />
+      </PageTitle>
     ),
   }),
   ...ProjectRouterWrapper({
@@ -684,6 +726,26 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="My Purchases">
           <PurchasesPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/plugins/test',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Plugin System Test">
+          <PluginTestPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/collections/test',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="Collections Test">
+          <CollectionsTestPage />
         </PageTitle>
       </PlatformLayout>
     ),

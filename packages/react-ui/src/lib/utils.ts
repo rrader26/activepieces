@@ -323,6 +323,8 @@ export const scrollToElementAndClickIt = (elementId: string) => {
 };
 
 export const routesThatRequireProjectId = {
+  collections: '/collections',
+  singleCollection: '/collections/:name',
   runs: '/runs',
   singleRun: '/runs/:runId',
   flows: '/flows',
@@ -340,4 +342,7 @@ export const routesThatRequireProjectId = {
   singleMcp: '/mcps/:mcpId',
   releases: '/releases',
   singleRelease: '/releases/:releaseId',
+  pages: '/pages',
+  pageEdit: '/pages/:id/edit',
+  pageView: '/pages/:id/view',
 };

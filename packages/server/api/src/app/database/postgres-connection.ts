@@ -47,6 +47,11 @@ import { SplitUpPieceMetadataIntoTools1752004202722 } from './migration/common/1
 import { AddIndexToIssues1756775080449 } from './migration/common/1756775080449-AddIndexToIssues'
 import { AddFlowIndexToTriggerSource1757555419075 } from './migration/common/1757555283659-AddFlowIndexToTriggerSource'
 import { AddIndexForAppEvents1759392852559 } from './migration/common/1759392852559-AddIndexForAppEvents'
+import { AddCollectionDefinitionTables1764287972345 } from './migration/common/1764287972345-AddCollectionDefinitionTables'
+import { AddPlatformIdToCollections1765000000000 } from './migration/common/1765000000000-AddPlatformIdToCollections'
+import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
+import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
+import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
 import { AddAuthToPiecesMetadata1688922241747 } from './migration/postgres//1688922241747-AddAuthToPiecesMetadata'
 import { FlowAndFileProjectId1674788714498 } from './migration/postgres/1674788714498-FlowAndFileProjectId'
 import { initializeSchema1676238396411 } from './migration/postgres/1676238396411-initialize-schema'
@@ -489,6 +494,11 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         RemoveTasksAndTasksLimit1761570485475,
         DeleteLastChangelogDismissedAt1762018344394,
         AddSystemRoleToUser1762180677000,
+        AddCollectionDefinitionTables1764287972345,
+        AddPlatformIdToCollections1765000000000,
+        AddPageDefinitionTable1766000000000,
+        AddPageActiveAndNavigationFields1767000000000,
+        AddPageUrlAndCustomDomainFields1768000000000,
     ]
 
     const edition = system.getEdition()

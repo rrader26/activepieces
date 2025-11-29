@@ -13,7 +13,7 @@
       "options": {
         "main": "packages/server/api/src/main.ts",
         "outputPath": "dist/packages/server/api",
-        "outputFileName": "main.js",
+        "outputFileName": "main.cjs",
         "tsConfig": "packages/server/api/tsconfig.app.json",
         "platform": "node",
         "format": ["cjs"],

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   LayoutGrid,
   LineChart,
+  Plug,
   Server,
   Settings,
   Shield,
@@ -142,6 +143,14 @@ export function PlatformSidebar() {
               show: true,
             },
           ],
+        },
+        {
+          type: 'link',
+          to: '/plugins/test',
+          label: t('Plugins'),
+          icon: Plug,
+          isSubItem: true,
+          show: true,
         },
         {
           type: 'link',

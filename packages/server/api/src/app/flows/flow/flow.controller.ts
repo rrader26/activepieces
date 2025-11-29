@@ -12,11 +12,13 @@ import {
     flowStructureUtil,
     FlowTemplateWithoutProjectInformation,
     FlowTrigger,
+    FlowVersionMetadata,
     FlowVersionState,
     GetFlowQueryParamsRequest,
     GetFlowTemplateRequestQuery,
     isNil,
     ListFlowsRequest,
+    ListFlowVersionRequest,
     Permission,
     PlatformUsageMetric,
     PopulatedFlow,
@@ -38,6 +40,7 @@ import { PlatformPlanHelper } from '../../ee/platform/platform-plan/platform-pla
 import { gitRepoService } from '../../ee/projects/project-release/git-sync/git-sync.service'
 import { eventsHooks } from '../../helper/application-events'
 import { flowMigrations } from '../flow-version/migrations'
+import { flowVersionService } from '../flow-version/flow-version.service'
 import { flowService } from './flow.service'
 
 const DEFAULT_PAGE_SIZE = 10
@@ -98,10 +101,16 @@ export const flowController: FastifyPluginAsyncTypebox = async (app) => {
     })
 
     app.get('/', ListFlowsRequestOptions, async (request) => {
+        request.log.info({ 
+            url: request.url, 
+            method: request.method,
+            routeUrl: request.routeOptions?.url,
+            params: request.params,
+        }, '[FlowController] GET / - listing flows - ROUTE MATCHED')
         return flowService(request.log).list({
             projectId: request.principal.projectId,
             folderId: request.query.folderId,
-            cursorRequest: request.query.cursor ?? null,
+            cursorRequest: (request.query.cursor && request.query.cursor.trim() !== '') ? request.query.cursor : null,
             limit: request.query.limit ?? DEFAULT_PAGE_SIZE,
             status: request.query.status,
             name: request.query.name,
@@ -116,6 +125,42 @@ export const flowController: FastifyPluginAsyncTypebox = async (app) => {
         return flowService(request.log).count({
             folderId: request.query.folderId,
             projectId: request.principal.projectId,
+        })
+    })
+
+    // Register /:flowId/versions AFTER /count to ensure exact routes match first
+    // This route must come after all exact routes (/, /count) but before /:id routes
+    // Add explicit check to ensure path contains /versions to prevent matching root path
+    app.get('/:flowId/versions', ListVersionParams, async (request) => {
+        // Safety check: ensure the path actually contains /versions and flowId is not empty
+        // This prevents Fastify from incorrectly matching this route for the root path
+        const pathWithoutQuery = request.url.split('?')[0]
+        if (!pathWithoutQuery.endsWith('/versions') || !request.params.flowId || request.params.flowId.trim() === '') {
+            // If path doesn't end with /versions or flowId is empty, this route shouldn't match
+            // This should never happen if route matching works correctly, but adding as safety
+            request.log.error({ 
+                url: request.url, 
+                flowId: request.params.flowId,
+                routeUrl: request.routeOptions?.url,
+                pathWithoutQuery,
+            }, '[FlowController] GET /:flowId/versions - INVALID MATCH - Fastify matched wrong route! Returning 404')
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: {
+                    entityType: 'Route',
+                    message: 'Route not found',
+                },
+            })
+        }
+        request.log.info({ url: request.url, method: request.method, flowId: request.params.flowId }, '[FlowController] GET /:flowId/versions - listing flow versions - ROUTE MATCHED')
+        const flow = await flowService(request.log).getOneOrThrow({
+            id: request.params.flowId,
+            projectId: request.principal.projectId,
+        })
+        return flowVersionService(request.log).list({
+            flowId: flow.id,
+            limit: request.query.limit ?? DEFAULT_PAGE_SIZE,
+            cursorRequest: request.query.cursor ?? null,
         })
     })
 
@@ -307,6 +352,25 @@ const ListFlowsRequestOptions = {
 const CountFlowsRequestOptions = {
     schema: {
         querystring: CountFlowsRequest,
+    },
+}
+
+const ListVersionParams = {
+    config: {
+        allowedPrincipals: [PrincipalType.USER, PrincipalType.SERVICE],
+        permission: Permission.READ_FLOW,
+    },
+    schema: {
+        tags: ['flows'],
+        description: 'List flow versions',
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        params: Type.Object({
+            flowId: Type.String(),
+        }),
+        querystring: ListFlowVersionRequest,
+        response: {
+            [StatusCodes.OK]: SeekPage(FlowVersionMetadata),
+        },
     },
 }
 

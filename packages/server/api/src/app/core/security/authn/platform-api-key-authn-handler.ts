@@ -114,8 +114,9 @@ export class PlatformApiKeyAuthnHandler extends BaseSecurityHandler {
     ): Promise<ProjectId> {
         const projectIdFromRequest = requestUtils.extractProjectId(request)
         
-        const routerPath = request.routeOptions.url
-        assertNotNullOrUndefined(routerPath, 'routerPath is undefined'  )    
+        // routeOptions.url should be available in doHandle (after route matching)
+        // but add fallback for safety
+        const routerPath = request.routeOptions?.url || request.url?.split('?')[0] || ''
         const hasIdParam = routerPath.includes(':id') &&
             isObject(request.params) &&
             'id' in request.params &&
@@ -154,8 +155,9 @@ export class PlatformApiKeyAuthnHandler extends BaseSecurityHandler {
     private async extractProjectIdFromResource(
         request: FastifyRequest,
     ): Promise<string | undefined> {
-        const routerPath = request.routeOptions.url
-        assertNotNullOrUndefined(routerPath, 'routerPath is undefined'  )    
+        // routeOptions.url should be available in doHandle (after route matching)
+        // but add fallback for safety
+        const routerPath = request.routeOptions?.url || request.url?.split('?')[0] || ''
         const oneResourceRoute =
             routerPath.includes(':id') &&
             isObject(request.params) &&

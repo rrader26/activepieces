@@ -3,6 +3,7 @@ import { PieceMetadata } from '@activepieces/pieces-framework'
 import { AppSystemProp, exceptionHandler, rejectedPromiseHandler } from '@activepieces/server-shared'
 import { ApEdition, ApEnvironment, AppConnectionWithoutSensitiveData, Flow, FlowRun, FlowTemplate, Folder, McpWithTools, ProjectRelease, ProjectWithLimits, spreadIfDefined, UserInvitation, UserWithMetaInformation } from '@activepieces/shared'
 import swagger from '@fastify/swagger'
+import { Type } from '@fastify/type-provider-typebox'
 import { createAdapter } from '@socket.io/redis-adapter'
 import { FastifyInstance, FastifyRequest, HTTPMethods } from 'fastify'
 import fastifySocketIO from 'fastify-socket'
@@ -97,6 +98,7 @@ import { customProjectModule } from './custom-features/projects/custom-project-m
 import { customAnalyticsModule } from './custom-features/analytics/custom-analytics-module'
 import { customGitRepoModule } from './custom-features/git-sync/custom-git-repo-module'
 import { customProjectRoleModule } from './custom-features/project-roles/custom-project-role-module'
+import { pluginModule } from './plugins/plugin-module'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
 
@@ -173,19 +175,9 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
         // eslint-disable-next-line
         reply.header('x-request-id', request.id)
     })
-    app.addHook('onRequest', async (request, reply) => {
-        const route = app.hasRoute({
-            method: request.method as HTTPMethods,
-            url: request.routeOptions.url!,
-        })
-        if (!route) {
-            return reply.code(404).send({
-                statusCode: 404,
-                error: 'Not Found',
-                message: 'Route not found',
-            })
-        }
-    })
+    // Removed onRequest route check - Fastify automatically returns 404 for unmatched routes
+    // The previous check was causing false 404s because routeOptions.url is not available
+    // until after route matching, which happens after onRequest hook
 
     app.addHook('preHandler', securityHandlerChain)
     app.addHook('preHandler', rbacMiddleware)
@@ -220,6 +212,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     await app.register(todoModule)
     await app.register(todoActivityModule)
     await app.register(solutionsModule)
+    await app.register(pluginModule)
 
     app.get(
         '/redirect',
@@ -351,6 +344,24 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(customAnalyticsModule)
             await app.register(customGitRepoModule)
             await app.register(customProjectRoleModule)
+            // Register stub oauth-apps endpoint for COMMUNITY edition (returns empty list)
+            await app.register(async (app) => {
+                const { SeekPage } = await import('@activepieces/shared')
+                const { StatusCodes } = await import('http-status-codes')
+                app.get('/v1/oauth-apps', {
+                    schema: {
+                        querystring: Type.Object({
+                            limit: Type.Optional(Type.Number()),
+                            cursor: Type.Optional(Type.String()),
+                        }),
+                        response: {
+                            [StatusCodes.OK]: SeekPage(Type.Object({})),
+                        },
+                    },
+                }, async () => {
+                    return { data: [], next: null, previous: null }
+                })
+            })
             // Register custom flags hooks for branding
             const { customFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
             flagHooks.set(customFlagsHooks)

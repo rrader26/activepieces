@@ -62,6 +62,9 @@ import { UserEntity } from '../user/user-entity'
 import { UserInvitationEntity } from '../user-invitations/user-invitation.entity'
 import { WorkerMachineEntity } from '../workers/machine/machine-entity'
 import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/subscription-plan-entity'
+import { CollectionDefinitionEntity } from '../data-models/entities/collection-definition.entity'
+import { FieldDefinitionEntity } from '../data-models/entities/field-definition.entity'
+import { PageDefinitionEntity } from '../page-builder/entities/page-definition.entity'
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
 import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
 import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
@@ -125,6 +128,11 @@ function getEntities(): EntitySchema<unknown>[] {
         McpRunEntity,
         AIUsageEntity,
         TriggerSourceEntity,
+        // Data Model Abstraction Layer
+        CollectionDefinitionEntity,
+        FieldDefinitionEntity,
+        // Page Builder
+        PageDefinitionEntity,
     ]
 
     switch (edition) {

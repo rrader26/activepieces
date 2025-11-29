@@ -139,21 +139,40 @@ export const flowService = (log: FastifyBaseLogger) => ({
         const paginationResult = await paginator.paginate(queryBuilder)
 
         const populatedFlowPromises: Promise<PopulatedFlow | null>[] = paginationResult.data.map(async (flow) => {
-            const version = await flowVersionService(log).getFlowVersionOrThrow({
-                flowId: flow.id,
-                versionId: (versionState === FlowVersionState.DRAFT) ? undefined : (flow.publishedVersionId ?? undefined),
-            })
-            const triggerSource = await triggerSourceService(log).getByFlowId({
-                flowId: flow.id,
-                projectId: flow.projectId,
-                simulate: undefined,
-            })
-            return {
-                ...flow,
-                version,
-                triggerSource: triggerSource ? {
-                    schedule: triggerSource.schedule,
-                } : undefined,
+            try {
+                let version: FlowVersion
+                try {
+                    version = await flowVersionService(log).getFlowVersionOrThrow({
+                        flowId: flow.id,
+                        versionId: (versionState === FlowVersionState.DRAFT) ? undefined : (flow.publishedVersionId ?? undefined),
+                    })
+                } catch (versionError) {
+                    // If no version exists, create a default empty version
+                    if (versionError instanceof ActivepiecesError && versionError.error.code === ErrorCode.ENTITY_NOT_FOUND) {
+                        log.warn({ flowId: flow.id }, '[FlowService] Flow has no version, creating default empty version')
+                        version = await flowVersionService(log).createEmptyVersion(flow.id, {
+                            displayName: 'Untitled Flow',
+                        })
+                    } else {
+                        throw versionError
+                    }
+                }
+                const triggerSource = await triggerSourceService(log).getByFlowId({
+                    flowId: flow.id,
+                    projectId: flow.projectId,
+                    simulate: undefined,
+                })
+                return {
+                    ...flow,
+                    version,
+                    triggerSource: triggerSource ? {
+                        schedule: triggerSource.schedule,
+                    } : undefined,
+                }
+            } catch (error) {
+                // Log error but don't fail the entire request - filter out this flow
+                log.warn({ flowId: flow.id, error }, '[FlowService] Failed to populate flow, filtering out')
+                return null
             }
         })
 

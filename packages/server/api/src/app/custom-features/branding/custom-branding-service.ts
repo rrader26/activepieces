@@ -152,37 +152,73 @@ export const customBrandingService = {
     },
 
     async update(platformId: string, request: UpdateCustomBrandingRequest): Promise<CustomBrandingResponse> {
-        const branding = await repo().findOneByOrFail({ platformId, isActive: true })
+        // Try to find existing branding (check both active and inactive)
+        let branding = await repo().findOneBy({ platformId })
         
-        const updatedBranding = await repo().save({
-            ...branding,
-            platformName: request.platformName ?? branding.platformName,
-            primaryColor: request.primaryColor ?? branding.primaryColor,
-            secondaryColor: request.secondaryColor ?? branding.secondaryColor,
-            accentColor: request.accentColor ?? branding.accentColor,
-            logoUrl: request.logoUrl ?? branding.logoUrl,
-            logoIconUrl: request.logoIconUrl ?? branding.logoIconUrl,
-            faviconUrl: request.faviconUrl ?? branding.faviconUrl,
-            backgroundImageUrl: request.backgroundImageUrl ?? branding.backgroundImageUrl,
-            customCss: request.customCss ?? branding.customCss,
-            smtpHost: request.smtpHost ?? branding.smtpHost,
-            smtpPort: request.smtpPort ?? branding.smtpPort,
-            smtpUser: request.smtpUser ?? branding.smtpUser,
-            smtpPassword: request.smtpPassword ?? branding.smtpPassword,
-            smtpSenderEmail: request.smtpSenderEmail ?? branding.smtpSenderEmail,
-            smtpSenderName: request.smtpSenderName ?? branding.smtpSenderName,
-            smtpUseSSL: request.smtpUseSSL ?? branding.smtpUseSSL,
-            smtpUseTLS: request.smtpUseTLS ?? branding.smtpUseTLS,
-            customDomain: request.customDomain ?? branding.customDomain,
-            customDomainVerified: request.customDomainVerified ?? branding.customDomainVerified,
-            showPoweredBy: request.showPoweredBy ?? branding.showPoweredBy,
-            privacyPolicyUrl: request.privacyPolicyUrl ?? branding.privacyPolicyUrl,
-            termsOfServiceUrl: request.termsOfServiceUrl ?? branding.termsOfServiceUrl,
-            supportEmail: request.supportEmail ?? branding.supportEmail,
-            supportUrl: request.supportUrl ?? branding.supportUrl,
-        })
+        // If no branding exists, create a new one with default values
+        if (isNil(branding)) {
+            branding = await repo().save({
+                id: apId(),
+                platformId: platformId,
+                platformName: request.platformName || 'Activepieces',
+                primaryColor: request.primaryColor || '#6366f1',
+                secondaryColor: request.secondaryColor,
+                accentColor: request.accentColor,
+                logoUrl: request.logoUrl,
+                logoIconUrl: request.logoIconUrl,
+                faviconUrl: request.faviconUrl,
+                backgroundImageUrl: request.backgroundImageUrl,
+                customCss: request.customCss,
+                smtpHost: request.smtpHost,
+                smtpPort: request.smtpPort,
+                smtpUser: request.smtpUser,
+                smtpPassword: request.smtpPassword,
+                smtpSenderEmail: request.smtpSenderEmail,
+                smtpSenderName: request.smtpSenderName,
+                smtpUseSSL: request.smtpUseSSL,
+                smtpUseTLS: request.smtpUseTLS,
+                customDomain: request.customDomain,
+                customDomainVerified: request.customDomainVerified,
+                showPoweredBy: request.showPoweredBy ?? true,
+                privacyPolicyUrl: request.privacyPolicyUrl,
+                termsOfServiceUrl: request.termsOfServiceUrl,
+                supportEmail: request.supportEmail,
+                supportUrl: request.supportUrl,
+                isActive: true,
+            })
+        } else {
+            // Update existing branding
+            branding = await repo().save({
+                ...branding,
+                platformName: request.platformName ?? branding.platformName,
+                primaryColor: request.primaryColor ?? branding.primaryColor,
+                secondaryColor: request.secondaryColor ?? branding.secondaryColor,
+                accentColor: request.accentColor ?? branding.accentColor,
+                logoUrl: request.logoUrl ?? branding.logoUrl,
+                logoIconUrl: request.logoIconUrl ?? branding.logoIconUrl,
+                faviconUrl: request.faviconUrl ?? branding.faviconUrl,
+                backgroundImageUrl: request.backgroundImageUrl ?? branding.backgroundImageUrl,
+                customCss: request.customCss ?? branding.customCss,
+                smtpHost: request.smtpHost ?? branding.smtpHost,
+                smtpPort: request.smtpPort ?? branding.smtpPort,
+                smtpUser: request.smtpUser ?? branding.smtpUser,
+                smtpPassword: request.smtpPassword ?? branding.smtpPassword,
+                smtpSenderEmail: request.smtpSenderEmail ?? branding.smtpSenderEmail,
+                smtpSenderName: request.smtpSenderName ?? branding.smtpSenderName,
+                smtpUseSSL: request.smtpUseSSL ?? branding.smtpUseSSL,
+                smtpUseTLS: request.smtpUseTLS ?? branding.smtpUseTLS,
+                customDomain: request.customDomain ?? branding.customDomain,
+                customDomainVerified: request.customDomainVerified ?? branding.customDomainVerified,
+                showPoweredBy: request.showPoweredBy ?? branding.showPoweredBy,
+                privacyPolicyUrl: request.privacyPolicyUrl ?? branding.privacyPolicyUrl,
+                termsOfServiceUrl: request.termsOfServiceUrl ?? branding.termsOfServiceUrl,
+                supportEmail: request.supportEmail ?? branding.supportEmail,
+                supportUrl: request.supportUrl ?? branding.supportUrl,
+                isActive: true, // Ensure it's active after update
+            })
+        }
 
-        return this.mapToResponse(updatedBranding)
+        return this.mapToResponse(branding)
     },
 
     async delete(platformId: string): Promise<void> {

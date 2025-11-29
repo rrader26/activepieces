@@ -28,6 +28,11 @@ import { SplitUpPieceMetadataIntoTools1752004202722 } from './migration/common/1
 import { AddIndexToIssues1756775080449 } from './migration/common/1756775080449-AddIndexToIssues'
 import { AddFlowIndexToTriggerSource1757555419075 } from './migration/common/1757555283659-AddFlowIndexToTriggerSource'
 import { AddIndexForAppEvents1759392852559 } from './migration/common/1759392852559-AddIndexForAppEvents'
+import { AddCollectionDefinitionTables1764287972345 } from './migration/common/1764287972345-AddCollectionDefinitionTables'
+import { AddPlatformIdToCollections1765000000000 } from './migration/common/1765000000000-AddPlatformIdToCollections'
+import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
+import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
+import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
 import { InitialSql3Migration1690195839899 } from './migration/sqlite/1690195839899-InitialSql3Migration'
 import { AddAppConnectionTypeToTopLevel1691706020626 } from './migration/sqlite/1691706020626-add-app-connection-type-to-top-level'
 import { AddTagsToRunSqlite1692056190942 } from './migration/sqlite/1692056190942-AddTagsToRunSqlite'
@@ -325,6 +330,11 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         AddIndexOnTriggerRunSqlite1757560231246,
         DeleteHandshakeFromTriggerSourceSqlite1758108281602,
         AddIndexForAppEvents1759392852559,
+        AddCollectionDefinitionTables1764287972345,
+        AddPlatformIdToCollections1765000000000,
+        AddPageDefinitionTable1766000000000,
+        AddPageActiveAndNavigationFields1767000000000,
+        AddPageUrlAndCustomDomainFields1768000000000,
         RemoveDisplayNameSqlite1759876386359,
         AddFlowVersionBackupFileSqlite1759964539150,
         AddRunFlowVersionIdForForeignKeySqlite1760346793809,

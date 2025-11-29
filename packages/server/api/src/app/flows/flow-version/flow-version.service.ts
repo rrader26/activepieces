@@ -23,6 +23,7 @@ import {
     SeekPage,
     UserId,
 } from '@activepieces/shared'
+import { TypeCompiler } from '@sinclair/typebox/compiler'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, FindOneOptions } from 'typeorm'
@@ -39,6 +40,9 @@ import { flowVersionSideEffects } from './flow-version-side-effects'
 import { flowVersionValidationUtil } from './flow-version-validator-util'
 
 export const flowVersionRepo = repoFactory(FlowVersionEntity)
+
+// Compile trigger schema validator for runtime validation
+const triggerSchemaValidator = TypeCompiler.Compile(FlowTrigger)
 
 export const flowVersionService = (log: FastifyBaseLogger) => ({
     async lockPieceVersions({
@@ -266,11 +270,15 @@ export const flowVersionService = (log: FastifyBaseLogger) => ({
         removeSampleData = false,
         entityManager,
     }: GetFlowVersionOrThrowParams): Promise<FlowVersion> {
+        // When versionId is undefined, get the latest version (draft)
+        // When versionId is provided, get that specific version
+        const whereClause: { flowId: FlowId; id?: FlowVersionId } = { flowId }
+        if (versionId !== undefined) {
+            whereClause.id = versionId
+        }
+        
         const flowVersion: FlowVersion | null = await findOne({
-            where: {
-                flowId,
-                id: versionId,
-            },
+            where: whereClause,
             //This is needed to return draft by default because it is always the latest one
             order: {
                 created: 'DESC',
@@ -288,11 +296,64 @@ export const flowVersionService = (log: FastifyBaseLogger) => ({
             })
         }
 
-        return this.removeConnectionsAndSampleDataFromFlowVersion(
+        // Process the flow version (remove connections/sample data)
+        let processedVersion = this.removeConnectionsAndSampleDataFromFlowVersion(
             flowVersion,
             removeConnectionsName,
             removeSampleData,
         )
+
+        // Ensure trigger is never null and matches schema - fix after processing
+        // Validate and fix trigger structure to match FlowTrigger schema
+        if (isNil(processedVersion.trigger)) {
+            processedVersion.trigger = {
+                type: FlowTriggerType.EMPTY,
+                name: 'trigger',
+                displayName: 'Trigger',
+                valid: false,
+                settings: {},
+            }
+        } else {
+            // Validate trigger against schema - if it doesn't match, reconstruct it
+            const trigger = processedVersion.trigger
+            const isValid = triggerSchemaValidator.Check(trigger)
+            
+            if (!isValid || !trigger.type || !trigger.name || trigger.valid === undefined || !trigger.displayName) {
+                // Reconstruct trigger to match schema based on type
+                if (trigger.type === FlowTriggerType.PIECE && trigger.settings) {
+                    // Ensure PieceTrigger has all required fields
+                    const settings = trigger.settings as any
+                    processedVersion.trigger = {
+                        type: FlowTriggerType.PIECE,
+                        name: trigger.name || 'trigger',
+                        displayName: trigger.displayName || 'Trigger',
+                        valid: trigger.valid ?? false,
+                        settings: {
+                            pieceName: settings.pieceName || '',
+                            pieceVersion: settings.pieceVersion || 'latest',
+                            propertySettings: settings.propertySettings || {},
+                            input: settings.input || {},
+                            triggerName: settings.triggerName,
+                            sampleData: settings.sampleData,
+                            customLogoUrl: settings.customLogoUrl,
+                        },
+                        nextAction: trigger.nextAction,
+                    }
+                } else {
+                    // Default to EmptyTrigger
+                    processedVersion.trigger = {
+                        type: FlowTriggerType.EMPTY,
+                        name: trigger.name || 'trigger',
+                        displayName: trigger.displayName || 'Trigger',
+                        valid: trigger.valid ?? false,
+                        settings: trigger.settings || {},
+                        nextAction: trigger.nextAction,
+                    }
+                }
+            }
+        }
+
+        return processedVersion
     },
     async createEmptyVersion(
         flowId: FlowId,

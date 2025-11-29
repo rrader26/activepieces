@@ -1,5 +1,7 @@
 import { t } from 'i18next';
 import {
+  Database,
+  FileText,
   GitBranch,
   Link2,
   ListTodo,
@@ -97,6 +99,28 @@ export function ProjectDashboardSidebar() {
     isSubItem: false,
   };
 
+  const collectionsLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/collections'),
+    label: t('Collections'),
+    show: true,
+    icon: Database,
+    hasPermission: true, // Collections are available to all authenticated users
+    isSubItem: false,
+    isActive: (pathname) => pathname.includes('/collections'),
+  };
+
+  const pagesLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/pages'),
+    label: t('Pages'),
+    show: true,
+    icon: FileText,
+    hasPermission: true, // Pages are available to all authenticated users
+    isSubItem: false,
+    isActive: (pathname) => pathname.includes('/pages'),
+  };
+
   const todosLink: SidebarItemType = {
     type: 'link',
     to: authenticationSession.appendProjectRoutePrefix('/todos'),
@@ -116,7 +140,7 @@ export function ProjectDashboardSidebar() {
     show: true,
   };
 
-  const items = [flowsLink, tablesLink, todosLink, releasesLink, marketplaceLink].filter(
+  const items = [flowsLink, tablesLink, collectionsLink, pagesLink, todosLink, releasesLink, marketplaceLink].filter(
     permissionFilter,
   );
 
