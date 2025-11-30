@@ -4,10 +4,14 @@
  * Action buttons/controls panel.
  */
 
-import React from 'react'
+import React, { useState } from 'react'
 import { BlockInstance } from '../types'
 import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
+import { Plus, Loader2 } from 'lucide-react'
+import { pagesApi } from '../../lib/pages-api'
+import { authenticationSession } from '@/lib/authentication-session'
+import { resolvePayload } from '../../lib/payload-resolver'
+import { useToast } from '@/components/ui/use-toast'
 
 export interface ActionPanelBlockProps {
     block: BlockInstance
@@ -22,10 +26,52 @@ export function ActionPanelBlock({
 }: ActionPanelBlockProps): React.ReactElement {
     const actions = block.schema?.['x-component-props']?.actions || []
     const styles = block.schema?.['x-component-props']?.styles || {}
+    const flowId = block.schema?.['x-component-props']?.flowId
+    const flowPayloadConfig = block.schema?.['x-component-props']?.flowPayloadConfig
+    const [isExecuting, setIsExecuting] = useState(false)
+    const { toast } = useToast()
     
-    const handleActionClick = (action: any) => {
-        if (readonly && action.onClick) {
-            // In readonly mode, execute the action
+    const handleActionClick = async (action: any, index: number) => {
+        if (!readonly) return
+        
+        // If flow is configured, execute it
+        if (flowId) {
+            setIsExecuting(true)
+            try {
+                // Resolve payload using configured mappings or default
+                const payload = resolvePayload(flowPayloadConfig, {
+                    source: 'actionPanel',
+                    actionIndex: index,
+                    actionLabel: action.label || `Action ${index + 1}`,
+                    actionVariant: action.variant || 'default',
+                    actionOnClick: action.onClick || '',
+                    timestamp: new Date().toISOString(),
+                })
+                
+                await pagesApi.executeFlow({
+                    flowId,
+                    payload,
+                    async: true,
+                })
+                
+                toast({
+                    title: 'Flow triggered',
+                    description: 'Flow execution started successfully.',
+                })
+            } catch (error: any) {
+                toast({
+                    title: 'Error',
+                    description: error?.message || 'Failed to execute flow. Please try again.',
+                    variant: 'destructive',
+                })
+            } finally {
+                setIsExecuting(false)
+            }
+            return
+        }
+        
+        // If no flow, execute the original action behavior
+        if (action.onClick) {
             if (typeof action.onClick === 'string') {
                 // Could be a URL or action identifier
                 if (action.onClick.startsWith('http')) {
@@ -53,9 +99,11 @@ export function ActionPanelBlock({
                     <Button
                         key={index}
                         variant={action.variant || 'default'}
-                        onClick={() => handleActionClick(action)}
+                        onClick={() => handleActionClick(action, index)}
+                        disabled={isExecuting}
                         className="flex items-center gap-2"
                     >
+                        {isExecuting && <Loader2 className="w-4 h-4 animate-spin" />}
                         {action.icon && <span>{action.icon}</span>}
                         {action.label || `Action ${index + 1}`}
                     </Button>

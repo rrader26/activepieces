@@ -44,6 +44,10 @@ export const PlatformEntity = new EntitySchema<PlatformSchema>({
             type: JSONB_COLUMN_TYPE,    
             nullable: true,
         },
+        emailProvider: {
+            type: JSONB_COLUMN_TYPE,
+            nullable: true,
+        },
 
         cloudAuthEnabled: {
             type: Boolean,

@@ -29,6 +29,7 @@ export interface PageDefinition {
     isMaster?: boolean // Whether this is a master page with navigation
     navigationMenu?: NavigationMenuItem[] // Navigation menu items (for master pages)
     customDomain?: string // Custom domain for this page
+    requiresAuth?: boolean // Whether this page requires authentication (page users only, not platform admins)
     created: Date
     updated: Date
 }
@@ -108,6 +109,11 @@ export const PageDefinitionEntity = new EntitySchema<PageDefinition>({
         customDomain: {
             type: String,
             nullable: true,
+        },
+        requiresAuth: {
+            type: Boolean,
+            nullable: false,
+            default: false,
         },
         created: {
             name: 'created',

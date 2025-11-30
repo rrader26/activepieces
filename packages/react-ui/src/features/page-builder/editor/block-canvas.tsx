@@ -139,6 +139,9 @@ export interface BlockCanvasProps {
     onBlockUpdate?: (blockId: string, updates: Partial<BlockInstance>) => void
     readonly: boolean
     blockManager: IBlockManager
+    dndKitHandledDrop?: boolean
+    dndKitHandledDropRef?: React.MutableRefObject<boolean>
+    previewMode?: 'desktop' | 'tablet' | 'mobile' | 'custom'
 }
 
 export function BlockCanvas({
@@ -151,6 +154,9 @@ export function BlockCanvas({
     onBlockUpdate,
     readonly,
     blockManager,
+    dndKitHandledDrop = false,
+    dndKitHandledDropRef,
+    previewMode = 'desktop',
 }: BlockCanvasProps): React.ReactElement {
     // Make the canvas a droppable area using dnd-kit
     const { setNodeRef: setCanvasRef, isOver: isCanvasOver } = useDroppable({
@@ -174,33 +180,48 @@ export function BlockCanvas({
     }, [setCanvasRef])
     
     const handleDragOver = (e: React.DragEvent) => {
-        // Check if we're over a dnd-kit droppable (like layout columns)
-        // If so, don't handle the native drag event - let dnd-kit handle it
+        // Check if we're over a dnd-kit droppable (containers, canvas, etc.)
+        // If so, don't handle the native drag event - let dnd-kit handle it completely
         const target = e.target as HTMLElement
-        // Check for dnd-kit droppable elements (they have specific data attributes)
-        const isOverDndKitDroppable = target.closest('[data-rbd-droppable-id]') || 
+        
+        // Check for all dnd-kit droppable elements
+        const isOverDndKitDroppable = 
+            target.closest('[data-rbd-droppable-id]') || 
+            target.closest('[data-dnd-container]') ||
             target.closest('[id*="layout-"][id*="-column-"]') ||
-            // Check if the element or its parent has a droppable ID pattern
-            (target.id && target.id.includes('layout-') && target.id.includes('-column-'))
+            target.closest('[id*="protected-"]') ||
+            target.closest('[id*="collapse-"]') ||
+            target.closest('[id="canvas-drop-zone"]') ||
+            (target.id && (
+                (target.id.includes('layout-') && target.id.includes('-column-')) ||
+                target.id.includes('protected-') ||
+                target.id.includes('collapse-') ||
+                target.id === 'canvas-drop-zone'
+            )) ||
+            (target.getAttribute && target.getAttribute('data-dnd-container'))
         
         if (isOverDndKitDroppable) {
-            // Don't prevent default - let dnd-kit handle it
+            // Don't prevent default - let dnd-kit handle it completely
+            // Don't set isOver or dropIndex - dnd-kit handles visual feedback
             return
         }
         
+        // Only handle native drag over if NOT over any dnd-kit droppable
         e.preventDefault()
         e.stopPropagation()
         e.dataTransfer.dropEffect = 'copy'
         setIsOver(true)
         
         // Calculate drop index based on mouse position
+        // Only consider root blocks (not child blocks) for positioning
         const canvasElement = e.currentTarget as HTMLDivElement
         if (canvasElement) {
+            const rootBlocks = blocks.filter(block => !block.parentId)
             const rect = canvasElement.getBoundingClientRect()
             const y = e.clientY - rect.top
             const blockElements = canvasElement.querySelectorAll('[data-block-index]')
             
-            let insertIndex = blocks.length
+            let insertIndex = rootBlocks.length
             
             blockElements.forEach((el, idx) => {
                 const elRect = el.getBoundingClientRect()
@@ -224,28 +245,64 @@ export function BlockCanvas({
     }
     
     const handleDrop = (e: React.DragEvent) => {
-        // Check if we're over a dnd-kit droppable (like layout columns)
-        // If so, don't handle the native drop - let dnd-kit handle it
-        const target = e.target as HTMLElement
-        const isOverDndKitDroppable = target.closest('[data-rbd-droppable-id]') || 
-            target.closest('[id*="layout-"][id*="-column-"]') ||
-            (target.id && target.id.includes('layout-') && target.id.includes('-column-'))
+        // COMPLETELY DISABLE native drop when using dnd-kit
+        // dnd-kit handles all drops, so we should never process native drops
+        // This prevents duplicate blocks from being created
         
+        // Check if dnd-kit already handled the drop
+        if (dndKitHandledDropRef?.current || dndKitHandledDrop) {
+            setIsOver(false)
+            setDropIndex(null)
+            e.preventDefault()
+            e.stopPropagation()
+            return
+        }
+        
+        // Check if we're over ANY dnd-kit droppable (containers, canvas, etc.)
+        // If so, let dnd-kit handle it completely
+        const target = e.target as HTMLElement
+        
+        // Check for all container types and dnd-kit droppables
+        const isOverDndKitDroppable = 
+            target.closest('[data-rbd-droppable-id]') || 
+            target.closest('[data-dnd-container]') ||
+            target.closest('[id*="layout-"][id*="-column-"]') ||
+            target.closest('[id*="protected-"]') ||
+            target.closest('[id*="collapse-"]') ||
+            target.closest('[id="canvas-drop-zone"]') ||
+            (target.id && (
+                (target.id.includes('layout-') && target.id.includes('-column-')) ||
+                target.id.includes('protected-') ||
+                target.id.includes('collapse-') ||
+                target.id === 'canvas-drop-zone'
+            )) ||
+            (target.getAttribute && target.getAttribute('data-dnd-container'))
+        
+        // If over any dnd-kit droppable, let dnd-kit handle it
+        // Don't process native drop at all
         if (isOverDndKitDroppable) {
             setIsOver(false)
             setDropIndex(null)
-            return // Let dnd-kit handle it
+            e.preventDefault()
+            e.stopPropagation()
+            return
         }
         
+        // Only handle native drop as absolute fallback (should rarely/never happen)
+        // This is for backwards compatibility only
         e.preventDefault()
         e.stopPropagation()
         setIsOver(false)
         
         const blockType = e.dataTransfer.getData('blockType')
+        if (!blockType) {
+            return // No block type, nothing to do
+        }
+        
         const finalIndex = dropIndex ?? blocks.length
         setDropIndex(null)
         
-        if (blockType && onBlockAdd) {
+        if (onBlockAdd) {
             // Small delay to ensure state is updated
             setTimeout(() => {
                 onBlockAdd(blockType, finalIndex)
@@ -292,7 +349,8 @@ export function BlockCanvas({
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={`
-                p-8 max-w-5xl mx-auto min-h-full bg-background relative
+                ${previewMode === 'desktop' ? 'p-8 max-w-5xl mx-auto' : 'p-4 w-full'}
+                min-h-full bg-background relative
                 ${isOver || isCanvasOver ? 'bg-primary/5' : ''}
                 transition-all
             `}
@@ -308,11 +366,16 @@ export function BlockCanvas({
                 />
             )}
             
-            <SortableContext
-                items={blocks.map(b => b.id)}
-                strategy={verticalListSortingStrategy}
-            >
-                {blocks.map((block, index) => (
+            {/* Filter out child blocks - they should only be rendered inside their parent containers */}
+            {(() => {
+                const rootBlocks = blocks.filter(block => !block.parentId)
+                
+                return (
+                    <SortableContext
+                        items={rootBlocks.map(b => b.id)}
+                        strategy={verticalListSortingStrategy}
+                    >
+                        {rootBlocks.map((block, index) => (
                     <div key={block.id} data-block-index={index}>
                         <SortableBlockItem
                             block={block}
@@ -329,8 +392,10 @@ export function BlockCanvas({
                             onBlockUpdate={onBlockUpdate}
                         />
                     </div>
-                ))}
-            </SortableContext>
+                        ))}
+                    </SortableContext>
+                )
+            })()}
         </div>
     )
 }

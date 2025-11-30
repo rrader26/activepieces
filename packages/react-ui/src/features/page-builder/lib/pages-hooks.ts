@@ -5,7 +5,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { pagesApi, PageDefinition, PageSummary, CreatePageRequest, UpdatePageRequest } from './pages-api'
+import { pagesApi, PageDefinition, PageSummary, CreatePageRequest, UpdatePageRequest, GetFlowDataParams } from './pages-api'
 
 /**
  * Query keys for pages
@@ -17,6 +17,8 @@ export const pagesKeys = {
     details: () => [...pagesKeys.all, 'detail'] as const,
     detail: (id: string) => [...pagesKeys.details(), id] as const,
     published: () => [...pagesKeys.all, 'published'] as const,
+    flowData: () => [...pagesKeys.all, 'flowData'] as const,
+    flowDataList: (params?: GetFlowDataParams) => [...pagesKeys.flowData(), params] as const,
 }
 
 /**
@@ -124,6 +126,32 @@ export function useUnpublishPage() {
             queryClient.invalidateQueries({ queryKey: pagesKeys.lists() })
             queryClient.invalidateQueries({ queryKey: pagesKeys.detail(id) })
             queryClient.invalidateQueries({ queryKey: pagesKeys.published() })
+        },
+    })
+}
+
+/**
+ * Hook to get flow data for a page or flow
+ */
+export function useFlowData(params?: GetFlowDataParams, options?: { enabled?: boolean }) {
+    return useQuery({
+        queryKey: pagesKeys.flowDataList(params),
+        queryFn: () => pagesApi.getFlowData(params),
+        enabled: options?.enabled !== undefined ? options.enabled : true,
+        refetchInterval: 5000, // Refetch every 5 seconds to get new flow data
+    })
+}
+
+/**
+ * Hook to delete flow data
+ */
+export function useDeleteFlowData() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => pagesApi.deleteFlowData(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: pagesKeys.flowData() })
         },
     })
 }

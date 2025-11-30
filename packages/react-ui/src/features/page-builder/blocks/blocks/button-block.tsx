@@ -7,6 +7,9 @@
 import React, { useState } from 'react'
 import { BlockInstance } from '../types'
 import { Button } from '@/components/ui/button'
+import { pagesApi } from '@/features/page-builder/lib/pages-api'
+import { resolvePayload } from '@/features/page-builder/lib/payload-resolver'
+import { useToast } from '@/components/ui/use-toast'
 
 export interface ButtonBlockProps {
     block: BlockInstance
@@ -19,14 +22,16 @@ export function ButtonBlock({
     onUpdate,
     readonly = false 
 }: ButtonBlockProps): React.ReactElement {
+    const { toast } = useToast()
     const text = block.schema?.['x-component-props']?.text || 'Button'
     const href = block.schema?.['x-component-props']?.href || '#'
     const target = block.schema?.['x-component-props']?.target || '_self'
     const variant = block.schema?.['x-component-props']?.variant || 'default'
     const styles = block.schema?.['x-component-props']?.styles || {}
-    
+    const flowId = block.schema?.['x-component-props']?.flowId
     const [isEditing, setIsEditing] = useState(false)
     const [localText, setLocalText] = useState(text)
+    const [isExecuting, setIsExecuting] = useState(false)
     
     const handleBlur = () => {
         setIsEditing(false)
@@ -47,6 +52,43 @@ export function ButtonBlock({
         if (!readonly) {
             setIsEditing(true)
         }
+    }
+
+    const handleClick = async (e: React.MouseEvent) => {
+        // If flow is configured, execute it instead of following the link
+        const flowPayloadConfig = block.schema?.['x-component-props']?.flowPayloadConfig
+        if (flowId && readonly) {
+            e.preventDefault()
+            setIsExecuting(true)
+            try {
+                // Resolve payload using configured mappings or default
+                const payload = resolvePayload(flowPayloadConfig, {
+                    source: 'button',
+                    buttonId: block.id,
+                    buttonText: text,
+                    timestamp: new Date().toISOString(),
+                })
+                
+                await pagesApi.executeFlow({
+                    flowId,
+                    payload,
+                    async: true,
+                })
+                toast({
+                    title: 'Flow triggered',
+                    description: 'Flow execution started successfully.',
+                })
+            } catch (error: any) {
+                toast({
+                    title: 'Error',
+                    description: error?.message || 'Failed to execute flow. Please try again.',
+                    variant: 'destructive',
+                })
+            } finally {
+                setIsExecuting(false)
+            }
+        }
+        // If no flow, let the link behavior proceed normally
     }
     
     const buttonContent = isEditing && !readonly ? (
@@ -69,9 +111,18 @@ export function ButtonBlock({
     
     if (readonly) {
         return (
-            <a href={href} target={target} style={styles}>
-                <Button variant={variant as any} style={styles}>
-                    {localText}
+            <a 
+                href={flowId ? '#' : href} 
+                target={target} 
+                style={styles}
+                onClick={handleClick}
+            >
+                <Button 
+                    variant={variant as any} 
+                    style={styles}
+                    disabled={isExecuting}
+                >
+                    {isExecuting ? 'Executing...' : localText}
                 </Button>
             </a>
         )

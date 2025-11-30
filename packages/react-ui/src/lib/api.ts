@@ -28,6 +28,12 @@ const disallowedRoutes = [
   '/v1/authn/local/reset-password',
   '/v1/user-invitations/accept',
   '/v1/webhooks',
+  // Page user authentication routes
+  '/v1/pages/auth/register',
+  '/v1/pages/auth/sign-in',
+  '/v1/pages/auth/verify-email',
+  '/v1/pages/auth/resend-verification',
+  '/v1/pages/auth/me', // Get current page user
 ];
 //This is important to avoid redirecting to sign-in page when the user is deleted for embedding scenarios
 // Also ignore custom-branding route since it's called on app load and may fail when user is not authenticated
@@ -61,6 +67,7 @@ function request<TResponse>(
   const unAuthenticated = disallowedRoutes.some((route) =>
     resolvedUrl.replace(API_URL, '').startsWith(route),
   );
+  const isPageAuthRoute = resolvedUrl.replace(API_URL, '').startsWith('/v1/pages/auth/');
 
   return axios({
     url: resolvedUrl,
@@ -71,6 +78,7 @@ function request<TResponse>(
         unAuthenticated,
         isApWebsite,
         authenticationSession.getToken(),
+        isPageAuthRoute,
       ),
     },
   })
@@ -94,14 +102,36 @@ function getToken(
   unAuthenticated: boolean,
   isApWebsite: boolean,
   token: string | null,
+  isPageAuthRoute: boolean = false,
 ) {
+  // For page auth routes, always prioritize page user token
+  if (isPageAuthRoute) {
+    const pageUserToken = localStorage.getItem('page_user_token')
+    if (pageUserToken) {
+      return `Bearer ${pageUserToken}`
+    }
+    return undefined
+  }
+
   if (unAuthenticated || !isApWebsite) {
-    return undefined;
+    // For page user routes, check for page user token
+    if (isApWebsite) {
+      const pageUserToken = localStorage.getItem('page_user_token')
+      if (pageUserToken) {
+        return `Bearer ${pageUserToken}`
+      }
+    }
+    return undefined
   }
   if (isNil(token)) {
-    return undefined;
+    // Fallback to page user token if platform token is not available
+    const pageUserToken = localStorage.getItem('page_user_token')
+    if (pageUserToken) {
+      return `Bearer ${pageUserToken}`
+    }
+    return undefined
   }
-  return `Bearer ${token}`;
+  return `Bearer ${token}`
 }
 
 export type HttpError = AxiosError<unknown, AxiosResponse<unknown>>;

@@ -7,6 +7,7 @@
 import React, { useState, useMemo } from 'react'
 import { BlockInstance } from '../types'
 import { useCollection, useCollectionRecords, useDeleteRecord } from '@/features/collections/lib/collections-hooks'
+import { useFlowData } from '../../lib/pages-hooks'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { 
@@ -49,7 +50,9 @@ export function EnhancedTableBlock({
     readonly = false 
 }: EnhancedTableBlockProps): React.ReactElement {
     const { toast } = useToast()
+    const dataSource = block.schema?.['x-component-props']?.dataSource || 'collection' // 'collection' or 'flow'
     const collectionName = block.schema?.['x-component-props']?.collectionName || ''
+    const flowId = block.schema?.['x-component-props']?.flowId || ''
     const selectedColumns = block.schema?.['x-component-props']?.selectedColumns || []
     const columnOrder = block.schema?.['x-component-props']?.columnOrder || selectedColumns
     const detailsPageId = block.schema?.['x-component-props']?.detailsPageId || ''
@@ -58,9 +61,21 @@ export function EnhancedTableBlock({
     const enableEdit = block.schema?.['x-component-props']?.enableEdit !== false
     const enableDelete = block.schema?.['x-component-props']?.enableDelete !== false
     
-    const { data: collection, isLoading: collectionLoading } = useCollection(collectionName)
-    const { data: recordsData, isLoading: recordsLoading } = useCollectionRecords(collectionName)
+    // Collection data source
+    const { data: collection, isLoading: collectionLoading } = useCollection(
+        dataSource === 'collection' ? collectionName : ''
+    )
+    const { data: recordsData, isLoading: recordsLoading } = useCollectionRecords(
+        dataSource === 'collection' ? collectionName : '',
+        { enabled: dataSource === 'collection' && !!collectionName }
+    )
     const deleteRecord = useDeleteRecord(collectionName)
+    
+    // Flow data source
+    const { data: flowDataResponse, isLoading: flowDataLoading } = useFlowData(
+        dataSource === 'flow' ? { flowId, limit: 100 } : undefined,
+        { enabled: dataSource === 'flow' && !!flowId }
+    )
     
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set())
@@ -72,7 +87,22 @@ export function EnhancedTableBlock({
     const navigate = useNavigate()
     const { data: detailsPage } = usePage(detailsPageId || '', { enabled: !!detailsPageId && openMode === 'modal' })
     
-    const records = recordsData?.records || []
+    // Transform flow data into records format
+    const flowRecords = useMemo(() => {
+        if (dataSource !== 'flow' || !flowDataResponse?.data) return []
+        
+        return flowDataResponse.data.map((flowDataItem) => ({
+            id: flowDataItem.id,
+            flowRunId: flowDataItem.flowRunId,
+            ...flowDataItem.data, // Spread the flow output data
+            _metadata: flowDataItem.metadata, // Store metadata separately
+            _createdAt: flowDataItem.createdAt,
+        }))
+    }, [dataSource, flowDataResponse])
+    
+    // Get records based on data source
+    const records = dataSource === 'flow' ? flowRecords : (recordsData?.records || [])
+    const isLoading = dataSource === 'flow' ? flowDataLoading : recordsLoading
     
     // Generate sample data for design mode when no real data exists
     const sampleData = useMemo(() => {

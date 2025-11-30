@@ -1,18 +1,16 @@
-import { readFile } from 'node:fs/promises'
 import { AppSystemProp } from '@activepieces/server-shared'
-import { ActivepiecesError, ApEdition, ApEnvironment, ErrorCode, isNil, Platform, SMTPInformation } from '@activepieces/shared'
+import { ActivepiecesError, ApEnvironment, ErrorCode, EmailProviderType, isNil, Platform, SMTPInformation } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import Mustache from 'mustache'
 import nodemailer, { Transporter } from 'nodemailer'
-import { defaultTheme } from '../../../../flags/theme'
 import { system } from '../../../../helper/system/system'
 import { platformService } from '../../../../platform/platform.service'
-import { EmailSender, EmailTemplateData } from './email-sender'
+import { EmailSender } from './email-sender'
+import { renderEmailBody, getEmailSubject, getSenderInfo } from './email-sender-common'
 
 
 
 type SMTPEmailSender = EmailSender & {
-    isSmtpConfigured: (platform: Platform | null) => boolean
+    isSmtpConfigured: (platform: Platform | null, smtpConfig?: SMTPInformation | null) => boolean
     validateOrThrow: (smtp: SMTPInformation) => Promise<void>
 }
 
@@ -36,13 +34,16 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
                 })
             }
         },
-        async send({ emails, platformId, templateData }) {
-            const platform = await getPlatform(platformId)
+        async send({ emails, platformId, templateData, platform: platformParam }) {
+            const platform = platformParam || await getPlatform(platformId)
             const emailSubject = getEmailSubject(templateData.name, templateData.vars)
-            const senderName = platform?.smtp?.senderName ?? system.get(AppSystemProp.SMTP_SENDER_NAME)
-            const senderEmail = platform?.smtp?.senderEmail ?? system.get(AppSystemProp.SMTP_SENDER_EMAIL)
 
-            if (!smtpEmailSender(log).isSmtpConfigured(platform)) {
+            // Check if SMTP is configured (either via emailProvider or legacy smtp field)
+            const smtpConfig = platform?.emailProvider?.type === EmailProviderType.SMTP 
+                ? platform.emailProvider.config as SMTPInformation
+                : platform?.smtp
+
+            if (!smtpEmailSender(log).isSmtpConfigured(platform, smtpConfig)) {
                 log.error(`SMTP isn't configured for sending the email ${emailSubject}`)
                 return
             }
@@ -52,7 +53,11 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
                 templateData,
             })
 
-            const smtpClient = initSmtpClient(platform?.smtp)
+            const { senderName, senderEmail } = smtpConfig 
+                ? { senderName: smtpConfig.senderName, senderEmail: smtpConfig.senderEmail }
+                : getSenderInfo(platform)
+
+            const smtpClient = initSmtpClient(smtpConfig)
 
             await smtpClient.sendMail({
                 from: `${senderName} <${senderEmail}>`,
@@ -61,12 +66,26 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
                 html: emailBody,
             })
         },
-        isSmtpConfigured(platform: Platform | null): boolean {
+        isSmtpConfigured(platform: Platform | null, smtpConfig?: SMTPInformation | null): boolean {
             const isConfigured = (host: string | undefined, port: string | undefined, user: string | undefined, password: string | undefined): boolean => {
                 return !isNil(host) && !isNil(port) && !isNil(user) && !isNil(password)
             }
 
+            // Check provided config first
+            if (smtpConfig) {
+                return isConfigured(smtpConfig.host, smtpConfig.port?.toString(), smtpConfig.user, smtpConfig.password)
+            }
+
+            // Check platform emailProvider
+            if (platform?.emailProvider?.type === EmailProviderType.SMTP) {
+                const config = platform.emailProvider.config as SMTPInformation
+                return isConfigured(config.host, config.port?.toString(), config.user, config.password)
+            }
+
+            // Check legacy platform.smtp
             const isPlatformSmtpConfigured = !isNil(platform) && !isNil(platform.smtp) && isConfigured(platform.smtp.host, platform?.smtp?.port?.toString(), platform.smtp.user, platform.smtp.password)
+            
+            // Check system environment variables
             const isSmtpSystemConfigured = isConfigured(system.get(AppSystemProp.SMTP_HOST), system.get(AppSystemProp.SMTP_PORT), system.get(AppSystemProp.SMTP_USERNAME), system.get(AppSystemProp.SMTP_PASSWORD))
 
             return isPlatformSmtpConfigured || isSmtpSystemConfigured
@@ -76,40 +95,6 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
 
 const getPlatform = async (platformId: string | undefined): Promise<Platform | null> => {
     return platformId ? platformService.getOne(platformId) : null
-}
-
-const renderEmailBody = async ({ platform, templateData }: RenderEmailBodyArgs): Promise<string> => {
-    const templatePath = `packages/server/api/src/assets/emails/${templateData.name}.html`
-    const footerPath = 'packages/server/api/src/assets/emails/footer.html'
-    const template = await readFile(templatePath, 'utf-8')
-    const footer = await readFile(footerPath, 'utf-8')
-    const edition = system.getEdition()
-    const primaryColor = platform?.primaryColor ?? defaultTheme.colors.primary.default
-    const fullLogoUrl = platform?.fullLogoUrl ?? defaultTheme.logos.fullLogoUrl
-    const platformName = platform?.name ?? defaultTheme.websiteName
-
-    return Mustache.render(template, {
-        ...templateData.vars,
-        primaryColor,
-        fullLogoUrl,
-        platformName,
-        checkIssuesEnabled() {
-            return templateData.name === 'issue-created' && templateData.vars.isIssue === 'true'
-        },
-        renderIssues() {
-            if (templateData.name === 'issues-summary') {
-                return JSON.parse(templateData.vars.issues)
-            }
-        },
-        footerContent() {
-            return edition === ApEdition.CLOUD ? `   Activepieces, Inc. 398 11th Street,
-                    2nd floor, San Francisco, CA 94103` : `${platform?.name} Team.`
-        },
-    },
-    {
-        footer,
-    },
-    )
 }
 
 const initSmtpClient = (smtp: SMTPInformation | undefined | null): Transporter => {
@@ -125,20 +110,3 @@ const initSmtpClient = (smtp: SMTPInformation | undefined | null): Transporter =
     })
 }
 
-const getEmailSubject = (templateName: EmailTemplateData['name'], vars: Record<string, string>): string => {
-    const templateToSubject: Record<EmailTemplateData['name'], string> = {
-        'invitation-email': 'You have been invited to a team',
-        'verify-email': 'Verify your email address',
-        'reset-password': 'Reset your password',
-        'issue-created': `[ACTION REQUIRED] New issue in ${vars.flowName}`,
-        'issues-summary': `Your issues summary for ${vars.projectName}`,
-        'trigger-failure': `[ACTION REQUIRED] ${vars.flowName} trigger is failing`,
-    }
-
-    return templateToSubject[templateName]
-}
-
-type RenderEmailBodyArgs = {
-    platform: Platform | null
-    templateData: EmailTemplateData
-}

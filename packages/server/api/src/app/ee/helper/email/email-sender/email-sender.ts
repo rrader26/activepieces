@@ -1,24 +1,53 @@
 import { AppSystemProp } from '@activepieces/server-shared'
-import { ApEnvironment } from '@activepieces/shared'
+import { ApEnvironment, EmailProviderType, Platform } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { system } from '../../../../helper/system/system'
+import { platformService } from '../../../../platform/platform.service'
 import { logEmailSender } from './log-email-sender'
 import { smtpEmailSender } from './smtp-email-sender'
+import { mailgunEmailSender } from './mailgun-email-sender'
 
 export type EmailSender = {
     send: (args: SendArgs) => Promise<void>
 }
 
-const getEmailSenderInstance = (log: FastifyBaseLogger): EmailSender => {
+const getEmailSenderInstance = async (log: FastifyBaseLogger, platformId?: string): Promise<EmailSender> => {
     const env = system.get(AppSystemProp.ENVIRONMENT)
 
-    if (env === ApEnvironment.PRODUCTION) {
+    // Get platform to determine email provider
+    const platform = platformId ? await platformService.getOne(platformId) : null
+
+    // Determine which email provider to use
+    if (platform?.emailProvider) {
+        switch (platform.emailProvider.type) {
+            case EmailProviderType.MAILGUN:
+                return mailgunEmailSender(log)
+            case EmailProviderType.SMTP:
+            default:
+                return smtpEmailSender(log)
+        }
+    }
+
+    // Check for legacy SMTP configuration
+    if (platform?.smtp) {
         return smtpEmailSender(log)
     }
 
-    return logEmailSender(log)
+    // In non-production with no email provider configured, use log sender
+    if (env !== ApEnvironment.PRODUCTION) {
+        return logEmailSender(log)
+    }
+
+    // Fallback to SMTP (legacy support)
+    return smtpEmailSender(log)
 }
-export const emailSender = (log: FastifyBaseLogger) => getEmailSenderInstance(log)
+
+export const emailSender = (log: FastifyBaseLogger) => ({
+    send: async (args: SendArgs) => {
+        const sender = await getEmailSenderInstance(log, args.platformId)
+        await sender.send(args)
+    },
+})
 
 type BaseEmailTemplateData<Name extends string, Vars extends Record<string, string>> = {
     name: Name
@@ -70,4 +99,5 @@ type SendArgs = {
     emails: string[]
     platformId: string | undefined
     templateData: EmailTemplateData
+    platform?: Platform | null
 }

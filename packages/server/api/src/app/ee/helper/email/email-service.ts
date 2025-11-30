@@ -28,6 +28,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
         })
         const { email, platformId } = userInvitation
         const { name: projectOrPlatformName, role } = await getEntityNameForInvitation(userInvitation)
+        const platform = platformId ? await platformService.getOne(platformId) : null
         await emailSender(log).send({
             emails: [email],
             platformId,
@@ -39,6 +40,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
                     role,
                 },
             },
+            platform,
         })
     },
 
@@ -68,6 +70,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
             return
         }
 
+        const platform = platformId ? await platformService.getOne(platformId) : null
         await emailSender(log).send({
             emails,
             platformId,
@@ -80,6 +83,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
                     issueUrl: issueOrRunsPath,
                 },
             },
+            platform,
         })
     },
 
@@ -124,10 +128,12 @@ export const emailService = (log: FastifyBaseLogger) => ({
             },
         }
 
+        const platform = platformId ? await platformService.getOne(platformId) : null
         await emailSender(log).send({
             emails: [userIdentity.email],
             platformId: platformId ?? undefined,
             templateData: otpToTemplate[type],
+            platform,
         })
     },
 
@@ -159,6 +165,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
             lastOccurrence: dayjs(issue.lastOccurrence).format('MMM D, h:mm a'),
         }))
 
+        const platform = await platformService.getOne(job.platformId)
         await emailSender(log).send({
             emails,
             platformId: job.platformId,
@@ -171,6 +178,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
                     issues: JSON.stringify(issuesWithFormattedDate),
                 },
             },
+            platform,
         })
     },
 
@@ -183,6 +191,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
             return
         }
 
+        const platform = await platformService.getOne(project.platformId)
         await emailSender(log).send({
             emails,
             platformId: project.platformId,
@@ -193,6 +202,7 @@ export const emailService = (log: FastifyBaseLogger) => ({
                     projectName: project.displayName,
                 },
             },
+            platform,
         })
     },
 

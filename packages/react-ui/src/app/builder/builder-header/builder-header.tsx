@@ -1,7 +1,7 @@
 import { QuestionMarkCircledIcon } from '@radix-ui/react-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ChevronDown, History, Logs } from 'lucide-react';
+import { ChevronDown, ChevronLeft, History, Home, Logs } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   createSearchParams,
@@ -31,7 +31,7 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { useNewWindow } from '@/lib/navigation-utils';
-import { NEW_FLOW_QUERY_PARAM } from '@/lib/utils';
+import { determineDefaultRoute, NEW_FLOW_QUERY_PARAM } from '@/lib/utils';
 import {
   ApFlagId,
   FlowOperationType,
@@ -57,9 +57,8 @@ export const BuilderHeader = () => {
     () => location.pathname.includes('/runs'),
     [location.pathname],
   );
-  const hasPermissionToReadRuns = useAuthorization().checkAccess(
-    Permission.READ_FLOW,
-  );
+  const { checkAccess } = useAuthorization();
+  const hasPermissionToReadRuns = checkAccess(Permission.READ_FLOW);
   const [
     flow,
     flowVersion,
@@ -75,6 +74,7 @@ export const BuilderHeader = () => {
   ]);
 
   const { embedState } = useEmbedding();
+  const defaultRoute = determineDefaultRoute(checkAccess);
 
   const { data: folderData } = foldersHooks.useFolder(
     flow.folderId ?? UncategorizedFolderId,
@@ -95,6 +95,32 @@ export const BuilderHeader = () => {
         <div className="flex items-center gap-2">
           {!embedState.isEmbedded && <ApSidebarToggle />}
           {embedState.isEmbedded && <HomeButton />}
+          {!embedState.isEmbedded && !embedState.disableNavigationInBuilder && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() =>
+                      navigate({
+                        pathname: authenticationSession.appendProjectRoutePrefix('/flows'),
+                        search: createSearchParams({
+                          folderId: folderData?.id ?? UncategorizedFolderId,
+                        }).toString(),
+                      })
+                    }
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t('Back to Flows')}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
           <div className="flex gap-2 items-center">
             {!embedState.hideFolders &&
               !embedState.disableNavigationInBuilder && (

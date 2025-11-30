@@ -130,7 +130,8 @@ export const Platform = Type.Object({
     * @deprecated Use projects filter instead.
     */
     filteredPieceBehavior: Type.Enum(FilteredPieceBehavior),
-    smtp: Nullable(SMTPInformation),
+    smtp: Nullable(SMTPInformation), // @deprecated Use emailProvider instead
+    emailProvider: Nullable(Type.Any()), // EmailProviderConfig - using Type.Any() to avoid circular dependency with email-provider.model.ts
     cloudAuthEnabled: Type.Boolean(),
     enforceAllowedAuthDomains: Type.Boolean(),
     allowedAuthDomains: Type.Array(Type.String()),
@@ -143,6 +144,7 @@ export type Platform = Static<typeof Platform>
 export const PlatformWithoutSensitiveData = Type.Composite([Type.Object({
     federatedAuthProviders: Nullable(FederatedAuthnProviderConfigWithoutSensitiveData),
     smtp: Nullable(Type.Object({})),
+    emailProvider: Type.Optional(Type.Union([Type.Any(), Type.Null()])), // Email provider config - using Type.Any() to allow full config (API keys are handled separately)
     plan: PlatformPlanLimits,
     usage: Type.Optional(PlatformUsage),
 }), Type.Pick(Platform, [

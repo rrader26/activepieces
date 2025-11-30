@@ -123,16 +123,19 @@ export function registerDefaultBlocks(): void {
         canHaveChildren: true,
     })
 
-    // Markdown Block
+    // Markdown Block / Custom Code Block
     blockManager.registerBlock({
         type: 'MarkdownBlock',
-        title: 'Markdown',
-        description: 'Display markdown content',
+        title: 'Markdown / Custom Code',
+        description: 'Display markdown content or execute custom HTML/JavaScript code securely',
         category: 'custom',
         defaultSchema: {
             'x-component': 'MarkdownBlock',
             'x-component-props': {
+                mode: 'markdown', // 'markdown' or 'code'
                 content: '',
+                html: '',
+                javascript: '',
                 styles: {},
             },
         },
@@ -373,6 +376,55 @@ export function registerDefaultBlocks(): void {
                 masterPageId: '',
                 orientation: 'horizontal',
                 styles: {},
+            },
+        },
+        canHaveChildren: false,
+    })
+
+    // Protected Block - Container that protects child blocks with authentication
+    blockManager.registerBlock({
+        type: 'ProtectedBlock',
+        title: 'Protected Content',
+        description: 'Protect blocks with authentication. Shows login/register automatically if not authenticated.',
+        category: 'layout',
+        defaultSchema: {
+            'x-component': 'ProtectedBlock',
+            'x-component-props': {
+                mode: 'both', // 'login', 'register', or 'both'
+                showRegisterLink: true,
+                showLoginLink: true,
+            },
+        },
+        canHaveChildren: true,
+    })
+
+    // Page Login Block (kept for backward compatibility and standalone use)
+    blockManager.registerBlock({
+        type: 'PageLoginBlock',
+        title: 'Login Form',
+        description: 'Display login form for page users',
+        category: 'form',
+        defaultSchema: {
+            'x-component': 'PageLoginBlock',
+            'x-component-props': {
+                mode: 'login', // 'login', 'register', or 'both'
+                showRegisterLink: true,
+                showLoginLink: true,
+            },
+        },
+        canHaveChildren: false,
+    })
+
+    // Page Register Block (kept for backward compatibility and standalone use)
+    blockManager.registerBlock({
+        type: 'PageRegisterBlock',
+        title: 'Register Form',
+        description: 'Display registration form for page users',
+        category: 'form',
+        defaultSchema: {
+            'x-component': 'PageRegisterBlock',
+            'x-component-props': {
+                showLoginLink: true,
             },
         },
         canHaveChildren: false,

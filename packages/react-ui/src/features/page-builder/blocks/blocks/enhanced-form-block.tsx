@@ -14,6 +14,8 @@ import { useCreateRecord } from '@/features/collections/lib/collections-hooks'
 import { useToast } from '@/components/ui/use-toast'
 import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
+import { pagesApi } from '@/features/page-builder/lib/pages-api'
+import { resolvePayload } from '@/features/page-builder/lib/payload-resolver'
 
 export interface EnhancedFormBlockProps {
     block: BlockInstance
@@ -316,11 +318,103 @@ export function EnhancedFormBlock({
 
         setIsSubmitting(true)
         try {
-            await createRecord.mutateAsync(formData)
-            toast({
-                title: 'Success',
-                description: 'Form submitted successfully!',
-            })
+            // Create the record first
+            const createdRecord = await createRecord.mutateAsync(formData)
+            
+            // Execute flow if configured
+            const flowId = block.schema?.['x-component-props']?.flowId
+            const flowPayloadConfig = block.schema?.['x-component-props']?.flowPayloadConfig
+            
+            if (flowId) {
+                try {
+                    // Resolve payload using configured mappings or default
+                    const payload = resolvePayload(flowPayloadConfig, {
+                        formData,
+                        record: createdRecord,
+                        recordId: createdRecord?.id,
+                        collection: block.schema?.['x-component-props']?.collectionName,
+                    })
+                    
+                    console.log('Executing flow:', { 
+                        flowId, 
+                        payload,
+                        flowPayloadConfig,
+                        formData,
+                        createdRecord 
+                    })
+                    
+                    const flowResponse = await pagesApi.executeFlow({
+                        flowId,
+                        payload,
+                        async: true, // Execute asynchronously
+                    })
+                    
+                    console.log('Flow execution response:', flowResponse)
+                    
+                    // Check if response indicates success
+                    if (flowResponse && flowResponse.success !== false) {
+                        toast({
+                            title: 'Success',
+                            description: `Form submitted and flow triggered successfully! Flow Run ID: ${flowResponse.flowRunId || 'N/A'}`,
+                        })
+                    } else {
+                        const errorMsg = flowResponse?.error || 'Flow execution failed'
+                        console.error('Flow execution returned error:', errorMsg)
+                        toast({
+                            title: 'Form submitted',
+                            description: `Record created, but flow execution failed: ${errorMsg}. Please check that the flow is enabled.`,
+                            variant: 'destructive',
+                        })
+                    }
+                } catch (flowError: any) {
+                    // Log flow execution error with full details
+                    const errorMessage = flowError?.response?.data?.error || 
+                                        flowError?.message || 
+                                        flowError?.response?.data?.message ||
+                                        'Unknown error'
+                    
+                    const responseData = flowError?.response?.data
+                    
+                    console.error('Flow execution error:', {
+                        error: flowError,
+                        flowId,
+                        errorMessage,
+                        status: flowError?.response?.status,
+                        statusText: flowError?.response?.statusText,
+                        responseData: responseData,
+                        requestPayload: {
+                            flowId,
+                            payload: resolvePayload(flowPayloadConfig, {
+                                formData,
+                                record: createdRecord,
+                                recordId: createdRecord?.id,
+                                collection: block.schema?.['x-component-props']?.collectionName,
+                            }),
+                        },
+                    })
+                    
+                    // Show detailed error message
+                    let userFriendlyMessage = errorMessage
+                    if (errorMessage.includes('Project ID is required')) {
+                        userFriendlyMessage = 'Authentication error: Please ensure you are logged in and have a project selected.'
+                    } else if (errorMessage.includes('Flow not found')) {
+                        userFriendlyMessage = 'Flow not found. Please check that the flow ID is correct and the flow exists in your project.'
+                    } else if (errorMessage.includes('Flow is not enabled')) {
+                        userFriendlyMessage = 'Flow is not enabled. Please enable the flow in the flows list before using it in forms.'
+                    }
+                    
+                    toast({
+                        title: 'Form submitted',
+                        description: `Record created, but flow execution failed: ${userFriendlyMessage}`,
+                        variant: 'destructive',
+                    })
+                }
+            } else {
+                toast({
+                    title: 'Success',
+                    description: 'Form submitted successfully!',
+                })
+            }
             // Reset form
             setFormData({})
         } catch (error: any) {
@@ -381,24 +475,23 @@ export function EnhancedFormBlock({
                     value={formValue}
                     onChange={handleFormChange}
                 />
-                {!readonly && (
-                    <div className="mt-6 flex justify-end">
-                        <Button
-                            type="submit"
-                            disabled={isSubmitting}
-                            size="lg"
-                        >
-                            {isSubmitting ? (
-                                <>
-                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                    Submitting...
-                                </>
-                            ) : (
-                                block.schema?.['x-component-props']?.submitLabel || 'Submit'
-                            )}
-                        </Button>
-                    </div>
-                )}
+                {/* Always show submit button - forms need submit buttons to be functional */}
+                <div className="mt-6 flex justify-end">
+                    <Button
+                        type="submit"
+                        disabled={isSubmitting || !collectionName}
+                        size="lg"
+                    >
+                        {isSubmitting ? (
+                            <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Submitting...
+                            </>
+                        ) : (
+                            block.schema?.['x-component-props']?.submitLabel || 'Submit'
+                        )}
+                    </Button>
+                </div>
             </form>
         </div>
     )

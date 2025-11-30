@@ -6,13 +6,17 @@
  * Supports field selection and custom display formats.
  */
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BlockInstance } from '../types'
 import { useCollection, useCollectionRecord, useCollectionRecords } from '@/features/collections/lib/collections-hooks'
 import { Loader2, Phone, Mail, DollarSign, Calendar, Clock, Link as LinkIcon } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/use-toast'
+import { pagesApi } from '@/features/page-builder/lib/pages-api'
+import { resolvePayload } from '@/features/page-builder/lib/payload-resolver'
 import type { FieldDisplayConfig, FieldLayoutItem } from '../../editor/details-field-selector'
 
 /**
@@ -65,8 +69,11 @@ export function EnhancedDetailsBlock({
     readonly = false,
     sampleRecord
 }: EnhancedDetailsBlockProps): React.ReactElement {
+    const { toast } = useToast()
     const [searchParams] = useSearchParams()
     const collectionName = block.schema?.['x-component-props']?.collectionName || ''
+    const flowId = block.schema?.['x-component-props']?.flowId
+    const [isExecuting, setIsExecuting] = useState(false)
     // Get recordId from block props first, then fall back to URL query parameter
     // But skip if we have a sampleRecord (preview mode)
     const recordIdFromProps = sampleRecord ? '' : (block.schema?.['x-component-props']?.recordId || '')
@@ -515,6 +522,51 @@ export function EnhancedDetailsBlock({
                                     </div>
                                 )
                             })}
+                        </div>
+                    )}
+                    
+                    {/* Action Buttons - Execute Flow on Submit */}
+                    {readonly && flowId && displayRecord && (
+                        <div className="mt-6 pt-6 border-t flex gap-2">
+                            <Button
+                                onClick={async () => {
+                                    setIsExecuting(true)
+                                    try {
+                                        const flowPayloadConfig = block.schema?.['x-component-props']?.flowPayloadConfig
+                                        
+                                        // Resolve payload using configured mappings or default
+                                        const payload = resolvePayload(flowPayloadConfig, {
+                                            source: 'details',
+                                            action: 'submit',
+                                            record: displayRecord,
+                                            recordId: displayRecord.id,
+                                            collection: collectionName,
+                                        })
+                                        
+                                        await pagesApi.executeFlow({
+                                            flowId,
+                                            payload,
+                                            async: true,
+                                        })
+                                        toast({
+                                            title: 'Flow triggered',
+                                            description: 'Flow execution started successfully.',
+                                        })
+                                    } catch (error: any) {
+                                        toast({
+                                            title: 'Error',
+                                            description: error?.message || 'Failed to execute flow. Please try again.',
+                                            variant: 'destructive',
+                                        })
+                                    } finally {
+                                        setIsExecuting(false)
+                                    }
+                                }}
+                                disabled={isExecuting}
+                                className="flex-1"
+                            >
+                                {isExecuting ? 'Executing...' : 'Submit'}
+                            </Button>
                         </div>
                     )}
                 </CardContent>

@@ -5,24 +5,15 @@ import {
   GitBranch,
   Link2,
   ListTodo,
-  MoreHorizontal,
   Package,
   Puzzle,
   Store,
   Table2,
   Workflow,
 } from 'lucide-react';
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
 import { useEmbedding } from '@/components/embed-provider';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Sidebar,
   SidebarContent,
@@ -53,9 +44,6 @@ export function ProjectDashboardSidebar() {
   const { project } = projectHooks.useCurrentProject();
   const { checkAccess } = useAuthorization();
   const { embedState } = useEmbedding();
-  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const navigate = useNavigate();
-  const location = useLocation();
 
   const permissionFilter = (link: SidebarGeneralItemType) => {
     if (link.type === 'link') {
@@ -124,7 +112,7 @@ export function ProjectDashboardSidebar() {
   const todosLink: SidebarItemType = {
     type: 'link',
     to: authenticationSession.appendProjectRoutePrefix('/todos'),
-    label: t('Todos'),
+    label: t('My Approvals'),
     show: platform.plan.todosEnabled || !embedState.isEmbedded,
     icon: ListTodo,
     hasPermission: checkAccess(Permission.READ_TODOS),
@@ -140,7 +128,8 @@ export function ProjectDashboardSidebar() {
     show: true,
   };
 
-  const items = [flowsLink, tablesLink, collectionsLink, pagesLink, todosLink, releasesLink, marketplaceLink].filter(
+  // Marketplace at top, then other items
+  const items = [marketplaceLink, flowsLink, tablesLink, collectionsLink, pagesLink, todosLink, releasesLink].filter(
     permissionFilter,
   );
 
@@ -163,24 +152,24 @@ export function ProjectDashboardSidebar() {
       icon: McpSvg,
       isSubItem: false,
     },
-  ];
-
-  const moreItems = [
+    // Items previously in "More" dropdown - now shown directly
     {
       type: 'link',
       to: authenticationSession.appendProjectRoutePrefix('/settings/pieces'),
       label: t('Pieces'),
       icon: Puzzle,
       show: true,
+      hasPermission: true,
+      isSubItem: false,
     },
     {
-      to: authenticationSession.appendProjectRoutePrefix(
-        '/settings/environments',
-      ),
+      type: 'link',
+      to: authenticationSession.appendProjectRoutePrefix('/settings/environments'),
       label: t('Environments'),
       icon: GitBranch,
-      type: 'link',
       show: checkAccess(Permission.READ_PROJECT_RELEASE),
+      hasPermission: checkAccess(Permission.READ_PROJECT_RELEASE),
+      isSubItem: false,
     },
   ];
 
@@ -205,57 +194,11 @@ export function ProjectDashboardSidebar() {
             <SidebarGroupLabel>{t('Other')}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {otherItems.map((item) => (
-                  <ApSidebarItem key={item.label} {...item} />
-                ))}
-                {!embedState.isEmbedded && (
-                  <SidebarMenuItem>
-                    <DropdownMenu
-                      open={isMoreMenuOpen}
-                      onOpenChange={setIsMoreMenuOpen}
-                    >
-                      <DropdownMenuTrigger asChild>
-                        <div>
-                          <SidebarMenuButton className="px-2 py-5">
-                            <MoreHorizontal className="size-5" />
-                            <span className="grow">{t('More')}</span>
-                          </SidebarMenuButton>
-                        </div>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="center"
-                        side="bottom"
-                        className="w-64"
-                      >
-                        {moreItems
-                          .filter((item) => item.show)
-                          .map((item) => {
-                            const isActive = location.pathname.includes(
-                              item.to,
-                            );
-
-                            return (
-                              <DropdownMenuItem
-                                key={item.to}
-                                onClick={() => {
-                                  navigate(item.to);
-                                }}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <item.icon
-                                    className={cn('size-4', {
-                                      'text-primary': isActive,
-                                    })}
-                                  />
-                                  <span>{item.label}</span>
-                                </div>
-                              </DropdownMenuItem>
-                            );
-                          })}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </SidebarMenuItem>
-                )}
+                {otherItems
+                  .filter(permissionFilter)
+                  .map((item) => (
+                    <ApSidebarItem key={item.label} {...item} />
+                  ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

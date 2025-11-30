@@ -24,6 +24,10 @@ import { FormFieldSelector } from './form-field-selector'
 import { TableColumnSelector } from './table-column-selector'
 import { DetailsFieldSelector } from './details-field-selector'
 import { DetailsPagePreview } from './details-page-preview'
+import { FlowSelector } from './flow-selector'
+import { FlowPayloadConfig, type PayloadMapping } from './flow-payload-config'
+import { CodeEditorField } from './code-editor-field'
+import { Switch } from '@/components/ui/switch'
 
 export interface EnhancedBlockPropertiesPanelProps {
     block: BlockInstance
@@ -92,7 +96,6 @@ export function EnhancedBlockPropertiesPanel({
                     <h3 className="text-sm font-semibold">General</h3>
                     
                     {(block.type === 'FormBlock' || block.type === 'EnhancedFormBlock' || 
-                      block.type === 'TableBlock' || block.type === 'ListBlock' || 
                       block.type === 'DetailsBlock' || block.type === 'GridCardBlock') && (
                         <div className="space-y-2">
                             <Label htmlFor="collection">Collection</Label>
@@ -120,6 +123,88 @@ export function EnhancedBlockPropertiesPanel({
                             <p className="text-xs text-muted-foreground">
                                 Select the collection this block will use for data
                             </p>
+                        </div>
+                    )}
+                    
+                    {/* Table/List Block - Data Source Selection */}
+                    {(block.type === 'TableBlock' || block.type === 'ListBlock') && (
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="dataSource">Data Source</Label>
+                                <Select
+                                    value={localProps.dataSource || 'collection'}
+                                    onValueChange={(value) => {
+                                        const newProps = {
+                                            ...localProps,
+                                            dataSource: value,
+                                            // Clear collection/flow when switching
+                                            collectionName: value === 'collection' ? localProps.collectionName : '',
+                                            flowId: value === 'flow' ? localProps.flowId : '',
+                                        }
+                                        setLocalProps(newProps)
+                                        onUpdate({
+                                            schema: {
+                                                ...block.schema,
+                                                'x-component-props': newProps,
+                                            },
+                                        })
+                                    }}
+                                >
+                                    <SelectTrigger id="dataSource">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="collection">Collection</SelectItem>
+                                        <SelectItem value="flow">Flow Output</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-xs text-muted-foreground">
+                                    Choose whether to display data from a collection or flow output
+                                </p>
+                            </div>
+                            
+                            {/* Collection Selector */}
+                            {(localProps.dataSource === 'collection' || !localProps.dataSource) && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="collection">Collection</Label>
+                                    <Select
+                                        value={localProps.collectionName || ''}
+                                        onValueChange={(value) => handlePropChange('collectionName', value)}
+                                    >
+                                        <SelectTrigger id="collection">
+                                            <SelectValue placeholder="Select a collection" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {collections.length === 0 ? (
+                                                <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                                    No collections available
+                                                </div>
+                                            ) : (
+                                                collections.map((collection) => (
+                                                    <SelectItem key={collection.name} value={collection.name}>
+                                                        {collection.label || collection.name}
+                                                    </SelectItem>
+                                                ))
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            
+                            {/* Flow Selector */}
+                            {localProps.dataSource === 'flow' && (
+                                <div className="space-y-2">
+                                    <FlowSelector
+                                        value={localProps.flowId}
+                                        onChange={(flowId) => handlePropChange('flowId', flowId)}
+                                        label="Flow"
+                                        description="Select a flow to display its output data in this table"
+                                        showStatus={true}
+                                        showPreview={true}
+                                        filterEnabled={true}
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
                     
@@ -191,6 +276,31 @@ export function EnhancedBlockPropertiesPanel({
                                     })
                                 }}
                             />
+                            <div className="mt-4 pt-4 border-t space-y-4">
+                                <FlowSelector
+                                    value={localProps.flowId}
+                                    onChange={(flowId) => handlePropChange('flowId', flowId)}
+                                    label="Trigger Flow on Submit"
+                                    description="Select a flow to execute when actions are performed on this details page. Record data will be passed to the flow."
+                                    showStatus={true}
+                                    showPreview={true}
+                                    filterEnabled={true}
+                                />
+                                {localProps.flowId && (
+                                    <FlowPayloadConfig
+                                        value={localProps.flowPayloadConfig}
+                                        onChange={(config) => handlePropChange('flowPayloadConfig', config)}
+                                        collectionName={localProps.collectionName}
+                                        recordContext={{
+                                            id: '{{ record.id }}',
+                                            ...(selectedCollection?.fields.reduce((acc, field) => {
+                                                acc[field.name] = `{{ record.${field.name} }}`
+                                                return acc
+                                            }, {} as Record<string, string>) || {}),
+                                        }}
+                                    />
+                                )}
+                            </div>
                         </div>
                     )}
                     
@@ -300,6 +410,29 @@ export function EnhancedBlockPropertiesPanel({
                                     })
                                 }}
                             />
+                            <div className="mt-4 pt-4 border-t space-y-4">
+                                <FlowSelector
+                                    value={localProps.flowId}
+                                    onChange={(flowId) => handlePropChange('flowId', flowId)}
+                                    label="Trigger Flow on Submit"
+                                    description="Select a flow to execute when the form is submitted. Form data will be passed to the flow."
+                                    showStatus={true}
+                                    showPreview={true}
+                                    filterEnabled={true}
+                                />
+                                {localProps.flowId && (
+                                    <FlowPayloadConfig
+                                        value={localProps.flowPayloadConfig}
+                                        onChange={(config) => handlePropChange('flowPayloadConfig', config)}
+                                        collectionName={localProps.collectionName}
+                                        formFields={selectedCollection?.fields.map(f => ({
+                                            name: f.name,
+                                            label: f.label || f.name,
+                                            type: f.type,
+                                        })) || []}
+                                    />
+                                )}
+                            </div>
                         </div>
                     )}
                     
@@ -848,6 +981,23 @@ export function EnhancedBlockPropertiesPanel({
                                         <SelectItem value="_blank">New Window</SelectItem>
                                     </SelectContent>
                                 </Select>
+                            </div>
+                            <div className="mt-4 pt-4 border-t space-y-4">
+                                <FlowSelector
+                                    value={localProps.flowId}
+                                    onChange={(flowId) => handlePropChange('flowId', flowId)}
+                                    label="Trigger Flow"
+                                    description="Select a flow to execute when this button is clicked"
+                                    showStatus={true}
+                                    showPreview={true}
+                                    filterEnabled={true}
+                                />
+                                {localProps.flowId && (
+                                    <FlowPayloadConfig
+                                        value={localProps.flowPayloadConfig}
+                                        onChange={(config) => handlePropChange('flowPayloadConfig', config)}
+                                    />
+                                )}
                             </div>
                         </>
                     )}
@@ -1421,6 +1571,23 @@ export function EnhancedBlockPropertiesPanel({
                                 </Button>
                             </div>
                         </div>
+                        <div className="mt-4 pt-4 border-t space-y-4">
+                            <FlowSelector
+                                value={localProps.flowId}
+                                onChange={(flowId) => handlePropChange('flowId', flowId)}
+                                label="Trigger Flow on Action"
+                                description="Select a flow to execute when any action button is clicked. Action data will be passed to the flow."
+                                showStatus={true}
+                                showPreview={true}
+                                filterEnabled={true}
+                            />
+                            {localProps.flowId && (
+                                <FlowPayloadConfig
+                                    value={localProps.flowPayloadConfig}
+                                    onChange={(config) => handlePropChange('flowPayloadConfig', config)}
+                                />
+                            )}
+                        </div>
                     </div>
                 )}
                 
@@ -1541,18 +1708,216 @@ export function EnhancedBlockPropertiesPanel({
                 {block.type === 'MarkdownBlock' && (
                     <div className="mt-6 border-t pt-6 space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="markdown-content">Markdown Content</Label>
-                            <Textarea
-                                id="markdown-content"
-                                value={localProps.content || ''}
-                                onChange={(e) => handlePropChange('content', e.target.value)}
-                                placeholder="# Heading&#10;&#10;Your markdown content here..."
-                                rows={10}
-                                className="font-mono text-sm"
-                            />
+                            <Label htmlFor="markdown-mode">Mode</Label>
+                            <Select
+                                value={localProps.mode || 'markdown'}
+                                onValueChange={(value) => handlePropChange('mode', value)}
+                            >
+                                <SelectTrigger id="markdown-mode">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="markdown">Markdown</SelectItem>
+                                    <SelectItem value="code">Custom HTML/JavaScript</SelectItem>
+                                </SelectContent>
+                            </Select>
                             <p className="text-xs text-muted-foreground">
-                                Enter markdown formatted content. Supports headers, bold, lists, etc.
+                                Choose between markdown content or custom HTML/JavaScript code
                             </p>
+                        </div>
+
+                        {localProps.mode === 'code' ? (
+                            <>
+                                <CodeEditorField
+                                    id="html-content"
+                                    label="HTML Content"
+                                    value={localProps.html || ''}
+                                    onChange={(value) => handlePropChange('html', value)}
+                                    language="html"
+                                    placeholder="<div>Your HTML content here...</div>"
+                                    description="Enter HTML content. Script tags and dangerous patterns are automatically filtered."
+                                    minHeight="500px"
+                                />
+
+                                <CodeEditorField
+                                    id="javascript-content"
+                                    label="JavaScript Code"
+                                    value={localProps.javascript || ''}
+                                    onChange={(value) => handlePropChange('javascript', value)}
+                                    language="javascript"
+                                    placeholder="// Your JavaScript code here...\nconsole.log('Hello World');"
+                                    description="Enter JavaScript code. Code is executed in a sandboxed environment with platform isolation. Dangerous patterns (eval, window.parent, etc.) are blocked."
+                                    minHeight="500px"
+                                />
+
+                                <div className="p-3 border border-amber-500/50 rounded-lg bg-amber-500/10">
+                                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1">
+                                        Security Notice
+                                    </p>
+                                    <p className="text-xs text-amber-600 dark:text-amber-500">
+                                        Code is executed in a sandboxed iframe with platform isolation. 
+                                        Access to parent window, cross-origin requests, and dangerous APIs are blocked.
+                                    </p>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="space-y-2">
+                                <Label htmlFor="markdown-content">Markdown Content</Label>
+                                <Textarea
+                                    id="markdown-content"
+                                    value={localProps.content || ''}
+                                    onChange={(e) => handlePropChange('content', e.target.value)}
+                                    placeholder="# Heading&#10;&#10;Your markdown content here..."
+                                    rows={10}
+                                    className="font-mono text-sm"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Enter markdown formatted content. Supports headers, bold, lists, etc.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                )}
+                
+                {/* Protected Block Configuration */}
+                {block.type === 'ProtectedBlock' && (
+                    <div className="mt-6 border-t pt-6 space-y-4">
+                        <div className="p-3 border border-blue-500/50 rounded-lg bg-blue-50/50 dark:bg-blue-950/20">
+                            <p className="text-sm font-semibold text-blue-700 dark:text-blue-400 mb-1">
+                                Protected Content Block
+                            </p>
+                            <p className="text-xs text-blue-600 dark:text-blue-500">
+                                Blocks placed inside this container will require authentication. 
+                                Users will see a login/register form automatically if not authenticated.
+                            </p>
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="protected-mode">Authentication Form Mode</Label>
+                            <Select
+                                value={localProps.mode || 'both'}
+                                onValueChange={(value) => handlePropChange('mode', value)}
+                            >
+                                <SelectTrigger id="protected-mode">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="login">Login Only</SelectItem>
+                                    <SelectItem value="register">Register Only</SelectItem>
+                                    <SelectItem value="both">Both (Switchable)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                Choose which authentication form to show when user is not authenticated
+                            </p>
+                        </div>
+                        
+                        {(localProps.mode === 'login' || localProps.mode === 'both') && (
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="protected-show-register-link">Show Register Link</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Show link to switch to registration form
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="protected-show-register-link"
+                                    checked={localProps.showRegisterLink !== false}
+                                    onCheckedChange={(checked) => handlePropChange('showRegisterLink', checked)}
+                                />
+                            </div>
+                        )}
+                        
+                        {(localProps.mode === 'register' || localProps.mode === 'both') && (
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="protected-show-login-link">Show Login Link</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Show link to switch to login form
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="protected-show-login-link"
+                                    checked={localProps.showLoginLink !== false}
+                                    onCheckedChange={(checked) => handlePropChange('showLoginLink', checked)}
+                                />
+                            </div>
+                        )}
+                    </div>
+                )}
+                
+                {/* Page Login Block Configuration */}
+                {block.type === 'PageLoginBlock' && (
+                    <div className="mt-6 border-t pt-6 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="login-mode">Form Mode</Label>
+                            <Select
+                                value={localProps.mode || 'login'}
+                                onValueChange={(value) => handlePropChange('mode', value)}
+                            >
+                                <SelectTrigger id="login-mode">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="login">Login Only</SelectItem>
+                                    <SelectItem value="register">Register Only</SelectItem>
+                                    <SelectItem value="both">Both (Switchable)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                Choose whether to show login, register, or both forms
+                            </p>
+                        </div>
+                        
+                        {localProps.mode === 'login' || localProps.mode === 'both' ? (
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="show-register-link">Show Register Link</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Show link to switch to registration form
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="show-register-link"
+                                    checked={localProps.showRegisterLink !== false}
+                                    onCheckedChange={(checked) => handlePropChange('showRegisterLink', checked)}
+                                />
+                            </div>
+                        ) : null}
+                        
+                        {localProps.mode === 'register' || localProps.mode === 'both' ? (
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="show-login-link">Show Login Link</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Show link to switch to login form
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="show-login-link"
+                                    checked={localProps.showLoginLink !== false}
+                                    onCheckedChange={(checked) => handlePropChange('showLoginLink', checked)}
+                                />
+                            </div>
+                        ) : null}
+                    </div>
+                )}
+                
+                {/* Page Register Block Configuration */}
+                {block.type === 'PageRegisterBlock' && (
+                    <div className="mt-6 border-t pt-6 space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="show-login-link-register">Show Login Link</Label>
+                                <p className="text-xs text-muted-foreground">
+                                    Show link to switch to login form
+                                </p>
+                            </div>
+                            <Switch
+                                id="show-login-link-register"
+                                checked={localProps.showLoginLink !== false}
+                                onCheckedChange={(checked) => handlePropChange('showLoginLink', checked)}
+                            />
                         </div>
                     </div>
                 )}
@@ -1565,7 +1930,8 @@ export function EnhancedBlockPropertiesPanel({
                   block.type === 'KanbanBlock' || block.type === 'CalendarBlock' ||
                   block.type === 'ChartsBlock' || block.type === 'ActionPanelBlock' ||
                   block.type === 'CollapseBlock' || block.type === 'GanttBlock' ||
-                  block.type === 'MarkdownBlock') && (
+                  block.type === 'MarkdownBlock' || block.type === 'PageLoginBlock' ||
+                  block.type === 'PageRegisterBlock' || block.type === 'ProtectedBlock') && (
                     <div className="mt-6 border-t pt-6">
                         <h3 className="text-sm font-semibold mb-4">Styling</h3>
                         <StylingPanel block={block} onUpdate={onUpdate} />

@@ -99,6 +99,7 @@ export const platformService = {
             ...platform.federatedAuthProviders,
             ...(params.federatedAuthProviders ?? {}),
         }
+        
         const updatedPlatform: Platform = {
             ...platform,
             federatedAuthProviders,
@@ -118,7 +119,9 @@ export const platformService = {
             ...spreadIfDefined('allowedAuthDomains', params.allowedAuthDomains),
             ...spreadIfDefined('pinnedPieces', params.pinnedPieces),
             smtp: params.smtp,
+            ...spreadIfDefined('emailProvider', params.emailProvider), // Add emailProvider support
         }
+        
         if (!isNil(params.plan)) {
             await platformPlanService(system.globalLogger()).update({
                 platformId: params.id,

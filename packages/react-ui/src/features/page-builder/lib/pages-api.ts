@@ -29,8 +29,17 @@ export interface PageDefinition {
     isMaster?: boolean
     navigationMenu?: NavigationMenuItem[]
     customDomain?: string
+    requiresAuth?: boolean // Whether this page requires authentication (page users only, not platform admins)
     createdAt?: Date | string
     updatedAt?: Date | string
+    // Responsive design settings
+    containerWidth?: 'full' | 'container' | 'custom'
+    customContainerWidth?: number // in pixels, used when containerWidth is 'custom'
+    responsiveBreakpoints?: {
+        mobile?: number // default: 768
+        tablet?: number // default: 1024
+        desktop?: number // default: 1280
+    }
 }
 
 export interface PageSummary {
@@ -63,6 +72,13 @@ export interface CreatePageRequest {
     slug?: string
     url?: string
     customDomain?: string
+    containerWidth?: 'full' | 'container' | 'custom'
+    customContainerWidth?: number
+    responsiveBreakpoints?: {
+        mobile?: number
+        tablet?: number
+        desktop?: number
+    }
 }
 
 export interface UpdatePageRequest {
@@ -77,11 +93,58 @@ export interface UpdatePageRequest {
     slug?: string
     url?: string
     customDomain?: string
+    requiresAuth?: boolean
+    containerWidth?: 'full' | 'container' | 'custom'
+    customContainerWidth?: number
+    responsiveBreakpoints?: {
+        mobile?: number
+        tablet?: number
+        desktop?: number
+    }
 }
 
 export interface PagesListResponse {
     pages: PageSummary[]
     total: number
+}
+
+/**
+ * Execute a flow from a page (form submit, button click, etc.)
+ */
+export interface ExecuteFlowRequest {
+    flowId: string
+    payload: Record<string, unknown>
+    async?: boolean
+}
+
+export interface ExecuteFlowResponse {
+    success: boolean
+    flowRunId?: string
+    status?: number
+    error?: string
+}
+
+export interface FlowPageData {
+    id: string
+    pageId?: string
+    flowId: string
+    flowRunId?: string
+    data: Record<string, any>
+    metadata?: Record<string, any>
+    createdAt: string | Date
+    expiresAt?: string | Date
+}
+
+export interface FlowPageDataResponse {
+    data: FlowPageData[]
+    total: number
+}
+
+export interface GetFlowDataParams {
+    pageId?: string
+    flowId?: string
+    limit?: number
+    offset?: number
 }
 
 export const pagesApi = {
@@ -139,6 +202,34 @@ export const pagesApi = {
      */
     async getPublishedPages(): Promise<PagesListResponse> {
         return api.get('/v1/pages/published')
+    },
+
+    /**
+     * Execute a flow from a page (form submit, button click, etc.)
+     */
+    async executeFlow(request: ExecuteFlowRequest): Promise<ExecuteFlowResponse> {
+        return api.post('/v1/pages/execute-flow', request)
+    },
+
+    /**
+     * Get flow data for a page or flow
+     */
+    async getFlowData(params?: GetFlowDataParams): Promise<FlowPageDataResponse> {
+        const queryParams = new URLSearchParams()
+        if (params?.pageId) queryParams.append('pageId', params.pageId)
+        if (params?.flowId) queryParams.append('flowId', params.flowId)
+        if (params?.limit) queryParams.append('limit', params.limit.toString())
+        if (params?.offset) queryParams.append('offset', params.offset.toString())
+        
+        const queryString = queryParams.toString()
+        return api.get(`/v1/pages/flow-data${queryString ? `?${queryString}` : ''}`)
+    },
+
+    /**
+     * Delete flow data
+     */
+    async deleteFlowData(id: string): Promise<void> {
+        return api.delete(`/v1/pages/flow-data/${id}`)
     },
 }
 

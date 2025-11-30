@@ -170,6 +170,7 @@ function DroppableColumn({
     return (
         <div
             ref={setNodeRef}
+            data-dnd-container="layout-column"
             className={cn(
                 "min-h-[200px] rounded-lg p-3 transition-colors relative",
                 isOver ? "bg-primary/20 border-2 border-primary border-dashed" : "bg-muted/30 border border-dashed border-muted"
@@ -180,6 +181,16 @@ function DroppableColumn({
                 position: 'relative',
                 // Ensure pointer events work for drag and drop
                 pointerEvents: 'auto',
+            }}
+            onDragOver={(e) => {
+                // Prevent native drag over from bubbling
+                e.preventDefault()
+                e.stopPropagation()
+            }}
+            onDrop={(e) => {
+                // Prevent native drop from bubbling to canvas
+                e.preventDefault()
+                e.stopPropagation()
             }}
         >
             <div className="text-xs text-muted-foreground mb-2 font-medium">

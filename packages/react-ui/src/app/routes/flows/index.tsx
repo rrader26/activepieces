@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { History, CircleAlert, Workflow } from 'lucide-react';
+import { History, CircleAlert, Workflow, Home } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,13 +8,20 @@ import { templatePurchaseApi } from '@/features/template-purchases/lib/template-
 
 import { DashboardPageHeader } from '@/components/custom/dashboard-page-header';
 import { useEmbedding } from '@/components/embed-provider';
+import { Button } from '@/components/ui/button';
 import {} from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {} from '@/components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { RunsTable } from '@/features/flow-runs/components/runs-table';
 import { issueHooks } from '@/features/issues/hooks/issue-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { determineDefaultRoute } from '@/lib/utils';
 import { Permission } from '@activepieces/shared';
 
 import { FlowsTable } from './flows-table';
@@ -34,6 +41,7 @@ const FlowsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { embedState } = useEmbedding();
 
   const determineActiveTab = () => {
     if (location.pathname.includes('/runs')) {
@@ -107,8 +115,6 @@ const FlowsPage = () => {
         }
       }, [searchParams, setSearchParams, toast, queryClient]);
 
-  const { embedState } = useEmbedding();
-
   const handleTabChange = (value: FlowsPageTabs) => {
     setActiveTab(value);
     switch (value) {
@@ -127,6 +133,8 @@ const FlowsPage = () => {
     }
   };
 
+  const defaultRoute = determineDefaultRoute(checkAccess);
+
   return (
     <div className="flex flex-col gap-4 w-full grow">
       <DashboardPageHeader
@@ -135,7 +143,27 @@ const FlowsPage = () => {
         description={t(
           'Create and manage your flows, run history and run issues',
         )}
-      ></DashboardPageHeader>
+      >
+        {!embedState.hidePageHeader && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => navigate(defaultRoute)}
+                >
+                  <Home className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {t('Return to Dashboard')}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </DashboardPageHeader>
       <Tabs
         value={activeTab}
         onValueChange={(v) => handleTabChange(v as FlowsPageTabs)}

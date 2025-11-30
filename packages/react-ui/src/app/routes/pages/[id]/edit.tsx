@@ -9,7 +9,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { usePage, useUpdatePage } from '@/features/page-builder/lib/pages-hooks'
 import { PageBuilderEditor } from '@/features/page-builder/editor/page-builder-editor'
 import { PageDefinition } from '@/features/page-builder/blocks/types'
-import { Loader2, ArrowLeft, Save, Settings, Globe } from 'lucide-react'
+import { Loader2, ArrowLeft, Save, Settings, Globe, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -22,6 +22,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { ResponsiveSettingsDialog } from '@/features/page-builder/editor/responsive-settings-dialog'
 
 export function PageEditRoute(): React.ReactElement {
     const { id } = useParams<{ id: string }>()
@@ -30,10 +32,12 @@ export function PageEditRoute(): React.ReactElement {
     const { data: pageData, isLoading } = usePage(id || null)
     const updatePage = useUpdatePage()
     const [showUrlDialog, setShowUrlDialog] = useState(false)
+    const [showResponsiveDialog, setShowResponsiveDialog] = useState(false)
     const [urlFormData, setUrlFormData] = useState({
         slug: '',
         url: '',
         customDomain: '',
+        requiresAuth: false,
     })
     
     // Initialize URL form data when page loads - MUST be before any conditional returns
@@ -43,6 +47,7 @@ export function PageEditRoute(): React.ReactElement {
                 slug: pageData.slug || '',
                 url: pageData.url || '',
                 customDomain: pageData.customDomain || '',
+                requiresAuth: pageData.requiresAuth || false,
             })
         }
     }, [pageData])
@@ -73,12 +78,20 @@ export function PageEditRoute(): React.ReactElement {
     }
     
     // Convert API page definition to block page definition
-    const blockPage: PageDefinition = {
+    // Include responsive settings for the editor
+    const blockPage: PageDefinition & { responsiveBreakpoints?: any } = {
         id: pageData.id,
         title: pageData.title,
         description: pageData.description,
         blocks: pageData.blocks || [],
         version: pageData.version,
+        responsiveBreakpoints: pageData.responsiveBreakpoints,
+    }
+    
+    // Convert API page definition to full PageDefinition for responsive settings
+    const fullPageDefinition = {
+        ...pageData,
+        blocks: pageData.blocks || [],
     }
     
     const handleUrlSave = () => {
@@ -91,6 +104,7 @@ export function PageEditRoute(): React.ReactElement {
                     slug: urlFormData.slug || undefined,
                     url: urlFormData.url || undefined,
                     customDomain: urlFormData.customDomain || undefined,
+                    requiresAuth: urlFormData.requiresAuth,
                 },
             },
             {
@@ -168,6 +182,14 @@ export function PageEditRoute(): React.ReactElement {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowResponsiveDialog(true)}
+                    >
+                        <Smartphone className="w-4 h-4 mr-2" />
+                        Responsive
+                    </Button>
                     <Button
                         variant="outline"
                         size="sm"
@@ -272,6 +294,35 @@ export function PageEditRoute(): React.ReactElement {
                                 </div>
                             )}
                         </div>
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="requiresAuth">Require Authentication</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Require page users (end users) to log in to access this page. 
+                                        Page users are separate from platform admin accounts.
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="requiresAuth"
+                                    checked={urlFormData.requiresAuth}
+                                    onCheckedChange={(checked) => 
+                                        setUrlFormData({ ...urlFormData, requiresAuth: checked })
+                                    }
+                                />
+                            </div>
+                            {urlFormData.requiresAuth && (
+                                <div className="mt-2 p-3 border border-amber-500/50 rounded-lg bg-amber-500/10">
+                                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400 mb-1">
+                                        Authentication Required
+                                    </p>
+                                    <p className="text-xs text-amber-600 dark:text-amber-500">
+                                        Only authenticated page users will be able to access this page. 
+                                        You can add login/register blocks to allow users to authenticate.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
                     </div>
                     <DialogFooter>
                         <Button
@@ -293,6 +344,38 @@ export function PageEditRoute(): React.ReactElement {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            
+            {/* Responsive Settings Dialog */}
+            <ResponsiveSettingsDialog
+                open={showResponsiveDialog}
+                onOpenChange={setShowResponsiveDialog}
+                page={fullPageDefinition}
+                onSave={(settings) => {
+                    if (!id) return
+                    updatePage.mutate(
+                        {
+                            id,
+                            data: settings,
+                        },
+                        {
+                            onSuccess: () => {
+                                toast({
+                                    title: 'Responsive settings updated',
+                                    description: 'Page responsive design settings have been saved.',
+                                })
+                            },
+                            onError: (error) => {
+                                console.error('Update responsive settings error:', error)
+                                toast({
+                                    title: 'Error',
+                                    description: 'Failed to update responsive settings. Please try again.',
+                                    variant: 'destructive',
+                                })
+                            },
+                        }
+                    )
+                }}
+            />
         </div>
     )
 }

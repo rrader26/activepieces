@@ -7,6 +7,7 @@
 import React, { useMemo } from 'react'
 import { BlockInstance } from '../types'
 import { useCollection, useCollectionRecords } from '@/features/collections/lib/collections-hooks'
+import { useFlowData } from '../../lib/pages-hooks'
 import { Loader2 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -21,7 +22,9 @@ export function ListBlock({
     onUpdate,
     readonly = false 
 }: ListBlockProps): React.ReactElement {
+    const dataSource = block.schema?.['x-component-props']?.dataSource || 'collection' // 'collection' or 'flow'
     const collectionName = block.schema?.['x-component-props']?.collectionName || ''
+    const flowId = block.schema?.['x-component-props']?.flowId || ''
     const selectedFields = block.schema?.['x-component-props']?.selectedFields || []
     const fieldOrder = block.schema?.['x-component-props']?.fieldOrder || selectedFields
     const imageField = block.schema?.['x-component-props']?.imageField || ''
@@ -29,13 +32,37 @@ export function ListBlock({
     const showImage = block.schema?.['x-component-props']?.showImage !== false
     const showUrl = block.schema?.['x-component-props']?.showUrl !== false
     
-    const { data: collection, isLoading: collectionLoading } = useCollection(collectionName)
+    // Collection data source
+    const { data: collection, isLoading: collectionLoading } = useCollection(
+        dataSource === 'collection' ? collectionName : ''
+    )
     const { data: recordsData, isLoading: recordsLoading } = useCollectionRecords(
-        collectionName,
-        { enabled: !!collectionName }
+        dataSource === 'collection' ? collectionName : '',
+        { enabled: dataSource === 'collection' && !!collectionName }
     )
     
-    const records = recordsData?.records || []
+    // Flow data source
+    const { data: flowDataResponse, isLoading: flowDataLoading } = useFlowData(
+        dataSource === 'flow' ? { flowId, limit: 100 } : undefined,
+        { enabled: dataSource === 'flow' && !!flowId }
+    )
+    
+    // Transform flow data into records format
+    const flowRecords = useMemo(() => {
+        if (dataSource !== 'flow' || !flowDataResponse?.data) return []
+        
+        return flowDataResponse.data.map((flowDataItem) => ({
+            id: flowDataItem.id,
+            flowRunId: flowDataItem.flowRunId,
+            ...flowDataItem.data, // Spread the flow output data
+            _metadata: flowDataItem.metadata, // Store metadata separately
+            _createdAt: flowDataItem.createdAt,
+        }))
+    }, [dataSource, flowDataResponse])
+    
+    // Get records based on data source
+    const records = dataSource === 'flow' ? flowRecords : (recordsData?.records || [])
+    const isLoading = dataSource === 'flow' ? flowDataLoading : recordsLoading
     
     // Generate sample data for design mode when no real data exists
     const sampleRecords = useMemo(() => {
@@ -88,7 +115,7 @@ export function ListBlock({
         ? sampleRecords 
         : records
     
-    if (collectionLoading) {
+    if (isLoading && records.length === 0) {
         return (
             <div className="p-4 border rounded-lg">
                 <div className="flex items-center gap-2 text-muted-foreground">
@@ -99,42 +126,67 @@ export function ListBlock({
         )
     }
     
-    if (!collectionName) {
-        return (
-            <div className="p-4 border rounded-lg bg-muted/50">
-                <div className="text-sm text-muted-foreground">
-                    <p className="font-medium mb-1">No collection selected</p>
-                    <p>Select a collection in the properties panel to display data.</p>
+    if (dataSource === 'collection') {
+        if (!collectionName) {
+            return (
+                <div className="p-4 border rounded-lg bg-muted/50">
+                    <div className="text-sm text-muted-foreground">
+                        <p className="font-medium mb-1">No collection selected</p>
+                        <p>Select a collection in the properties panel to display data.</p>
+                    </div>
                 </div>
-            </div>
-        )
-    }
-    
-    if (!collection) {
-        return (
-            <div className="p-4 border rounded-lg bg-destructive/10">
-                <div className="text-sm text-destructive">
-                    Collection "{collectionName}" not found
+            )
+        }
+        
+        if (collectionLoading) {
+            return (
+                <div className="p-4 border rounded-lg">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Loading collection...</span>
+                    </div>
                 </div>
-            </div>
-        )
-    }
-    
-    if (recordsLoading && records.length === 0) {
-        return (
-            <div className="p-4 border rounded-lg">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Loading records...</span>
+            )
+        }
+        
+        if (!collection) {
+            return (
+                <div className="p-4 border rounded-lg bg-destructive/10">
+                    <div className="text-sm text-destructive">
+                        Collection "{collectionName}" not found
+                    </div>
                 </div>
-            </div>
-        )
+            )
+        }
+    } else if (dataSource === 'flow') {
+        if (!flowId) {
+            return (
+                <div className="p-4 border rounded-lg bg-muted/50">
+                    <div className="text-sm text-muted-foreground">
+                        <p className="font-medium mb-1">No flow selected</p>
+                        <p>Select a flow in the properties panel to display its output data.</p>
+                    </div>
+                </div>
+            )
+        }
     }
     
     // Get fields to display
-    const availableFields = collection.fields.filter(
-        f => f.name !== 'id' && f.name !== 'created' && f.name !== 'updated'
-    )
+    // For flow data, infer fields from the data structure
+    // For collection data, use collection fields
+    const availableFields = dataSource === 'flow' 
+        ? (records.length > 0 
+            ? Object.keys(records[0])
+                .filter(key => !key.startsWith('_') && key !== 'id' && key !== 'flowRunId')
+                .map(key => ({
+                    name: key,
+                    label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1'),
+                    type: 'string' as const,
+                }))
+            : [])
+        : (collection?.fields.filter(
+            f => f.name !== 'id' && f.name !== 'created' && f.name !== 'updated'
+        ) || [])
     
     // Determine which fields to show
     let fieldsToDisplay = availableFields
@@ -203,7 +255,7 @@ export function ListBlock({
                                     <div className="flex-shrink-0">
                                         <img 
                                             src={imageUrl} 
-                                            alt={collection.fields.find(f => f.name === imageField)?.label || 'Image'}
+                                            alt={collection?.fields.find(f => f.name === imageField)?.label || 'Image'}
                                             className="w-24 h-24 object-cover rounded-lg"
                                             onError={(e) => {
                                                 // Hide image if it fails to load

@@ -2,6 +2,7 @@
  * Styling Panel Component
  * 
  * Wix-style styling panel for blocks with typography, colors, spacing, and layout controls.
+ * Supports per-breakpoint responsive styling (mobile, tablet, desktop).
  */
 
 import React, { useState } from 'react'
@@ -10,18 +11,76 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
 import { BlockInstance } from '../blocks/types'
+import { Smartphone, Tablet, Monitor } from 'lucide-react'
 
 export interface StylingPanelProps {
     block: BlockInstance
     onUpdate: (updates: Partial<BlockInstance>) => void
 }
 
+type Breakpoint = 'desktop' | 'tablet' | 'mobile'
+
 export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.ReactElement {
-    const styles = block.schema?.['x-component-props']?.styles || {}
+    const [currentBreakpoint, setCurrentBreakpoint] = useState<Breakpoint>('desktop')
     
-    const updateStyle = (key: string, value: any) => {
-        const newStyles = { ...styles, [key]: value }
+    // Get styles structure: { desktop: {...}, tablet: {...}, mobile: {...}, visibility: {...} }
+    const allStyles = block.schema?.['x-component-props']?.styles || {}
+    
+    // Get base styles (for backward compatibility) or breakpoint-specific styles
+    const baseStyles = allStyles.desktop || allStyles.tablet || allStyles.mobile || allStyles
+    const desktopStyles = allStyles.desktop || baseStyles
+    const tabletStyles = allStyles.tablet || baseStyles
+    const mobileStyles = allStyles.mobile || baseStyles
+    
+    // Get visibility settings per breakpoint
+    const visibility = allStyles.visibility || {
+        desktop: true,
+        tablet: true,
+        mobile: true,
+    }
+    
+    // Get current breakpoint styles
+    const currentStyles = currentBreakpoint === 'desktop' 
+        ? desktopStyles 
+        : currentBreakpoint === 'tablet' 
+        ? tabletStyles 
+        : mobileStyles
+    
+    const updateStyle = (key: string, value: any, breakpoint?: Breakpoint) => {
+        const targetBreakpoint = breakpoint || currentBreakpoint
+        const newStyles = { ...allStyles }
+        
+        // Initialize breakpoint styles if they don't exist
+        if (!newStyles[targetBreakpoint]) {
+            newStyles[targetBreakpoint] = {}
+        }
+        
+        // Update the style for the target breakpoint
+        newStyles[targetBreakpoint] = {
+            ...newStyles[targetBreakpoint],
+            [key]: value,
+        }
+        
+        onUpdate({
+            schema: {
+                ...block.schema,
+                'x-component-props': {
+                    ...block.schema?.['x-component-props'],
+                    styles: newStyles,
+                },
+            },
+        })
+    }
+    
+    const updateVisibility = (breakpoint: Breakpoint, visible: boolean) => {
+        const newStyles = { ...allStyles }
+        newStyles.visibility = {
+            ...visibility,
+            [breakpoint]: visible,
+        }
+        
         onUpdate({
             schema: {
                 ...block.schema,
@@ -34,19 +93,109 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
     }
     
     return (
-        <Tabs defaultValue="typography" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="typography">Typography</TabsTrigger>
-                <TabsTrigger value="colors">Colors</TabsTrigger>
-                <TabsTrigger value="spacing">Spacing</TabsTrigger>
-                <TabsTrigger value="layout">Layout</TabsTrigger>
-            </TabsList>
+        <div className="space-y-4">
+            {/* Breakpoint Selector */}
+            <div className="space-y-2">
+                <Label>Responsive Breakpoint</Label>
+                <div className="flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setCurrentBreakpoint('desktop')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border transition-colors ${
+                            currentBreakpoint === 'desktop'
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background border-border hover:bg-muted'
+                        }`}
+                    >
+                        <Monitor className="w-4 h-4" />
+                        <span className="text-sm">Desktop</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setCurrentBreakpoint('tablet')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border transition-colors ${
+                            currentBreakpoint === 'tablet'
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background border-border hover:bg-muted'
+                        }`}
+                    >
+                        <Tablet className="w-4 h-4" />
+                        <span className="text-sm">Tablet</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setCurrentBreakpoint('mobile')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border transition-colors ${
+                            currentBreakpoint === 'mobile'
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background border-border hover:bg-muted'
+                        }`}
+                    >
+                        <Smartphone className="w-4 h-4" />
+                        <span className="text-sm">Mobile</span>
+                    </button>
+                </div>
+            </div>
+            
+            {/* Visibility Controls */}
+            <div className="space-y-2 pb-4 border-b">
+                <Label>Visibility</Label>
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Monitor className="w-4 h-4 text-muted-foreground" />
+                            <Label htmlFor="visibility-desktop" className="text-sm font-normal">
+                                Show on Desktop
+                            </Label>
+                        </div>
+                        <Switch
+                            id="visibility-desktop"
+                            checked={visibility.desktop !== false}
+                            onCheckedChange={(checked) => updateVisibility('desktop', checked)}
+                        />
+                    </div>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Tablet className="w-4 h-4 text-muted-foreground" />
+                            <Label htmlFor="visibility-tablet" className="text-sm font-normal">
+                                Show on Tablet
+                            </Label>
+                        </div>
+                        <Switch
+                            id="visibility-tablet"
+                            checked={visibility.tablet !== false}
+                            onCheckedChange={(checked) => updateVisibility('tablet', checked)}
+                        />
+                    </div>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Smartphone className="w-4 h-4 text-muted-foreground" />
+                            <Label htmlFor="visibility-mobile" className="text-sm font-normal">
+                                Show on Mobile
+                            </Label>
+                        </div>
+                        <Switch
+                            id="visibility-mobile"
+                            checked={visibility.mobile !== false}
+                            onCheckedChange={(checked) => updateVisibility('mobile', checked)}
+                        />
+                    </div>
+                </div>
+            </div>
+            
+            <Tabs defaultValue="typography" className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                    <TabsTrigger value="typography">Typography</TabsTrigger>
+                    <TabsTrigger value="colors">Colors</TabsTrigger>
+                    <TabsTrigger value="spacing">Spacing</TabsTrigger>
+                    <TabsTrigger value="layout">Layout</TabsTrigger>
+                </TabsList>
             
             <TabsContent value="typography" className="space-y-4 mt-4">
                 <div className="space-y-2">
                     <Label htmlFor="font-family">Font Family</Label>
                     <Select
-                        value={styles.fontFamily || 'inherit'}
+                        value={currentStyles.fontFamily || 'inherit'}
                         onValueChange={(value) => updateStyle('fontFamily', value)}
                     >
                         <SelectTrigger id="font-family">
@@ -75,13 +224,13 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                             min={8}
                             max={72}
                             step={1}
-                            value={[parseInt(styles.fontSize) || 16]}
+                            value={[parseInt(currentStyles.fontSize) || 16]}
                             onValueChange={([value]) => updateStyle('fontSize', `${value}px`)}
                             className="flex-1"
                         />
                         <Input
                             type="number"
-                            value={parseInt(styles.fontSize) || 16}
+                            value={parseInt(currentStyles.fontSize) || 16}
                             onChange={(e) => updateStyle('fontSize', `${e.target.value}px`)}
                             className="w-20"
                             min={8}
@@ -93,7 +242,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                 <div className="space-y-2">
                     <Label htmlFor="font-weight">Font Weight</Label>
                     <Select
-                        value={styles.fontWeight || 'normal'}
+                        value={currentStyles.fontWeight || 'normal'}
                         onValueChange={(value) => updateStyle('fontWeight', value)}
                     >
                         <SelectTrigger id="font-weight">
@@ -115,7 +264,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                 <div className="space-y-2">
                     <Label htmlFor="text-align">Text Align</Label>
                     <Select
-                        value={styles.textAlign || 'left'}
+                        value={currentStyles.textAlign || 'left'}
                         onValueChange={(value) => updateStyle('textAlign', value)}
                     >
                         <SelectTrigger id="text-align">
@@ -138,13 +287,13 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                             min={0.5}
                             max={3}
                             step={0.1}
-                            value={[parseFloat(styles.lineHeight) || 1.5]}
+                            value={[parseFloat(currentStyles.lineHeight) || 1.5]}
                             onValueChange={([value]) => updateStyle('lineHeight', value.toString())}
                             className="flex-1"
                         />
                         <Input
                             type="number"
-                            value={parseFloat(styles.lineHeight) || 1.5}
+                            value={parseFloat(currentStyles.lineHeight) || 1.5}
                             onChange={(e) => updateStyle('lineHeight', e.target.value)}
                             className="w-20"
                             min={0.5}
@@ -162,13 +311,13 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                         <Input
                             id="color"
                             type="color"
-                            value={styles.color || '#000000'}
+                            value={currentStyles.color || '#000000'}
                             onChange={(e) => updateStyle('color', e.target.value)}
                             className="w-20 h-10"
                         />
                         <Input
                             type="text"
-                            value={styles.color || '#000000'}
+                            value={currentStyles.color || '#000000'}
                             onChange={(e) => updateStyle('color', e.target.value)}
                             className="flex-1"
                             placeholder="#000000"
@@ -182,13 +331,13 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                         <Input
                             id="background-color"
                             type="color"
-                            value={styles.backgroundColor || '#ffffff'}
+                            value={currentStyles.backgroundColor || '#ffffff'}
                             onChange={(e) => updateStyle('backgroundColor', e.target.value)}
                             className="w-20 h-10"
                         />
                         <Input
                             type="text"
-                            value={styles.backgroundColor || '#ffffff'}
+                            value={currentStyles.backgroundColor || '#ffffff'}
                             onChange={(e) => updateStyle('backgroundColor', e.target.value)}
                             className="flex-1"
                             placeholder="#ffffff"
@@ -203,7 +352,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                     <Input
                         id="padding"
                         type="text"
-                        value={styles.padding || '0'}
+                        value={currentStyles.padding || '0'}
                         onChange={(e) => updateStyle('padding', e.target.value)}
                         placeholder="e.g., 10px or 10px 20px"
                     />
@@ -214,7 +363,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                     <Input
                         id="margin"
                         type="text"
-                        value={styles.margin || '0'}
+                        value={currentStyles.margin || '0'}
                         onChange={(e) => updateStyle('margin', e.target.value)}
                         placeholder="e.g., 10px or 10px 20px"
                     />
@@ -227,7 +376,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                     <Input
                         id="width"
                         type="text"
-                        value={styles.width || 'auto'}
+                        value={currentStyles.width || 'auto'}
                         onChange={(e) => updateStyle('width', e.target.value)}
                         placeholder="e.g., 100%, 500px, auto"
                     />
@@ -238,7 +387,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                     <Input
                         id="height"
                         type="text"
-                        value={styles.height || 'auto'}
+                        value={currentStyles.height || 'auto'}
                         onChange={(e) => updateStyle('height', e.target.value)}
                         placeholder="e.g., 100%, 300px, auto"
                     />
@@ -247,7 +396,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                 <div className="space-y-2">
                     <Label htmlFor="display">Display</Label>
                     <Select
-                        value={styles.display || 'block'}
+                        value={currentStyles.display || 'block'}
                         onValueChange={(value) => updateStyle('display', value)}
                     >
                         <SelectTrigger id="display">
@@ -265,6 +414,7 @@ export function StylingPanel({ block, onUpdate }: StylingPanelProps): React.Reac
                 </div>
             </TabsContent>
         </Tabs>
+        </div>
     )
 }
 

@@ -20,6 +20,7 @@
         "bundle": true,
         "sourcemap": true,
         "generatePackageJson": true,
+        "external": ["mailgun.js", "form-data"],
         "assets": [
           {
             "glob": "packages/server/api/README.md",

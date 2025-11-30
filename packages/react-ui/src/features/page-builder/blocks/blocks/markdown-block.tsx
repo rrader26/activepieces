@@ -1,11 +1,13 @@
 /**
- * Markdown Block
+ * Markdown Block / Custom Code Block
  * 
- * Displays markdown content.
+ * Displays markdown content or executes custom HTML/JavaScript code securely.
  */
 
 import React from 'react'
 import { BlockInstance } from '../types'
+import { authenticationSession } from '@/lib/authentication-session'
+import { SecureCodeExecutor } from './secure-code-executor'
 
 export interface MarkdownBlockProps {
     block: BlockInstance
@@ -20,6 +22,10 @@ export function MarkdownBlock({
 }: MarkdownBlockProps): React.ReactElement {
     const content = block.schema?.['x-component-props']?.content || ''
     const styles = block.schema?.['x-component-props']?.styles || {}
+    const mode = block.schema?.['x-component-props']?.mode || 'markdown' // 'markdown' or 'code'
+    const html = block.schema?.['x-component-props']?.html || ''
+    const javascript = block.schema?.['x-component-props']?.javascript || ''
+    const platformId = authenticationSession.getPlatformId() || 'default'
     
     // Simple markdown rendering (basic support - for full markdown, use a library like react-markdown)
     const renderMarkdown = (text: string) => {
@@ -50,6 +56,52 @@ export function MarkdownBlock({
             })
     }
     
+    // Code mode: Execute HTML/JavaScript securely
+    if (mode === 'code') {
+        if (readonly) {
+            return (
+                <div style={styles}>
+                    {html || javascript ? (
+                        <SecureCodeExecutor
+                            html={html}
+                            javascript={javascript}
+                            platformId={platformId}
+                            style={styles}
+                        />
+                    ) : (
+                        <div className="text-muted-foreground p-4 border rounded">No code content</div>
+                    )}
+                </div>
+            )
+        }
+        
+        // Edit mode preview
+        if (!html && !javascript) {
+            return (
+                <div className="p-4 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
+                    <div className="text-sm font-medium mb-2 text-primary/70">Custom Code Block</div>
+                    <div className="text-xs text-muted-foreground p-4 border rounded bg-background">
+                        Add HTML and JavaScript code in properties panel
+                    </div>
+                </div>
+            )
+        }
+        
+        return (
+            <div className="p-4 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
+                <div className="text-sm font-medium mb-2 text-primary/70">Custom Code Block (Preview)</div>
+                <div className="border rounded-lg overflow-hidden" style={styles}>
+                    <SecureCodeExecutor
+                        html={html}
+                        javascript={javascript}
+                        platformId={platformId}
+                    />
+                </div>
+            </div>
+        )
+    }
+    
+    // Markdown mode: Render markdown
     if (readonly) {
         return (
             <div className="prose max-w-none" style={styles}>

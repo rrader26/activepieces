@@ -52,6 +52,8 @@ import { AddPlatformIdToCollections1765000000000 } from './migration/common/1765
 import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
 import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
 import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
+import { AddPageAuthAndUserMfaFields1764440229000 } from './migration/postgres/1764440229000-AddPageAuthAndUserMfaFields'
+import { AddEmailProviderToPlatform1764461000000 } from './migration/postgres/1764461000000-AddEmailProviderToPlatform'
 import { AddAuthToPiecesMetadata1688922241747 } from './migration/postgres//1688922241747-AddAuthToPiecesMetadata'
 import { FlowAndFileProjectId1674788714498 } from './migration/postgres/1674788714498-FlowAndFileProjectId'
 import { initializeSchema1676238396411 } from './migration/postgres/1676238396411-initialize-schema'
@@ -499,6 +501,8 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         AddPageDefinitionTable1766000000000,
         AddPageActiveAndNavigationFields1767000000000,
         AddPageUrlAndCustomDomainFields1768000000000,
+            AddPageAuthAndUserMfaFields1764440229000,
+            AddEmailProviderToPlatform1764461000000,
     ]
 
     const edition = system.getEdition()

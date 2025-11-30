@@ -8,6 +8,8 @@ import React from 'react'
 import { BlockInstance, BlockDefinition } from '../blocks/types'
 import type { IBlockManager } from '../blocks/types'
 import { SchemaRenderer } from '../schema-component/schema-renderer'
+import { useResponsiveStyles } from '../lib/use-responsive-styles'
+import { PageDefinition } from '../lib/pages-api'
 import { DataBlock } from '../blocks/blocks/data-block'
 import { FormBlock } from '../blocks/blocks/form-block'
 import { EnhancedFormBlock } from '../blocks/blocks/enhanced-form-block'
@@ -34,6 +36,9 @@ import { ChartsBlock } from '../blocks/blocks/charts-block'
 import { GanttBlock } from '../blocks/blocks/gantt-block'
 import { KanbanBlock } from '../blocks/blocks/kanban-block'
 import { NavigationBlock } from '../blocks/blocks/navigation-block'
+import { PageLoginBlock } from '../blocks/blocks/page-login-block'
+import { PageRegisterBlock } from '../blocks/blocks/page-register-block'
+import { ProtectedBlock } from '../blocks/blocks/protected-block'
 
 export interface BlockRendererProps {
     block: BlockInstance
@@ -52,12 +57,14 @@ export function BlockRenderer({
     selectedBlockId,
     onBlockDelete,
     onBlockUpdate,
+    pageDefinition,
 }: BlockRendererProps & {
     page?: { blocks: BlockInstance[] }
     onBlockSelect?: (blockId: string | null) => void
     selectedBlockId?: string | null
     onBlockDelete?: (blockId: string) => void
     onBlockUpdate?: (blockId: string, updates: Partial<BlockInstance>) => void
+    pageDefinition?: PageDefinition
 }): React.ReactElement {
     const definition = blockManager.getBlock(block.type)
     
@@ -69,6 +76,13 @@ export function BlockRenderer({
         )
     }
     
+    // Get responsive styles for this block
+    const blockStyles = block.schema?.['x-component-props']?.styles
+    const { cssStyles, isVisible } = useResponsiveStyles(
+        blockStyles,
+        pageDefinition?.responsiveBreakpoints
+    )
+    
     // Get child blocks if this block has children
     const childBlocks = page && block.children
         ? page.blocks.filter(b => block.children?.includes(b.id))
@@ -77,22 +91,65 @@ export function BlockRenderer({
     // Use custom component if available, otherwise use schema renderer
     const CustomComponent = getBlockComponent(block.type)
     
+    // Wrap block with responsive styles wrapper
     if (CustomComponent) {
         // Special handling for LayoutBlock - use enhanced version
         if (block.type === 'LayoutBlock') {
             return (
-                <EnhancedLayoutBlock
-                    block={block}
-                    blockManager={blockManager}
-                    onUpdate={onUpdate}
-                    readonly={readonly}
-                    childBlocks={childBlocks}
-                    allBlocks={page?.blocks || []}
-                    onBlockSelect={onBlockSelect}
-                    selectedBlockId={selectedBlockId}
-                    onBlockDelete={onBlockDelete}
-                    onBlockUpdate={onBlockUpdate}
-                />
+                <div style={cssStyles} className={!isVisible ? 'hidden' : ''}>
+                    <EnhancedLayoutBlock
+                        block={block}
+                        blockManager={blockManager}
+                        onUpdate={onUpdate}
+                        readonly={readonly}
+                        childBlocks={childBlocks}
+                        allBlocks={page?.blocks || []}
+                        onBlockSelect={onBlockSelect}
+                        selectedBlockId={selectedBlockId}
+                        onBlockDelete={onBlockDelete}
+                        onBlockUpdate={onBlockUpdate}
+                    />
+                </div>
+            )
+        }
+
+        // Special handling for ProtectedBlock - pass child blocks and callbacks
+        if (block.type === 'ProtectedBlock') {
+            return (
+                <div style={cssStyles} className={!isVisible ? 'hidden' : ''}>
+                    <ProtectedBlock
+                        block={block}
+                        onUpdate={onUpdate}
+                        readonly={readonly}
+                        childBlocks={childBlocks}
+                        allBlocks={page?.blocks || []}
+                        blockManager={blockManager}
+                        onBlockSelect={onBlockSelect}
+                        selectedBlockId={selectedBlockId}
+                        onBlockDelete={onBlockDelete}
+                        onBlockUpdate={onBlockUpdate}
+                    />
+                </div>
+            )
+        }
+
+        // Special handling for CollapseBlock - pass child blocks and callbacks
+        if (block.type === 'CollapseBlock') {
+            return (
+                <div style={cssStyles} className={!isVisible ? 'hidden' : ''}>
+                    <CollapseBlock
+                        block={block}
+                        onUpdate={onUpdate}
+                        readonly={readonly}
+                        childBlocks={childBlocks}
+                        allBlocks={page?.blocks || []}
+                        blockManager={blockManager}
+                        onBlockSelect={onBlockSelect}
+                        selectedBlockId={selectedBlockId}
+                        onBlockDelete={onBlockDelete}
+                        onBlockUpdate={onBlockUpdate}
+                    />
+                </div>
             )
         }
         
@@ -104,16 +161,22 @@ export function BlockRenderer({
         }
         // Only add readonly if the component signature supports it
         // Most blocks don't need it, so we'll pass it conditionally
-        return <CustomComponent {...props} />
+        return (
+            <div style={cssStyles} className={!isVisible ? 'hidden' : ''}>
+                <CustomComponent {...props} />
+            </div>
+        )
     }
     
     // Fallback to schema renderer
     return (
-        <SchemaRenderer
-            schema={block.schema}
-            value={undefined}
-            onChange={() => {}}
-        />
+        <div style={cssStyles} className={!isVisible ? 'hidden' : ''}>
+            <SchemaRenderer
+                schema={block.schema}
+                value={undefined}
+                onChange={() => {}}
+            />
+        </div>
     )
 }
 
@@ -169,6 +232,12 @@ function getBlockComponent(
             return KanbanBlock
         case 'NavigationBlock':
             return NavigationBlock
+        case 'PageLoginBlock':
+            return PageLoginBlock
+        case 'PageRegisterBlock':
+            return PageRegisterBlock
+        case 'ProtectedBlock':
+            return ProtectedBlock
         default:
             return null
     }
