@@ -95,6 +95,12 @@ export function PageAuthGuard({
 
     // User is authenticated but email not verified
     if (user && !user.verified) {
+        // Store current URL for redirect after verification
+        useEffect(() => {
+            const currentUrl = window.location.pathname + window.location.search
+            localStorage.setItem('page_verification_return_url', currentUrl)
+        }, [])
+        
         return (
             <div className="min-h-screen flex items-center justify-center bg-background p-4">
                 <PageVerifyEmail

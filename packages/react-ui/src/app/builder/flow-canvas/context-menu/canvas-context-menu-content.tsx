@@ -18,12 +18,15 @@ import {
   ContextMenuSubTrigger,
 } from '@/components/ui/context-menu';
 import { Shortcut, ShortcutProps } from '@/components/ui/shortcut';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import {
+  ApFlagId,
   FlowAction,
   FlowActionType,
   FlowOperationType,
   flowStructureUtil,
   StepLocationRelativeToParent,
+  triggerCompatibility,
 } from '@activepieces/shared';
 
 import { useBuilderStateContext } from '../../builder-hooks';
@@ -76,6 +79,13 @@ export const CanvasContextMenuContent = ({
     state.readonly,
     state.setOpenedPieceSelectorStepNameOrAddButtonId,
   ]);
+  const { data: multipleTriggersEnabled } = flagsHooks.useFlag<boolean>(
+    ApFlagId.MULTIPLE_TRIGGERS_ENABLED,
+  );
+  const enabled = multipleTriggersEnabled ?? false;
+  const triggers = triggerCompatibility.getTriggers(flowVersion, enabled);
+  const triggerNames = triggers.map(t => t.name);
+  
   const disabled = selectedNodes.length === 0;
   const areAllStepsSkipped = selectedNodes.every(
     (node) =>
@@ -83,7 +93,7 @@ export const CanvasContextMenuContent = ({
         ?.skip,
   );
   const doSelectedNodesIncludeTrigger = selectedNodes.some(
-    (node) => node === flowVersion.trigger.name,
+    (node) => triggerNames.includes(node),
   );
 
   const firstSelectedStep = flowStructureUtil.getStep(
@@ -121,8 +131,11 @@ export const CanvasContextMenuContent = ({
     !doSelectedNodesIncludeTrigger &&
     contextMenuType === ContextMenuType.STEP &&
     !readonly;
+  // Allow deleting triggers if multiple triggers enabled and more than one trigger exists
   const isTriggerTheOnlySelectedNode =
-    selectedNodes.length === 1 && doSelectedNodesIncludeTrigger;
+    selectedNodes.length === 1 && 
+    doSelectedNodesIncludeTrigger &&
+    (!enabled || triggers.length <= 1); // Can't delete if only one trigger remains
   const showDelete =
     !readonly &&
     contextMenuType === ContextMenuType.STEP &&
@@ -325,6 +338,8 @@ export const CanvasContextMenuContent = ({
                   applyOperation,
                   selectedStep,
                   exitStepSettings,
+                  flowVersion,
+                  multipleTriggersEnabled: enabled,
                 });
               }}
             >

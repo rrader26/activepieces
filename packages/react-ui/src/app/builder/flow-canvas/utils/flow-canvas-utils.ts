@@ -14,6 +14,7 @@ import {
   StepLocationRelativeToParent,
   FlowTrigger,
   FlowTriggerType,
+  triggerCompatibility,
 } from '@activepieces/shared';
 
 import { flowUtilConsts } from './consts';
@@ -25,8 +26,12 @@ import {
   ApGraph,
   ApGraphEndNode,
   ApLoopReturnNode,
+  ApMergeNode,
+  ApNode,
   ApNodeType,
   ApStepNode,
+  ApRouterEndEdge,
+  ApRouterStartEdge,
   ApStraightLineEdge,
 } from './types';
 
@@ -394,6 +399,336 @@ const buildRouterChildGraph = (step: RouterAction) => {
   };
 };
 
+const buildMultipleTriggersGraph = (triggers: FlowTrigger[]): ApGraph => {
+  // SAFETY CHECK: Never allow this function to run with less than 2 triggers
+  if (triggers.length < 2) {
+    console.error('[ERROR buildMultipleTriggersGraph] Called with less than 2 triggers! Falling back to single trigger graph.');
+    // Fall back to single trigger graph
+    return buildGraph(triggers[0]);
+  }
+  
+  // SIMPLE APPROACH: Build each trigger's flow independently, then merge them
+  // No router-like branching - just simple direct connections
+  
+  // Calculate total width of all triggers for even spacing
+  const totalTriggersWidth = triggers.length * flowUtilConsts.AP_NODE_SIZE.STEP.width + 
+    (triggers.length - 1) * flowUtilConsts.HORIZONTAL_SPACE_BETWEEN_NODES;
+  const startX = -totalTriggersWidth / 2;
+  
+  // Build trigger nodes - place them side by side with even spacing
+  const triggerNodes: ApStepNode[] = triggers.map((trigger, index) => {
+    return {
+      id: trigger.name,
+      type: ApNodeType.STEP as const,
+      position: { 
+        x: startX + index * (flowUtilConsts.AP_NODE_SIZE.STEP.width + flowUtilConsts.HORIZONTAL_SPACE_BETWEEN_NODES),
+        y: 0 
+      },
+      data: {
+        step: trigger,
+      },
+      selectable: true,
+      draggable: true,
+      style: {
+        pointerEvents: 'all',
+      },
+    };
+  });
+  
+  // Find the first common action where all triggers converge (if any)
+  const findFirstCommonAction = (): FlowAction | undefined => {
+    if (triggers.length === 0) return undefined;
+    
+    const getActionsFromTrigger = (trigger: FlowTrigger): FlowAction[] => {
+      const actions: FlowAction[] = [];
+      let current: FlowAction | undefined = trigger.nextAction;
+      while (current) {
+        actions.push(current);
+        current = current.nextAction;
+      }
+      return actions;
+    };
+    
+    const firstTriggerActions = getActionsFromTrigger(triggers[0]);
+    if (firstTriggerActions.length === 0) return undefined;
+    
+    for (const action of firstTriggerActions) {
+      const actionName = action.name;
+      const isInAllTriggers = triggers.every(trigger => {
+        const triggerActions = getActionsFromTrigger(trigger);
+        return triggerActions.some(a => a.name === actionName);
+      });
+      
+      if (isInAllTriggers) {
+        return action;
+      }
+    }
+    
+    return undefined;
+  };
+  
+  const firstCommonAction = findFirstCommonAction();
+  
+  // Build graphs for each trigger's unique path (before common action)
+  type TriggerGraph = {
+    nodes: ApNode[];
+    edges: ApEdge[];
+    hasActions: boolean;
+    lastAction?: FlowAction;
+  };
+  
+  const triggerGraphs: TriggerGraph[] = triggers.map((trigger, index) => {
+    if (!trigger.nextAction) {
+      // No next action - return empty graph, we'll add button later
+      return {
+        nodes: [] as ApNode[],
+        edges: [] as ApEdge[],
+        hasActions: false,
+      };
+    }
+    
+    // Check if this trigger goes directly to common action
+    if (firstCommonAction && trigger.nextAction.name === firstCommonAction.name) {
+      return {
+        nodes: [] as ApNode[],
+        edges: [] as ApEdge[],
+        hasActions: false,
+      };
+    }
+    
+    // Collect actions until we reach common action
+    let currentAction: FlowAction | undefined = trigger.nextAction;
+    const uniqueActions: FlowAction[] = [];
+    
+    while (currentAction) {
+      if (firstCommonAction && currentAction.name === firstCommonAction.name) {
+        break;
+      }
+      uniqueActions.push(currentAction);
+      currentAction = currentAction.nextAction;
+      if (uniqueActions.length > 100) break; // Safety
+    }
+    
+    if (uniqueActions.length === 0) {
+      return {
+        nodes: [] as ApNode[],
+        edges: [] as ApEdge[],
+        hasActions: false,
+      };
+    }
+    
+    // Build graph from first unique action
+    const uniqueFlowGraph = buildGraph(uniqueActions[0]);
+    
+    // Offset to position below trigger
+    const offsetY = flowUtilConsts.AP_NODE_SIZE.STEP.height + flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS;
+    const offsetX = triggerNodes[index].position.x;
+    
+    return {
+      nodes: offsetGraph(uniqueFlowGraph, { x: offsetX, y: offsetY }).nodes,
+      edges: offsetGraph(uniqueFlowGraph, { x: offsetX, y: offsetY }).edges,
+      hasActions: true,
+      lastAction: uniqueActions[uniqueActions.length - 1],
+    };
+  });
+  
+  // Build common flow graph (shared by all triggers)
+  const commonFlowGraph = firstCommonAction ? buildGraph(firstCommonAction) : {
+    nodes: [],
+    edges: [],
+  };
+  
+  // Position common flow below all trigger branches
+  const maxTriggerBranchHeight = Math.max(
+    ...triggerGraphs.map(g => calculateGraphBoundingBox(g).height),
+    0
+  );
+  const commonFlowOffsetY = flowUtilConsts.AP_NODE_SIZE.STEP.height + 
+    flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS + 
+    maxTriggerBranchHeight + 
+    flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS;
+  const commonFlowOffsetX = 0; // Center it
+  
+  const offsetCommonFlow = offsetGraph(commonFlowGraph, {
+    x: commonFlowOffsetX,
+    y: commonFlowOffsetY,
+  });
+  
+  // Create edges from triggers to their first actions
+  const triggerToActionEdges: ApEdge[] = [];
+  
+  triggerGraphs.forEach((triggerGraph, index) => {
+    const trigger = triggers[index];
+    const triggerNode = triggerNodes[index];
+    
+    if (trigger.nextAction) {
+      if (triggerGraph.hasActions) {
+        // Trigger has unique actions - connect to first unique action
+        const firstActionNode = triggerGraph.nodes.find(node => 
+          node.type === ApNodeType.STEP && 
+          node.data.step?.name === trigger.nextAction?.name
+        );
+        
+        if (firstActionNode) {
+          triggerToActionEdges.push({
+            id: `${trigger.name}-to-${trigger.nextAction.name}-edge`,
+            source: triggerNode.id,
+            target: firstActionNode.id,
+            type: ApEdgeType.STRAIGHT_LINE as const,
+            data: {
+              drawArrowHead: true,
+              parentStepName: trigger.name,
+            },
+          });
+        }
+      } else if (firstCommonAction) {
+        // Trigger goes directly to common action
+        const firstCommonNode = offsetCommonFlow.nodes.find(node => 
+          node.type === ApNodeType.STEP && 
+          node.data.step?.name === firstCommonAction.name
+        );
+        
+        if (firstCommonNode) {
+          triggerToActionEdges.push({
+            id: `${trigger.name}-to-${firstCommonAction.name}-edge`,
+            source: triggerNode.id,
+            target: firstCommonNode.id,
+            type: ApEdgeType.STRAIGHT_LINE as const,
+            data: {
+              drawArrowHead: true,
+              parentStepName: trigger.name,
+            },
+          });
+        }
+      } else {
+        // No actions - add button
+        const addButtonGraph = createBigAddButtonGraph(trigger as any, {
+          parentStepName: trigger.name,
+          stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
+          edgeId: `${trigger.name}-add-button-edge`,
+        });
+        
+        const addButtonNode = addButtonGraph.nodes.find(node => 
+          node.type === ApNodeType.BIG_ADD_BUTTON
+        );
+        
+        if (addButtonNode) {
+          addButtonNode.position = {
+            x: triggerNode.position.x,
+            y: flowUtilConsts.AP_NODE_SIZE.STEP.height + flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS,
+          };
+          
+          triggerGraph.nodes.push(addButtonNode);
+          triggerGraph.edges.push(...addButtonGraph.edges);
+          
+          triggerToActionEdges.push({
+            id: `${trigger.name}-to-add-button-edge`,
+            source: triggerNode.id,
+            target: addButtonNode.id,
+            type: ApEdgeType.STRAIGHT_LINE as const,
+            data: {
+              drawArrowHead: false,
+              parentStepName: trigger.name,
+            },
+          });
+        }
+      }
+    }
+  });
+  
+  // Create edges from trigger branches to common flow (if they have unique actions)
+  const branchToCommonEdges: ApEdge[] = [];
+  
+  triggerGraphs.forEach((triggerGraph, index) => {
+    if (triggerGraph.hasActions && triggerGraph.lastAction && firstCommonAction) {
+      const lastNodeInBranch = triggerGraph.nodes
+        .filter(node => node.type === ApNodeType.STEP)
+        .find(node => node.data.step?.name === triggerGraph.lastAction?.name);
+      
+      const firstCommonNode = offsetCommonFlow.nodes.find(node => 
+        node.type === ApNodeType.STEP && 
+        node.data.step?.name === firstCommonAction.name
+      );
+      
+      if (lastNodeInBranch && firstCommonNode) {
+        branchToCommonEdges.push({
+          id: `${triggerGraph.lastAction.name}-to-${firstCommonAction.name}-edge`,
+          source: lastNodeInBranch.id,
+          target: firstCommonNode.id,
+          type: ApEdgeType.STRAIGHT_LINE as const,
+          data: {
+            drawArrowHead: true,
+            parentStepName: triggers[index].name,
+          },
+        });
+      }
+    }
+  });
+  
+  // Collect all nodes and edges
+  const allNodes: ApNode[] = [
+    ...triggerNodes,
+    ...triggerGraphs.flatMap(g => g.nodes),
+    ...offsetCommonFlow.nodes.filter(n => n.type !== ApNodeType.GRAPH_END_WIDGET),
+  ];
+  
+  const allEdges: ApEdge[] = [
+    ...triggerToActionEdges,
+    ...triggerGraphs.flatMap(g => g.edges),
+    ...branchToCommonEdges,
+    ...offsetCommonFlow.edges,
+  ];
+  
+  // Find or create the graph end widget
+  const allStepNodes = allNodes.filter(node => node.type === ApNodeType.STEP) as ApStepNode[];
+  const lastStepNode = allStepNodes.reduce((last, current) => {
+    if (!last) return current;
+    return current.position.y > last.position.y ? current : last;
+  }, undefined as ApStepNode | undefined);
+  
+  let graphEndWidget: ApGraphEndNode;
+  if (lastStepNode) {
+    graphEndWidget = {
+      id: 'flow-end-widget',
+      type: ApNodeType.GRAPH_END_WIDGET,
+      position: {
+        x: lastStepNode.position.x + flowUtilConsts.AP_NODE_SIZE.STEP.width / 2,
+        y: lastStepNode.position.y + 
+           flowUtilConsts.AP_NODE_SIZE.STEP.height + 
+           flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS,
+      },
+      data: {
+        showWidget: true,
+      },
+      selectable: false,
+    };
+  } else {
+    // No steps - place end widget below triggers
+    const centerX = triggerNodes.length > 0 
+      ? triggerNodes[Math.floor(triggerNodes.length / 2)].position.x
+      : 0;
+    graphEndWidget = {
+      id: 'flow-end-widget',
+      type: ApNodeType.GRAPH_END_WIDGET,
+      position: {
+        x: centerX,
+        y: flowUtilConsts.AP_NODE_SIZE.STEP.height + flowUtilConsts.VERTICAL_SPACE_BETWEEN_STEPS,
+      },
+      data: {
+        showWidget: true,
+      },
+      selectable: false,
+    };
+  }
+  
+  allNodes.push(graphEndWidget);
+  
+  return {
+    nodes: allNodes,
+    edges: allEdges,
+  };
+};
+
 const offsetRouterChildSteps = (childGraphs: ApGraph[]) => {
   const childGraphsBoundingBoxes = childGraphs.map((childGraph) =>
     calculateGraphBoundingBox(childGraph),
@@ -490,8 +825,47 @@ const getStepStatus = (
 };
 
 export const flowCanvasUtils = {
-  convertFlowVersionToGraph(version: FlowVersion): ApGraph {
-    const graph = buildGraph(version.trigger);
+  convertFlowVersionToGraph(version: FlowVersion, multipleTriggersEnabled: boolean = false): ApGraph {
+    // Get triggers using compatibility helper
+    const triggers = triggerCompatibility.getTriggers(version, multipleTriggersEnabled);
+    
+    console.debug('[DEBUG convertFlowVersionToGraph]', {
+      multipleTriggersEnabled,
+      triggersCount: triggers.length,
+      versionTriggersCount: version.triggers?.length ?? 0,
+      hasTriggersArray: !!version.triggers,
+      triggersArrayIsArray: Array.isArray(version.triggers),
+    });
+    
+    // CRITICAL: Only use multiple triggers graph if we ACTUALLY have 2+ triggers
+    // Even if feature flag is enabled, single trigger should use standard graph
+    // Must check BOTH version.triggers.length AND triggers.length to be absolutely sure
+    const actualTriggerCount = triggers.length;
+    const versionTriggerCount = version.triggers?.length ?? 0;
+    
+    const hasMultipleTriggers = multipleTriggersEnabled && 
+      version.triggers && 
+      Array.isArray(version.triggers) && 
+      versionTriggerCount > 1 &&  // Must be > 1, not >= 1
+      actualTriggerCount > 1;     // Must be > 1, not >= 1
+    
+    console.debug('[DEBUG convertFlowVersionToGraph] Decision:', {
+      hasMultipleTriggers,
+      actualTriggerCount,
+      versionTriggerCount,
+      willUseMultipleTriggersGraph: hasMultipleTriggers,
+    });
+    
+    // ABSOLUTE CHECK: Never use multiple triggers graph with just one trigger
+    if (hasMultipleTriggers && actualTriggerCount > 1 && versionTriggerCount > 1) {
+      console.debug('[DEBUG convertFlowVersionToGraph] Using multiple triggers graph');
+      return buildMultipleTriggersGraph(triggers);
+    }
+    
+    // Single trigger (backward compatible) or feature flag disabled
+    // Use standard buildGraph which creates a simple linear flow
+    console.debug('[DEBUG convertFlowVersionToGraph] Using single trigger graph');
+    const graph = buildGraph(triggers[0]);
     const graphEndWidget = graph.nodes.findLast(
       (node) => node.type === ApNodeType.GRAPH_END_WIDGET,
     ) as ApGraphEndNode;

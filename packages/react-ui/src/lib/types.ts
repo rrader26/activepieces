@@ -77,6 +77,7 @@ export type PieceSelectorOperation =
       };
     }
   | { type: FlowOperationType.UPDATE_TRIGGER }
+  | { type: FlowOperationType.ADD_TRIGGER }
   | {
       type: FlowOperationType.UPDATE_ACTION;
       stepName: string;

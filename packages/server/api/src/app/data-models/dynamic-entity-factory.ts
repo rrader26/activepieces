@@ -33,6 +33,8 @@ function mapFieldTypeToTypeORM(fieldType: FieldType): string {
             return 'boolean'
         case 'date':
         case 'datetime':
+        case 'createdOn':
+        case 'lastModified':
             return TIMESTAMP_COLUMN_TYPE
         case 'json':
             return JSON_COLUMN_TYPE
@@ -40,6 +42,13 @@ function mapFieldTypeToTypeORM(fieldType: FieldType): string {
             return JSONB_COLUMN_TYPE
         case 'array':
             return JSONB_COLUMN_TYPE // Store arrays as JSON
+        case 'createdBy':
+        case 'lastModifiedBy':
+            return 'varchar' // Store user ID as string
+        case 'formula':
+            // Formula fields are computed - determine type from formulaType
+            // For now, default to text. In production, you'd evaluate the formula type
+            return 'varchar'
         default:
             return 'varchar' // Default to varchar for unknown types
     }
@@ -178,11 +187,38 @@ export async function syncCollectionTable(collection: ICollection): Promise<void
         // Get expected columns from collection
         const expectedColumns = new Set<string>(['id', 'created', 'updated'])
         collection.getFields().forEach(field => {
-            expectedColumns.add(field.options.name)
+            // Skip link row fields - they use junction tables or foreign keys
+            if (field.options.type === 'linkRow') {
+                const linkRowOptions = field.options as any
+                // For one-to-many, we create a foreign key column
+                if (linkRowOptions.relationType === 'one-to-many') {
+                    expectedColumns.add(`${field.options.name}_id`)
+                }
+                // For many-to-many, we don't create a column (uses junction table)
+            } else {
+                expectedColumns.add(field.options.name)
+            }
         })
 
         // Add missing columns
         for (const field of collection.getFields()) {
+            // Skip link row many-to-many fields (they use junction tables)
+            if (field.options.type === 'linkRow') {
+                const linkRowOptions = field.options as any
+                if (linkRowOptions.relationType === 'many-to-many') {
+                    continue // Junction table will be created separately
+                }
+                // For one-to-many, create foreign key column
+                const foreignKeyColumn = `${field.options.name}_id`
+                if (existingColumns.includes(foreignKeyColumn)) {
+                    continue
+                }
+                const columnDef = `"${foreignKeyColumn}" varchar(21)`
+                const alterSQL = `ALTER TABLE ${schemaPrefix}"${tableName}" ADD COLUMN ${columnDef}`
+                await queryRunner.query(alterSQL)
+                continue
+            }
+
             const fieldName = field.options.name
             if (existingColumns.includes(fieldName)) {
                 continue // Column already exists

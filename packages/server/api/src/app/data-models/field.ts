@@ -127,12 +127,38 @@ export class Field implements IField {
                 }
                 break
 
+            case 'createdOn':
+            case 'lastModified':
+                // Auto-timestamp fields - accept Date or string
+                if (!(value instanceof Date) && typeof value !== 'string') {
+                    return { valid: false, error: 'Expected date or date string' }
+                }
+                break
+
+            case 'createdBy':
+            case 'lastModifiedBy':
+                // User tracking fields - accept string (user ID)
+                if (typeof value !== 'string') {
+                    return { valid: false, error: 'Expected string (user ID)' }
+                }
+                break
+
             case 'relation':
             case 'belongsTo':
             case 'hasMany':
             case 'belongsToMany':
             case 'hasOne':
                 // Relations are validated separately
+                break
+
+            case 'linkRow':
+                // Link row fields - accept array of IDs (many-to-many) or single ID (one-to-many)
+                // Validation is handled by the link row handler
+                break
+
+            case 'formula':
+                // Formula fields are computed - no validation needed for input
+                // The formula itself is validated separately
                 break
 
             default:

@@ -6,6 +6,7 @@
  */
 
 import { DataSource } from 'typeorm'
+import type { FilterGroup, FilterCondition } from './filter-operators'
 
 /**
  * Field type definitions
@@ -22,6 +23,12 @@ export type FieldType =
     | 'json'
     | 'jsonb'
     | 'array'
+    | 'linkRow' // Link row field for relationships (like Baserow)
+    | 'createdOn' // Auto-populated timestamp on creation
+    | 'lastModified' // Auto-populated timestamp on create/update
+    | 'createdBy' // Auto-populated user ID on creation
+    | 'lastModifiedBy' // Auto-populated user ID on create/update
+    | 'formula' // Calculated field with formula expression
     | 'relation'
     | 'belongsTo'
     | 'hasMany'
@@ -46,6 +53,16 @@ export interface FieldOptions {
     target?: string // Collection name
     foreignKey?: string
     sourceKey?: string
+    
+    // For linkRow fields (Baserow-style relationships)
+    targetCollection?: string // Name of the target collection
+    relationType?: 'one-to-many' | 'many-to-many' // Default: many-to-many
+    createRelatedField?: boolean // Whether to create related field in target collection
+    relatedFieldName?: string // Name of the related field (auto-generated if not provided)
+    
+    // For formula fields
+    formula?: string // Formula expression (e.g., "field1 + field2")
+    formulaType?: 'text' | 'number' | 'boolean' | 'date' // Result type of formula
     
     // For array fields
     elementType?: FieldType
@@ -190,15 +207,45 @@ export interface IRepository {
     destroy(filter: Record<string, any>): Promise<void>
 }
 
+// Re-export filter types for convenience
+export type { FilterCondition, FilterGroup } from './filter-operators'
+export { FilterOperator } from './filter-operators'
+
+/**
+ * Aggregation type
+ */
+export type AggregationType = 'sum' | 'avg' | 'count' | 'min' | 'max'
+
+/**
+ * Aggregation option
+ */
+export interface AggregationOption {
+    field: string
+    type: AggregationType
+    alias?: string // Optional alias for the aggregation result
+}
+
 /**
  * Find options for querying
  */
 export interface FindOptions {
-    where?: Record<string, any>
-    order?: Record<string, 'ASC' | 'DESC'>
+    where?: Record<string, any> // Simple where (for backward compatibility)
+    filter?: FilterGroup | FilterCondition // Advanced filtering
+    order?: Record<string, 'ASC' | 'DESC'> | SortOption[] // Sorting
     limit?: number
     offset?: number
     relations?: string[]
+    search?: string // Full-text search
+    groupBy?: string | string[] // Group by field(s)
+    aggregations?: AggregationOption[] // Aggregations to calculate
+}
+
+/**
+ * Sort option
+ */
+export interface SortOption {
+    field: string
+    direction: 'ASC' | 'DESC'
 }
 
 /**

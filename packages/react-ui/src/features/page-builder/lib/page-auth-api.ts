@@ -43,7 +43,7 @@ export interface SignInPageUserResponse {
 
 export interface VerifyEmailRequest {
     userId: string
-    platformId: string
+    platformId?: string // Optional - will be looked up if not provided
     code: string
 }
 

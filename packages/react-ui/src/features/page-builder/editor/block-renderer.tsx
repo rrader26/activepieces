@@ -13,6 +13,7 @@ import { PageDefinition } from '../lib/pages-api'
 import { DataBlock } from '../blocks/blocks/data-block'
 import { FormBlock } from '../blocks/blocks/form-block'
 import { EnhancedFormBlock } from '../blocks/blocks/enhanced-form-block'
+import { FormViewBlock } from '../blocks/blocks/form-view-block'
 import { LayoutBlock } from '../blocks/blocks/layout-block'
 import { EnhancedLayoutBlock } from '../blocks/blocks/enhanced-layout-block'
 import { CardBlock } from '../blocks/blocks/card-block'
@@ -84,8 +85,11 @@ export function BlockRenderer({
     )
     
     // Get child blocks if this block has children
-    const childBlocks = page && block.children
+    // Check both block.children array and parentId relationships
+    const childBlocks = page && block.children && block.children.length > 0
         ? page.blocks.filter(b => block.children?.includes(b.id))
+        : page && block.id
+        ? page.blocks.filter(b => b.parentId === block.id)
         : []
     
     // Use custom component if available, otherwise use schema renderer
@@ -189,6 +193,8 @@ function getBlockComponent(
         case 'FormBlock':
             // Use enhanced form block for collection-aware forms
             return EnhancedFormBlock
+        case 'FormViewBlock':
+            return FormViewBlock
         case 'LayoutBlock':
             return LayoutBlock
         case 'CardBlock':

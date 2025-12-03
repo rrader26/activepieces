@@ -19,6 +19,7 @@ export interface PageDefinition {
     slug?: string // URL-friendly identifier for the page
     url?: string // Full URL path for the page
     platformId: string // Platform ID for scoping pages
+    applicationId?: string // Application ID for grouping pages within a platform
     projectId?: string // Optional project ID for project-specific pages
     blocks: any // BlockInstance[] stored as JSON
     metadata?: Record<string, any> // Additional metadata
@@ -30,6 +31,7 @@ export interface PageDefinition {
     navigationMenu?: NavigationMenuItem[] // Navigation menu items (for master pages)
     customDomain?: string // Custom domain for this page
     requiresAuth?: boolean // Whether this page requires authentication (page users only, not platform admins)
+    showHeader?: boolean // Whether to show the page header (title and description) - defaults to true
     created: Date
     updated: Date
 }
@@ -56,6 +58,10 @@ export const PageDefinitionEntity = new EntitySchema<PageDefinition>({
         platformId: {
             ...ApIdSchema,
             nullable: false,
+        },
+        applicationId: {
+            ...ApIdSchema,
+            nullable: true,
         },
         projectId: {
             ...ApIdSchema,
@@ -114,6 +120,11 @@ export const PageDefinitionEntity = new EntitySchema<PageDefinition>({
             type: Boolean,
             nullable: false,
             default: false,
+        },
+        showHeader: {
+            type: Boolean,
+            nullable: true,
+            default: true,
         },
         created: {
             name: 'created',

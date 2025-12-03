@@ -99,6 +99,7 @@ export const PollingJobData = Type.Object({
 export type PollingJobData = Static<typeof PollingJobData>
 
 export const ExecuteFlowJobData = Type.Object({
+    triggerId: Type.Optional(Type.String()), // Optional: which trigger to execute from (for multiple triggers)
     projectId: Type.String(),
     platformId: Type.String(),
     jobType: Type.Literal(WorkerJobType.EXECUTE_FLOW),

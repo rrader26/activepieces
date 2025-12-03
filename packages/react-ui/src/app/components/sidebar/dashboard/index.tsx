@@ -1,10 +1,12 @@
 import { t } from 'i18next';
+import React from 'react';
 import {
   Database,
   FileText,
   GitBranch,
   Link2,
   ListTodo,
+  Network,
   Package,
   Puzzle,
   Store,
@@ -38,12 +40,21 @@ import { ApSidebarItem, SidebarItemType } from '../ap-sidebar-item';
 import { AppSidebarHeader } from '../sidebar-header';
 import { SidebarUser } from '../sidebar-user';
 import SidebarUsageLimits from '../sidebare-usage-limits';
+import { ApplicationSelector } from '@/features/applications/components/application-selector';
+import { useApplicationContext } from '@/contexts/application-context';
 
 export function ProjectDashboardSidebar() {
   const { platform } = platformHooks.useCurrentPlatform();
   const { project } = projectHooks.useCurrentProject();
   const { checkAccess } = useAuthorization();
   const { embedState } = useEmbedding();
+  const { selectedApplication } = useApplicationContext();
+  
+  // Debug logging
+  React.useEffect(() => {
+    console.log('[ProjectDashboardSidebar] selectedApplication:', selectedApplication)
+    console.log('[ProjectDashboardSidebar] Will show application items:', !!selectedApplication)
+  }, [selectedApplication])
 
   const permissionFilter = (link: SidebarGeneralItemType) => {
     if (link.type === 'link') {
@@ -77,6 +88,17 @@ export function ProjectDashboardSidebar() {
       pathname.includes('/issues'),
   };
 
+  const flobyteLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/flobyte'),
+    icon: Network,
+    label: 'Flobyte',
+    hasPermission: true,
+    isSubItem: false,
+    show: true,
+    isActive: (pathname) => pathname.includes('/flobyte'),
+  };
+
   const tablesLink: SidebarItemType = {
     type: 'link',
     to: authenticationSession.appendProjectRoutePrefix('/tables'),
@@ -86,6 +108,8 @@ export function ProjectDashboardSidebar() {
     hasPermission: checkAccess(Permission.READ_TABLE),
     isSubItem: false,
   };
+
+  // Applications link removed - users can create/manage applications via the dropdown
 
   const collectionsLink: SidebarItemType = {
     type: 'link',
@@ -128,50 +152,64 @@ export function ProjectDashboardSidebar() {
     show: true,
   };
 
-  // Marketplace at top, then other items
-  const items = [marketplaceLink, flowsLink, tablesLink, collectionsLink, pagesLink, todosLink, releasesLink].filter(
-    permissionFilter,
-  );
+  // Global items (shown when no application is selected)
+  const connectionsLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/connections'),
+    label: t('Connections'),
+    icon: Link2,
+    hasPermission: checkAccess(Permission.READ_APP_CONNECTION),
+    show: true,
+    isSubItem: false,
+  };
 
-  const otherItems: SidebarItemType[] = [
-    {
-      type: 'link',
-      to: authenticationSession.appendProjectRoutePrefix('/connections'),
-      label: t('Connections'),
-      icon: Link2,
-      hasPermission: checkAccess(Permission.READ_APP_CONNECTION),
-      show: true,
-      isSubItem: false,
-    },
-    {
-      type: 'link',
-      to: authenticationSession.appendProjectRoutePrefix('/mcps'),
-      label: t('MCP'),
-      show: platform.plan.mcpsEnabled || !embedState.isEmbedded,
-      hasPermission: checkAccess(Permission.READ_MCP),
-      icon: McpSvg,
-      isSubItem: false,
-    },
-    // Items previously in "More" dropdown - now shown directly
-    {
-      type: 'link',
-      to: authenticationSession.appendProjectRoutePrefix('/settings/pieces'),
-      label: t('Pieces'),
-      icon: Puzzle,
-      show: true,
-      hasPermission: true,
-      isSubItem: false,
-    },
-    {
-      type: 'link',
-      to: authenticationSession.appendProjectRoutePrefix('/settings/environments'),
-      label: t('Environments'),
-      icon: GitBranch,
-      show: checkAccess(Permission.READ_PROJECT_RELEASE),
-      hasPermission: checkAccess(Permission.READ_PROJECT_RELEASE),
-      isSubItem: false,
-    },
-  ];
+  const mcpLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/mcps'),
+    label: t('MCP'),
+    show: platform.plan.mcpsEnabled || !embedState.isEmbedded,
+    hasPermission: checkAccess(Permission.READ_MCP),
+    icon: McpSvg,
+    isSubItem: false,
+  };
+
+  const piecesLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/settings/pieces'),
+    label: t('Pieces'),
+    icon: Puzzle,
+    show: true,
+    hasPermission: true,
+    isSubItem: false,
+  };
+
+  const environmentsLink: SidebarItemType = {
+    type: 'link',
+    to: authenticationSession.appendProjectRoutePrefix('/settings/environments'),
+    label: t('Environments'),
+    icon: GitBranch,
+    show: checkAccess(Permission.READ_PROJECT_RELEASE),
+    hasPermission: checkAccess(Permission.READ_PROJECT_RELEASE),
+    isSubItem: false,
+  };
+
+  // Always show all items - filtering happens on each page based on selected application
+  // Applications menu item removed - users can manage applications via the dropdown
+  // Marketplace is first, right below the application dropdown, followed by My Approvals
+  const allItems: SidebarItemType[] = [
+    marketplaceLink,
+    todosLink,
+    flowsLink,
+    flobyteLink,
+    pagesLink,
+    collectionsLink,
+    tablesLink,
+    connectionsLink,
+    mcpLink,
+    piecesLink,
+    environmentsLink,
+  ].filter(permissionFilter);
+
 
   return (
     !embedState.hideSideNav && (
@@ -179,26 +217,21 @@ export function ProjectDashboardSidebar() {
         <AppSidebarHeader />
 
         <SidebarContent className="gap-y-0">
+          {/* Application Selector */}
           <SidebarGroup>
-            <SidebarGroupLabel>{t('Automations')}</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {items.map((item) => (
-                  <ApSidebarItem key={item.label} {...item} />
-                ))}
-              </SidebarMenu>
+              <div className="px-2 py-2">
+                <ApplicationSelector />
+              </div>
             </SidebarGroupContent>
           </SidebarGroup>
 
           <SidebarGroup>
-            <SidebarGroupLabel>{t('Other')}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {otherItems
-                  .filter(permissionFilter)
-                  .map((item) => (
-                    <ApSidebarItem key={item.label} {...item} />
-                  ))}
+                {allItems.map((item) => (
+                  <ApSidebarItem key={item.label} {...item} />
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

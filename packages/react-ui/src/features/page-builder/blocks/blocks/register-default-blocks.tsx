@@ -45,6 +45,22 @@ export function registerDefaultBlocks(): void {
         canHaveChildren: true,
     })
 
+    // Form View Block
+    blockManager.registerBlock({
+        type: 'FormViewBlock',
+        title: 'Form View',
+        description: 'Display a public form view that submits data to a collection',
+        category: 'form',
+        defaultSchema: {
+            'x-component': 'Card',
+            title: 'Form View',
+            'x-component-props': {
+                formToken: '',
+            },
+        },
+        canHaveChildren: false,
+    })
+
     // Details Block
     blockManager.registerBlock({
         type: 'DetailsBlock',

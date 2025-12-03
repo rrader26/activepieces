@@ -7,6 +7,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePages, useCreatePage, useDeletePage, usePublishPage, useUnpublishPage, useUpdatePage } from '@/features/page-builder/lib/pages-hooks'
+import { useApplicationContext } from '@/contexts/application-context'
 import { PageSummary, NavigationMenuItem } from '@/features/page-builder/lib/pages-api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -53,8 +54,9 @@ import { Badge } from '@/components/ui/badge'
 export function PagesPage(): React.ReactElement {
     const navigate = useNavigate()
     const [showCreateDialog, setShowCreateDialog] = useState(false)
+    const { selectedApplication } = useApplicationContext()
     
-    const { data: pagesData, isLoading, refetch } = usePages()
+    const { data: pagesData, isLoading, refetch } = usePages(selectedApplication?.id)
     const createPage = useCreatePage()
     const deletePage = useDeletePage()
     const publishPage = usePublishPage()

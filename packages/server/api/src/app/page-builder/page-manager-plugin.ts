@@ -11,11 +11,15 @@ import { StatusCodes } from 'http-status-codes'
 import { ActivepiecesPlugin } from '../plugins/activepieces-plugin'
 import { databaseConnection } from '../database/database-connection'
 import { PageDefinitionEntity, PageDefinition } from './entities/page-definition.entity'
-import { apId, PrincipalType } from '@activepieces/shared'
+import { apId, PrincipalType, ErrorCode } from '@activepieces/shared'
 import { flowExecutionService } from './flow-execution-service'
 import { flowPageDataService } from './flow-page-data-service'
 import { pageUserService } from './page-user-service'
 import { jwtUtils, JwtSignAlgorithm } from '../helper/jwt-utils'
+import { SubscriptionLimitsHelper } from '../custom-features/subscription-plans/subscription-limits-helper'
+import { system } from '../helper/system/system'
+
+const log = system.globalLogger()
 
 /**
  * Generate a URL-friendly slug from a title
@@ -83,10 +87,30 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
             return request.principal?.projectId
         }
 
+        // Helper to check if pages feature is enabled
+        const checkPagesFeatureEnabled = async (request: any): Promise<void> => {
+            const platformId = getPlatformId(request)
+            await SubscriptionLimitsHelper.checkFeatureEnabledOrThrow({
+                platformId,
+                feature: 'pages',
+                log: request.log,
+            })
+        }
+
         // List all pages for the platform
-        this.app.get('/v1/pages', async (request, reply) => {
+        this.app.get<{
+            Querystring: { applicationId?: string }
+        }>('/v1/pages', {
+            schema: {
+                querystring: Type.Object({
+                    applicationId: Type.Optional(Type.String()),
+                }),
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
             const platformId = getPlatformId(request)
             const projectId = getProjectId(request)
+            const applicationId = request.query.applicationId
 
             const repository = dataSource.getRepository(PageDefinitionEntity)
 
@@ -97,6 +121,14 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 queryBuilder.andWhere('(page.projectId = :projectId OR page.projectId IS NULL)', { projectId })
             } else {
                 queryBuilder.andWhere('page.projectId IS NULL')
+            }
+
+            // Filter by applicationId if provided
+            if (applicationId) {
+                queryBuilder.andWhere('(page.applicationId = :applicationId OR page.applicationId IS NULL)', { applicationId })
+            } else {
+                // If no applicationId is specified, only show pages without an applicationId
+                queryBuilder.andWhere('page.applicationId IS NULL')
             }
 
             const pages = await queryBuilder
@@ -185,6 +217,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 navigationMenu: page.navigationMenu,
                 customDomain: page.customDomain,
                 requiresAuth: page.requiresAuth ?? false,
+                showHeader: page.showHeader !== undefined && page.showHeader !== null ? Boolean(page.showHeader) : true,
                 createdAt: page.created,
                 updatedAt: page.updated,
             }
@@ -241,6 +274,10 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 allowedPrincipals: [PrincipalType.UNKNOWN, PrincipalType.USER, PrincipalType.SERVICE],
             },
         }, async (request, reply) => {
+            // Check if pages feature is enabled (only for authenticated requests)
+            if (request.principal?.type !== PrincipalType.UNKNOWN) {
+                await checkPagesFeatureEnabled(request)
+            }
             // Try to get platformId from request principal, or from query param for public access
             let platformId = getPlatformId(request)
             
@@ -296,6 +333,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 navigationMenu: page.navigationMenu,
                 customDomain: page.customDomain,
                 requiresAuth: page.requiresAuth ?? false,
+                showHeader: page.showHeader !== undefined && page.showHeader !== null ? Boolean(page.showHeader) : true,
                 containerWidth: responsiveSettings.containerWidth,
                 customContainerWidth: responsiveSettings.customContainerWidth,
                 responsiveBreakpoints: responsiveSettings.responsiveBreakpoints,
@@ -338,6 +376,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 }),
             },
         }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
             const platformId = getPlatformId(request)
             const projectId = request.body.projectId || getProjectId(request)
 
@@ -434,6 +473,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 url?: string
                 customDomain?: string
                 requiresAuth?: boolean
+                showHeader?: boolean
                 containerWidth?: 'full' | 'container' | 'custom'
                 customContainerWidth?: number
                 responsiveBreakpoints?: {
@@ -460,6 +500,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                     url: Type.Optional(Type.String()),
                     customDomain: Type.Optional(Type.String()),
                     requiresAuth: Type.Optional(Type.Boolean()),
+                    showHeader: Type.Optional(Type.Boolean()),
                     containerWidth: Type.Optional(Type.Union([
                         Type.Literal('full'),
                         Type.Literal('container'),
@@ -563,6 +604,12 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
             if (request.body.requiresAuth !== undefined) {
                 page.requiresAuth = request.body.requiresAuth
             }
+            if (request.body.showHeader !== undefined) {
+                // Explicitly set to boolean to ensure false values are saved
+                const showHeaderValue = Boolean(request.body.showHeader)
+                page.showHeader = showHeaderValue
+                log.info({ pageId: page.id, showHeader: showHeaderValue }, 'Setting showHeader value')
+            }
             
             // Store responsive settings in metadata
             if (request.body.containerWidth !== undefined || 
@@ -582,26 +629,48 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
             page.updated = new Date()
 
             await repository.save(page)
-
-            return {
-                id: page.id,
-                title: page.title,
-                description: page.description,
-                slug: page.slug,
-                url: page.url,
-                blocks: page.blocks,
-                metadata: page.metadata,
-                version: page.version,
-                published: page.published,
-                publishedAt: page.publishedAt,
-                active: page.active ?? true,
-                isMaster: page.isMaster ?? false,
-                navigationMenu: page.navigationMenu,
-                customDomain: page.customDomain,
-                requiresAuth: page.requiresAuth ?? false,
-                createdAt: page.created,
-                updatedAt: page.updated,
+            
+            // Reload the page from database to ensure we have the latest values
+            const savedPage = await repository.findOne({
+                where: { id: page.id },
+            })
+            
+            if (!savedPage) {
+                throw new Error('Page not found after save')
             }
+            
+            const showHeaderValue = savedPage.showHeader !== undefined && savedPage.showHeader !== null ? Boolean(savedPage.showHeader) : true
+            log.info({ 
+                pageId: savedPage.id, 
+                showHeaderRaw: savedPage.showHeader,
+                showHeaderType: typeof savedPage.showHeader,
+                showHeaderValue: showHeaderValue
+            }, 'Page saved, returning value from database')
+
+            const response = {
+                id: savedPage.id,
+                title: savedPage.title,
+                description: savedPage.description,
+                slug: savedPage.slug,
+                url: savedPage.url,
+                blocks: savedPage.blocks,
+                metadata: savedPage.metadata,
+                version: savedPage.version,
+                published: savedPage.published,
+                publishedAt: savedPage.publishedAt,
+                active: savedPage.active ?? true,
+                isMaster: savedPage.isMaster ?? false,
+                navigationMenu: savedPage.navigationMenu,
+                customDomain: savedPage.customDomain,
+                requiresAuth: savedPage.requiresAuth ?? false,
+                showHeader: showHeaderValue,
+                createdAt: savedPage.created,
+                updatedAt: savedPage.updated,
+            }
+            
+            log.info({ pageId: response.id, showHeader: response.showHeader }, 'Returning page response with showHeader')
+            
+            return response
         })
 
         // Publish page
@@ -708,6 +777,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
 
         // Get published pages (for public rendering)
         this.app.get('/v1/pages/published', async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
             const platformId = getPlatformId(request)
             const repository = dataSource.getRepository(PageDefinitionEntity)
 
@@ -1152,18 +1222,56 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
             }
         })
 
+        // Get page user by ID (for email verification - allows looking up platformId)
+        this.app.get<{
+            Params: { userId: string }
+        }>('/v1/pages/auth/user/:userId', {
+            schema: {
+                params: Type.Object({
+                    userId: Type.String(),
+                }),
+            },
+            config: {
+                skipAuth: true, // Skip standard auth - this is a public endpoint for email verification
+                allowedPrincipals: [PrincipalType.UNKNOWN, PrincipalType.USER, PrincipalType.SERVICE],
+            },
+        }, async (request, reply) => {
+            try {
+                const user = await pageUserService(request.log).getByIdOnly(request.params.userId)
+
+                if (!user) {
+                    return reply.code(StatusCodes.NOT_FOUND).send({
+                        error: 'User not found',
+                    })
+                }
+
+                // Only return minimal info needed for verification
+                return reply.code(StatusCodes.OK).send({
+                    userId: user.id,
+                    platformId: user.platformId,
+                    email: user.email,
+                })
+            } catch (error: any) {
+                request.log.error(error, 'Failed to get page user')
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to get user information',
+                })
+            }
+        })
+
         // Verify email with OTP code
+        // Now supports both: { userId, platformId, code } and { userId, code } (platformId will be looked up)
         this.app.post<{
             Body: {
                 userId: string
-                platformId: string
+                platformId?: string
                 code: string
             }
         }>('/v1/pages/auth/verify-email', {
             schema: {
                 body: Type.Object({
                     userId: Type.String(),
-                    platformId: Type.String(),
+                    platformId: Type.Optional(Type.String()),
                     code: Type.String(),
                 }),
             },
@@ -1173,9 +1281,22 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
             },
         }, async (request, reply) => {
             try {
+                let platformId = request.body.platformId
+
+                // If platformId not provided, look it up from userId
+                if (!platformId) {
+                    const user = await pageUserService(request.log).getByIdOnly(request.body.userId)
+                    if (!user) {
+                        return reply.code(StatusCodes.NOT_FOUND).send({
+                            error: 'User not found',
+                        })
+                    }
+                    platformId = user.platformId
+                }
+
                 const verified = await pageUserService(request.log).verifyEmail(
                     request.body.userId,
-                    request.body.platformId,
+                    platformId,
                     request.body.code
                 )
 
@@ -1189,7 +1310,7 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                     success: true,
                     message: 'Email verified successfully',
                 })
-            } catch (error) {
+            } catch (error: any) {
                 request.log.error(error, 'Failed to verify email')
                 return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
                     error: 'Failed to verify email',
@@ -1357,6 +1478,247 @@ export class PageManagerPlugin extends ActivepiecesPlugin {
                 }
                 return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
                     error: 'Failed to disable MFA',
+                })
+            }
+        })
+
+        // ============================================
+        // Application Management Endpoints
+        // ============================================
+
+        // List applications for a platform
+        this.app.get<{
+            Querystring: { cursor?: string; limit?: number }
+        }>('/v1/applications', {
+            schema: {
+                querystring: Type.Object({
+                    cursor: Type.Optional(Type.String()),
+                    limit: Type.Optional(Type.Number()),
+                }),
+            },
+            config: {
+                allowedPrincipals: [PrincipalType.USER],
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
+            const platformId = getPlatformId(request)
+            if (!platformId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Platform ID is required' })
+            }
+
+            const projectId = getProjectId(request)
+            if (!projectId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Project ID is required' })
+            }
+
+            try {
+                const { applicationService } = await import('./application-service')
+                const result = await applicationService(request.log).list(projectId, platformId, {
+                    cursor: request.query.cursor,
+                    limit: request.query.limit,
+                })
+                return reply.code(StatusCodes.OK).send(result)
+            } catch (error: any) {
+                request.log.error(error, 'Failed to list applications')
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to list applications',
+                })
+            }
+        })
+
+        // Get application by ID
+        this.app.get<{
+            Params: { id: string }
+        }>('/v1/applications/:id', {
+            schema: {
+                params: Type.Object({
+                    id: Type.String(),
+                }),
+            },
+            config: {
+                allowedPrincipals: [PrincipalType.USER],
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
+            const platformId = getPlatformId(request)
+            if (!platformId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Platform ID is required' })
+            }
+
+            const projectId = getProjectId(request)
+            if (!projectId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Project ID is required' })
+            }
+
+            try {
+                const { applicationService } = await import('./application-service')
+                const app = await applicationService(request.log).getById(request.params.id, projectId, platformId)
+                if (!app) {
+                    return reply.code(StatusCodes.NOT_FOUND).send({ error: 'Application not found' })
+                }
+                return reply.code(StatusCodes.OK).send(app)
+            } catch (error: any) {
+                request.log.error(error, 'Failed to get application')
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to get application',
+                })
+            }
+        })
+
+        // Create application
+        this.app.post<{
+            Body: {
+                name: string
+                description?: string
+                slug: string
+                metadata?: Record<string, any>
+            }
+        }>('/v1/applications', {
+            schema: {
+                body: Type.Object({
+                    name: Type.String(),
+                    description: Type.Optional(Type.String()),
+                    slug: Type.String(),
+                    metadata: Type.Optional(Type.Record(Type.String(), Type.Any())),
+                }),
+            },
+            config: {
+                allowedPrincipals: [PrincipalType.USER],
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
+            const platformId = getPlatformId(request)
+            if (!platformId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Platform ID is required' })
+            }
+
+            const projectId = getProjectId(request)
+            if (!projectId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Project ID is required' })
+            }
+
+            try {
+                const { applicationService } = await import('./application-service')
+                const app = await applicationService(request.log).create({
+                    platformId,
+                    projectId,
+                    name: request.body.name,
+                    description: request.body.description,
+                    slug: request.body.slug,
+                    metadata: request.body.metadata,
+                })
+                return reply.code(StatusCodes.CREATED).send(app)
+            } catch (error: any) {
+                request.log.error(error, 'Failed to create application')
+                if (error.code === ErrorCode.VALIDATION) {
+                    return reply.code(StatusCodes.BAD_REQUEST).send({
+                        error: error.params?.message || 'Validation error',
+                    })
+                }
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to create application',
+                })
+            }
+        })
+
+        // Update application
+        this.app.patch<{
+            Params: { id: string }
+            Body: {
+                name?: string
+                description?: string
+                slug?: string
+                active?: boolean
+                metadata?: Record<string, any>
+            }
+        }>('/v1/applications/:id', {
+            schema: {
+                params: Type.Object({
+                    id: Type.String(),
+                }),
+                body: Type.Object({
+                    name: Type.Optional(Type.String()),
+                    description: Type.Optional(Type.String()),
+                    slug: Type.Optional(Type.String()),
+                    active: Type.Optional(Type.Boolean()),
+                    metadata: Type.Optional(Type.Record(Type.String(), Type.Any())),
+                }),
+            },
+            config: {
+                allowedPrincipals: [PrincipalType.USER],
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
+            const platformId = getPlatformId(request)
+            if (!platformId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Platform ID is required' })
+            }
+
+            const projectId = getProjectId(request)
+            if (!projectId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Project ID is required' })
+            }
+
+            try {
+                const { applicationService } = await import('./application-service')
+                const app = await applicationService(request.log).update(
+                    request.params.id,
+                    projectId,
+                    platformId,
+                    request.body
+                )
+                return reply.code(StatusCodes.OK).send(app)
+            } catch (error: any) {
+                request.log.error(error, 'Failed to update application')
+                if (error.code === ErrorCode.ENTITY_NOT_FOUND) {
+                    return reply.code(StatusCodes.NOT_FOUND).send({ error: 'Application not found' })
+                }
+                if (error.code === ErrorCode.VALIDATION) {
+                    return reply.code(StatusCodes.BAD_REQUEST).send({
+                        error: error.params?.message || 'Validation error',
+                    })
+                }
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to update application',
+                })
+            }
+        })
+
+        // Delete application
+        this.app.delete<{
+            Params: { id: string }
+        }>('/v1/applications/:id', {
+            schema: {
+                params: Type.Object({
+                    id: Type.String(),
+                }),
+            },
+            config: {
+                allowedPrincipals: [PrincipalType.USER],
+            },
+        }, async (request, reply) => {
+            await checkPagesFeatureEnabled(request)
+            const platformId = getPlatformId(request)
+            if (!platformId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Platform ID is required' })
+            }
+
+            const projectId = getProjectId(request)
+            if (!projectId) {
+                return reply.code(StatusCodes.BAD_REQUEST).send({ error: 'Project ID is required' })
+            }
+
+            try {
+                const { applicationService } = await import('./application-service')
+                await applicationService(request.log).delete(request.params.id, projectId, platformId)
+                return reply.code(StatusCodes.NO_CONTENT).send()
+            } catch (error: any) {
+                request.log.error(error, 'Failed to delete application')
+                if (error.code === ErrorCode.ENTITY_NOT_FOUND) {
+                    return reply.code(StatusCodes.NOT_FOUND).send({ error: 'Application not found' })
+                }
+                return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send({
+                    error: 'Failed to delete application',
                 })
             }
         })

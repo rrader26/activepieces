@@ -9,7 +9,12 @@ import { DataSource, QueryRunner } from 'typeorm'
 import { apId } from '@activepieces/shared'
 import { databaseConnection } from '../database/database-connection'
 import { ICollection, IRepository, FindOptions, FindOneOptions, ICollectionManager } from './types'
+import { FilterGroup, FilterCondition } from './filter-operators'
 import { getCollectionTableName, createCollectionTable } from './dynamic-entity-factory'
+import { FilterBuilder } from './filter-builder'
+import { loadLinkRowRelations, LinkRowFieldOptions } from './link-row-handler'
+import { applyAutoTimestamps, applyUserTracking } from './auto-fields'
+import { evaluateFormula } from './formula-handler'
 
 /**
  * TypeORM-based repository for dynamic collections
@@ -66,24 +71,75 @@ export class CollectionRepository implements IRepository {
             const params: any[] = []
             let paramIndex = 1
 
-            // Apply where filter
-            if (options?.where && Object.keys(options.where).length > 0) {
+            // Build WHERE clause from filter or where
+            const whereParts: string[] = []
+            
+            // Use advanced filter if provided, otherwise fall back to simple where
+            if (options?.filter) {
+                const filterBuilder = new FilterBuilder({
+                    collection: this.collection,
+                    tableName: this.tableName,
+                    paramIndex,
+                })
+                const filterResult = filterBuilder.build(options.filter as FilterGroup | FilterCondition)
+                if (filterResult.sql) {
+                    whereParts.push(filterResult.sql.replace('WHERE ', ''))
+                    params.push(...filterResult.params)
+                    paramIndex += filterResult.params.length
+                }
+            } else if (options?.where && Object.keys(options.where).length > 0) {
+                // Simple where (backward compatibility)
                 const whereClauses: string[] = []
                 for (const [key, value] of Object.entries(options.where)) {
                     whereClauses.push(`"${key}" = $${paramIndex}`)
                     params.push(value)
                     paramIndex++
                 }
-                sql += ` WHERE ${whereClauses.join(' AND ')}`
+                whereParts.push(whereClauses.join(' AND '))
             }
 
-            // Apply order
-            if (options?.order && Object.keys(options.order).length > 0) {
-                const orderClauses: string[] = []
-                for (const [key, direction] of Object.entries(options.order)) {
-                    orderClauses.push(`"${key}" ${direction}`)
+            // Apply search (full-text search across text fields)
+            if (options?.search) {
+                const searchClauses: string[] = []
+                for (const field of this.collection.getFields()) {
+                    if (field.options.type === 'string' || field.options.type === 'text') {
+                        searchClauses.push(`"${field.options.name}"::text ILIKE $${paramIndex}`)
+                    }
                 }
-                sql += ` ORDER BY ${orderClauses.join(', ')}`
+                if (searchClauses.length > 0) {
+                    const searchValue = `%${options.search}%`
+                    params.push(searchValue)
+                    paramIndex++
+                    whereParts.push(`(${searchClauses.join(' OR ')})`)
+                }
+            }
+
+            // Combine all WHERE conditions
+            if (whereParts.length > 0) {
+                sql += ` WHERE ${whereParts.join(' AND ')}`
+            }
+
+            // Note: We don't use SQL GROUP BY here because we want to show all records
+            // grouped visually. Instead, we'll group records in memory after fetching.
+            // SQL GROUP BY would require aggregations and wouldn't return individual records.
+
+            // Apply order
+            if (options?.order) {
+                const orderClauses: string[] = []
+                if (Array.isArray(options.order)) {
+                    // New format: array of SortOption
+                    for (const sort of options.order) {
+                        orderClauses.push(`"${sort.field}" ${sort.direction}`)
+                    }
+                } else {
+                    // Old format: object (backward compatibility)
+                    for (const [key, direction] of Object.entries(options.order)) {
+                        orderClauses.push(`"${key}" ${direction}`)
+                    }
+                }
+                if (orderClauses.length > 0) {
+                    sql += ` ORDER BY ${orderClauses.join(', ')}`
+                }
             }
 
             // Apply limit and offset
@@ -106,6 +162,34 @@ export class CollectionRepository implements IRepository {
             // Load relations if specified
             if (options?.relations && options.relations.length > 0) {
                 await this.loadRelations(records, options.relations, queryRunner)
+            }
+            
+            // Load link row relationships
+            await this.loadLinkRowRelations(records, queryRunner)
+            
+            // Calculate aggregations if requested
+            let aggregations: Record<string, any> | undefined = undefined
+            if (options?.aggregations && options.aggregations.length > 0) {
+                aggregations = await this.calculateAggregations(records, options.aggregations, queryRunner)
+            }
+            
+            // Group records if groupBy is specified
+            if (options?.groupBy) {
+                const groupedRecords = this.groupRecords(records, options.groupBy)
+                // If aggregations are requested with grouping, calculate per-group aggregations
+                if (aggregations && options.aggregations) {
+                    return this.addGroupAggregations(groupedRecords, options.aggregations, options.groupBy)
+                }
+                return groupedRecords
+            }
+            
+            // Attach aggregations to result if calculated
+            if (aggregations) {
+                // Return records with aggregations metadata
+                return {
+                    records,
+                    aggregations,
+                } as any
             }
             
             return records
@@ -169,15 +253,49 @@ export class CollectionRepository implements IRepository {
             const params: any[] = []
             let paramIndex = 1
 
-            // Apply where filter
-            if (options?.where && Object.keys(options.where).length > 0) {
+            // Build WHERE clause (same logic as find)
+            const whereParts: string[] = []
+            
+            if (options?.filter) {
+                const filterBuilder = new FilterBuilder({
+                    collection: this.collection,
+                    tableName: this.tableName,
+                    paramIndex,
+                })
+                const filterResult = filterBuilder.build(options.filter as FilterGroup | FilterCondition)
+                if (filterResult.sql) {
+                    whereParts.push(filterResult.sql.replace('WHERE ', ''))
+                    params.push(...filterResult.params)
+                    paramIndex += filterResult.params.length
+                }
+            } else if (options?.where && Object.keys(options.where).length > 0) {
                 const whereClauses: string[] = []
                 for (const [key, value] of Object.entries(options.where)) {
                     whereClauses.push(`"${key}" = $${paramIndex}`)
                     params.push(value)
                     paramIndex++
                 }
-                sql += ` WHERE ${whereClauses.join(' AND ')}`
+                whereParts.push(whereClauses.join(' AND '))
+            }
+
+            // Apply search
+            if (options?.search) {
+                const searchClauses: string[] = []
+                for (const field of this.collection.getFields()) {
+                    if (field.options.type === 'string' || field.options.type === 'text') {
+                        searchClauses.push(`"${field.options.name}"::text ILIKE $${paramIndex}`)
+                    }
+                }
+                if (searchClauses.length > 0) {
+                    const searchValue = `%${options.search}%`
+                    params.push(searchValue)
+                    paramIndex++
+                    whereParts.push(`(${searchClauses.join(' OR ')})`)
+                }
+            }
+
+            if (whereParts.length > 0) {
+                sql += ` WHERE ${whereParts.join(' AND ')}`
             }
 
             const result = await queryRunner.query(sql, params)
@@ -201,14 +319,8 @@ export class CollectionRepository implements IRepository {
     /**
      * Create a record
      */
-    async create(values: Record<string, any>): Promise<any> {
+    async create(values: Record<string, any>, userId?: string | null): Promise<any> {
         await this.ensureTable()
-
-        // Validate record
-        const validation = this.collection.validateRecord(values)
-        if (!validation.valid) {
-            throw new Error(`Validation failed: ${JSON.stringify(validation.errors)}`)
-        }
 
         // Apply defaults
         const record: Record<string, any> = { ...values }
@@ -223,11 +335,23 @@ export class CollectionRepository implements IRepository {
             record.id = this.generateId()
         }
 
-        // Add timestamps if enabled
+        // Apply auto-timestamps
+        applyAutoTimestamps(record, this.collection, false)
+
+        // Apply user tracking
+        applyUserTracking(record, this.collection, userId || null, false)
+
+        // Add timestamps if enabled (backward compatibility)
         if (this.collection.options.timestamps !== false) {
             const now = new Date()
             record.created = record.created || now
             record.updated = now
+        }
+
+        // Validate record after auto-fields are applied
+        const validation = this.collection.validateRecord(record)
+        if (!validation.valid) {
+            throw new Error(`Validation failed: ${JSON.stringify(validation.errors)}`)
         }
 
         // Serialize JSON fields
@@ -257,22 +381,47 @@ export class CollectionRepository implements IRepository {
     /**
      * Update records
      */
-    async update(filter: Record<string, any>, values: Record<string, any>): Promise<void> {
+    async update(filter: Record<string, any>, values: Record<string, any>, userId?: string | null): Promise<void> {
         await this.ensureTable()
 
-        // Validate updated values (get a sample record first to validate against)
-        const sampleRecord = await this.findOne({ where: filter })
-        if (sampleRecord) {
-            const updatedRecord = { ...sampleRecord, ...values }
-            const validation = this.collection.validateRecord(updatedRecord)
+        // Get existing records to merge with
+        const existingRecords = await this.find({ where: filter })
+        if (existingRecords.length === 0) {
+            return // No records to update
+        }
+
+        // Apply auto-timestamps and user tracking to each record
+        const updatedRecords = existingRecords.map(record => {
+            const updated = { ...record, ...values }
+            
+            // Apply auto-timestamps (only lastModified will be set)
+            applyAutoTimestamps(updated, this.collection, true)
+            
+            // Apply user tracking (only lastModifiedBy will be set)
+            applyUserTracking(updated, this.collection, userId || null, true)
+            
+            // Validate
+            const validation = this.collection.validateRecord(updated)
             if (!validation.valid) {
                 throw new Error(`Validation failed: ${JSON.stringify(validation.errors)}`)
             }
-        }
+            
+            return updated
+        })
 
-        // Update timestamp
+        // Update timestamp (backward compatibility)
         if (this.collection.options.timestamps !== false) {
             values.updated = new Date()
+        }
+
+        // Merge auto-field values into update values
+        for (const updatedRecord of updatedRecords) {
+            for (const field of this.collection.getFields()) {
+                const fieldName = field.options.name
+                if (field.options.type === 'lastModified' || field.options.type === 'lastModifiedBy') {
+                    values[fieldName] = updatedRecord[fieldName]
+                }
+            }
         }
 
         // Serialize JSON fields
@@ -372,7 +521,7 @@ export class CollectionRepository implements IRepository {
 
     /**
      * Parse record from database
-     * Converts JSON strings back to objects/arrays
+     * Converts JSON strings back to objects/arrays and evaluates formulas
      */
     private parseRecord(record: Record<string, any>): Record<string, any> {
         const parsed: Record<string, any> = { ...record }
@@ -388,6 +537,20 @@ export class CollectionRepository implements IRepository {
                     } catch (e) {
                         // If parsing fails, keep original value
                     }
+                }
+            }
+            
+            // Evaluate formula fields
+            if (field.options.type === 'formula' && field.options.formula) {
+                try {
+                    parsed[field.options.name] = evaluateFormula(
+                        field.options.formula,
+                        parsed,
+                        this.collection
+                    )
+                } catch (error) {
+                    console.error('Error evaluating formula:', error, { field: field.options.name })
+                    parsed[field.options.name] = null
                 }
             }
         }
@@ -489,6 +652,319 @@ export class CollectionRepository implements IRepository {
             }
             // Note: belongsToMany would require a junction table - can be implemented later
         }
+    }
+
+    /**
+     * Load link row relationships for records
+     */
+    private async loadLinkRowRelations(
+        records: any[],
+        queryRunner: QueryRunner
+    ): Promise<void> {
+        if (!this.collectionManager || records.length === 0) {
+            return
+        }
+
+        const platformId = (this.collection.options as any).platformId
+        if (!platformId) {
+            return
+        }
+
+        // Find all link row fields in this collection
+        for (const field of this.collection.getFields()) {
+            if (field.options.type === 'linkRow') {
+                const linkRowOptions = field.options as LinkRowFieldOptions
+                const targetCollectionName = linkRowOptions.targetCollection || linkRowOptions.target
+                
+                if (!targetCollectionName) {
+                    continue
+                }
+
+                const targetCollection = this.collectionManager.getCollection(
+                    targetCollectionName,
+                    platformId
+                )
+                if (!targetCollection) {
+                    continue
+                }
+
+                await loadLinkRowRelations(
+                    records,
+                    field.options.name,
+                    this.collection,
+                    targetCollection,
+                    linkRowOptions,
+                    queryRunner
+                )
+            }
+        }
+    }
+
+    /**
+     * Group records by specified field(s)
+     * Returns records organized in a grouped structure
+     */
+    private groupRecords(records: any[], groupBy: string | string[]): any[] {
+        const groupByFields = Array.isArray(groupBy) ? groupBy : [groupBy]
+        
+        // Validate all group fields exist
+        for (const fieldName of groupByFields) {
+            const field = this.collection.getField(fieldName)
+            if (!field) {
+                throw new Error(`Field "${fieldName}" not found in collection for grouping`)
+            }
+        }
+        
+        // Create a nested map structure for grouping
+        const groupMap = new Map<string, any>()
+        
+        for (const record of records) {
+            // Get the group key(s) for this record
+            const groupKeys: string[] = []
+            for (const fieldName of groupByFields) {
+                const value = record[fieldName]
+                // Convert value to string for grouping (null/undefined becomes "null")
+                const key = value === null || value === undefined ? 'null' : String(value)
+                groupKeys.push(key)
+            }
+            
+            // Create nested structure
+            let currentMap = groupMap
+            for (let i = 0; i < groupKeys.length; i++) {
+                const key = groupKeys[i]
+                const isLast = i === groupKeys.length - 1
+                
+                if (!currentMap.has(key)) {
+                    if (isLast) {
+                        // Last level: store records array
+                        currentMap.set(key, {
+                            groupKey: key,
+                            groupValue: record[groupByFields[i]],
+                            records: [],
+                        })
+                    } else {
+                        // Intermediate level: create nested map
+                        currentMap.set(key, new Map())
+                    }
+                }
+                
+                if (isLast) {
+                    // Add record to the group
+                    const group = currentMap.get(key)
+                    group.records.push(record)
+                } else {
+                    // Navigate to next level
+                    currentMap = currentMap.get(key)
+                }
+            }
+        }
+        
+        // Convert nested maps to arrays recursively
+        const convertToArray = (map: Map<string, any>): any[] => {
+            const result: any[] = []
+            for (const [key, value] of map.entries()) {
+                if (value instanceof Map) {
+                    result.push({
+                        groupKey: key,
+                        groups: convertToArray(value),
+                    })
+                } else {
+                    // Leaf node with records
+                    result.push(value)
+                }
+            }
+            return result
+        }
+        
+        return convertToArray(groupMap)
+    }
+
+    /**
+     * Calculate aggregations for records
+     */
+    private async calculateAggregations(
+        records: any[],
+        aggregationOptions: Array<{ field: string; type: string; alias?: string }>,
+        queryRunner: QueryRunner
+    ): Promise<Record<string, any>> {
+        const results: Record<string, any> = {}
+        
+        for (const agg of aggregationOptions) {
+            const field = this.collection.getField(agg.field)
+            if (!field) {
+                continue // Skip invalid fields
+            }
+            
+            const alias = agg.alias || `${agg.type}_${agg.field}`
+            const fieldName = field.options.name
+            
+            // Filter out null/undefined values for aggregation
+            const values = records
+                .map(r => r[fieldName])
+                .filter(v => v !== null && v !== undefined)
+            
+            if (values.length === 0) {
+                results[alias] = null
+                continue
+            }
+            
+            switch (agg.type) {
+                case 'count':
+                    results[alias] = records.length
+                    break
+                case 'sum':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float') {
+                        results[alias] = values.reduce((sum: number, val: any) => sum + Number(val), 0)
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'avg':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float') {
+                        const sum = values.reduce((sum: number, val: any) => sum + Number(val), 0)
+                        results[alias] = sum / values.length
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'min':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float' || field.options.type === 'date' || field.options.type === 'datetime') {
+                        results[alias] = values.reduce((min: any, val: any) => {
+                            const numVal = field.options.type === 'date' || field.options.type === 'datetime' 
+                                ? new Date(val).getTime() 
+                                : Number(val)
+                            return numVal < min ? numVal : min
+                        }, field.options.type === 'date' || field.options.type === 'datetime' ? Infinity : values[0])
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'max':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float' || field.options.type === 'date' || field.options.type === 'datetime') {
+                        results[alias] = values.reduce((max: any, val: any) => {
+                            const numVal = field.options.type === 'date' || field.options.type === 'datetime' 
+                                ? new Date(val).getTime() 
+                                : Number(val)
+                            return numVal > max ? numVal : max
+                        }, field.options.type === 'date' || field.options.type === 'datetime' ? -Infinity : values[0])
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                default:
+                    results[alias] = null
+            }
+        }
+        
+        return results
+    }
+
+    /**
+     * Add aggregations to grouped records
+     */
+    private addGroupAggregations(
+        groupedRecords: any[],
+        aggregationOptions: Array<{ field: string; type: string; alias?: string }>,
+        groupBy: string | string[]
+    ): any[] {
+        // Recursively add aggregations to groups
+        const processGroup = (group: any): any => {
+            if (group.records) {
+                // This is a leaf group with records
+                const aggregations = this.calculateAggregationsSync(group.records, aggregationOptions)
+                return {
+                    ...group,
+                    aggregations,
+                }
+            } else if (group.groups) {
+                // This is a nested group
+                return {
+                    ...group,
+                    groups: group.groups.map((g: any) => processGroup(g)),
+                }
+            }
+            return group
+        }
+        
+        return groupedRecords.map(processGroup)
+    }
+
+    /**
+     * Calculate aggregations synchronously (for grouped records)
+     */
+    private calculateAggregationsSync(
+        records: any[],
+        aggregationOptions: Array<{ field: string; type: string; alias?: string }>
+    ): Record<string, any> {
+        const results: Record<string, any> = {}
+        
+        for (const agg of aggregationOptions) {
+            const field = this.collection.getField(agg.field)
+            if (!field) {
+                continue
+            }
+            
+            const alias = agg.alias || `${agg.type}_${agg.field}`
+            const fieldName = field.options.name
+            
+            const values = records
+                .map(r => r[fieldName])
+                .filter(v => v !== null && v !== undefined)
+            
+            if (values.length === 0) {
+                results[alias] = null
+                continue
+            }
+            
+            switch (agg.type) {
+                case 'count':
+                    results[alias] = records.length
+                    break
+                case 'sum':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float') {
+                        results[alias] = values.reduce((sum: number, val: any) => sum + Number(val), 0)
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'avg':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float') {
+                        const sum = values.reduce((sum: number, val: any) => sum + Number(val), 0)
+                        results[alias] = sum / values.length
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'min':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float' || field.options.type === 'date' || field.options.type === 'datetime') {
+                        results[alias] = values.reduce((min: any, val: any) => {
+                            const numVal = field.options.type === 'date' || field.options.type === 'datetime' 
+                                ? new Date(val).getTime() 
+                                : Number(val)
+                            return numVal < min ? numVal : min
+                        }, field.options.type === 'date' || field.options.type === 'datetime' ? Infinity : values[0])
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                case 'max':
+                    if (field.options.type === 'number' || field.options.type === 'integer' || field.options.type === 'float' || field.options.type === 'date' || field.options.type === 'datetime') {
+                        results[alias] = values.reduce((max: any, val: any) => {
+                            const numVal = field.options.type === 'date' || field.options.type === 'datetime' 
+                                ? new Date(val).getTime() 
+                                : Number(val)
+                            return numVal > max ? numVal : max
+                        }, field.options.type === 'date' || field.options.type === 'datetime' ? -Infinity : values[0])
+                    } else {
+                        results[alias] = null
+                    }
+                    break
+                default:
+                    results[alias] = null
+            }
+        }
+        
+        return results
     }
 }
 

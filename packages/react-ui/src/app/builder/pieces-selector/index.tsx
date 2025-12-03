@@ -54,7 +54,8 @@ const PieceSelector = ({
   const [searchQuery, setSearchQuery] = useState('');
   const isForReplace =
     operation.type === FlowOperationType.UPDATE_ACTION ||
-    (operation.type === FlowOperationType.UPDATE_TRIGGER && !isForEmptyTrigger);
+    (operation.type === FlowOperationType.UPDATE_TRIGGER && !isForEmptyTrigger) ||
+    operation.type === FlowOperationType.ADD_TRIGGER;
   const [debouncedQuery] = useDebounce(searchQuery, 300);
   const isOpen = openedPieceSelectorStepNameOrAddButtonId === id;
   const isMobile = useIsMobile();

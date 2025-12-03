@@ -62,6 +62,8 @@ const featuresSchema = z.object({
     todosEnabled: z.boolean().optional(),
     agentsEnabled: z.boolean().optional(),
     mcpsEnabled: z.boolean().optional(),
+    pagesEnabled: z.boolean().optional(),
+    collectionsEnabled: z.boolean().optional(),
 });
 
 const subscriptionPlanSchema = z.object({
@@ -188,6 +190,8 @@ export const UpsertSubscriptionPlanDialog = ({
                 todosEnabled: data.features.todosEnabled,
                 agentsEnabled: data.features.agentsEnabled,
                 mcpsEnabled: data.features.mcpsEnabled,
+                pagesEnabled: data.features.pagesEnabled,
+                collectionsEnabled: data.features.collectionsEnabled,
             };
 
             const request: CreateSubscriptionPlanRequest & { 

@@ -10,6 +10,19 @@ dev
 /cache
 /logs/
 .env
+baserow/
+cal.com-main/
+documenso-main/
+marketing-main/
+my-nocobase/
+wix-clone-main/
+bolt.diy-main/
+marketing-main/
+my-nocobase/
+wix-clone-main/
+bolt.diy-main/
+Flowise-main/
+n8n-master/
 
 # SDK Build
 builds

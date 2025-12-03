@@ -12,7 +12,9 @@ import '@xyflow/react/dist/style.css';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useTheme } from '@/components/theme-provider';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import {
+  ApFlagId,
   FlowActionType,
   flowStructureUtil,
   FlowVersion,
@@ -65,7 +67,30 @@ const getChildrenKey = (step: Step) => {
   }
 };
 
-const createGraphKey = (flowVersion: FlowVersion) => {
+const createGraphKey = (flowVersion: FlowVersion, multipleTriggersEnabled: boolean = false) => {
+  // For multiple triggers, include all triggers in the key
+  if (multipleTriggersEnabled && flowVersion.triggers && flowVersion.triggers.length > 1) {
+    return flowVersion.triggers
+      .map((trigger) => {
+        return flowStructureUtil
+          .getAllSteps(trigger)
+          .reduce((acc, step) => {
+            const branchesNames =
+              step.type === FlowActionType.ROUTER
+                ? step.settings.branches.map((branch) => branch.branchName).join('-')
+                : '0';
+            const childrenKey = getChildrenKey(step);
+            return `${acc}-${step.displayName}-${step.type}-${
+              step.nextAction ? step.nextAction.name : ''
+            }-${
+              step.type === FlowActionType.PIECE ? step.settings.pieceName : ''
+            }-${branchesNames}-${childrenKey}}`;
+          }, `trigger-${trigger.name}-`);
+      })
+      .join('|');
+  }
+  
+  // Single trigger (backward compatible)
   return flowStructureUtil
     .getAllSteps(flowVersion.trigger)
     .reduce((acc, step) => {
@@ -125,10 +150,14 @@ export const FlowCanvas = React.memo(
       },
       [setSelectedNodes, selectedStep],
     );
-    const graphKey = createGraphKey(flowVersion);
+    const { data: multipleTriggersEnabled } = flagsHooks.useFlag<boolean>(
+      ApFlagId.MULTIPLE_TRIGGERS_ENABLED,
+    );
+    const enabled = multipleTriggersEnabled ?? false;
+    const graphKey = createGraphKey(flowVersion, enabled);
     const graph = useMemo(() => {
-      return flowCanvasUtils.convertFlowVersionToGraph(flowVersion);
-    }, [graphKey]);
+      return flowCanvasUtils.convertFlowVersionToGraph(flowVersion, enabled);
+    }, [graphKey, enabled, flowVersion]);
     const [contextMenuType, setContextMenuType] = useState<ContextMenuType>(
       ContextMenuType.CANVAS,
     );

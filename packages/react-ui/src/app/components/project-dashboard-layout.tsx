@@ -6,10 +6,13 @@ import { AiCreditsLimitAlert } from '@/features/billing/components/ai-credits-li
 import { UpgradeDialog } from '@/features/billing/components/upgrade-dialog';
 import { projectHooks } from '@/hooks/project-hooks';
 import { isNil } from '@activepieces/shared';
+import { AIChatProvider } from '@/features/ai-app-generator/components/ai-chat-context';
+import { AIChatBubble } from '@/features/ai-app-generator/components/ai-chat-bubble';
 
 import { authenticationSession } from '../../lib/authentication-session';
 
 import { ProjectDashboardSidebar } from './sidebar/dashboard';
+import { ApplicationProvider } from '@/contexts/application-context';
 
 const ProjectChangedRedirector = ({
   currentProjectId,
@@ -40,26 +43,30 @@ export function ProjectDashboardLayout({
   }
 
   return (
-    <ProjectChangedRedirector currentProjectId={currentProjectId}>
-      <CloseTaskLimitAlertContext.Provider
-        value={{
-          isAlertClosed,
-          setIsAlertClosed,
-        }}
-      >
-        <SidebarProvider>
-          <ProjectDashboardSidebar />
-          <SidebarInset className={`relative overflow-auto px-4 pb-4`}>
-            <div className="flex flex-col gap-2 mt-2">
-              <AiCreditsLimitAlert />
-            </div>
+    <AIChatProvider>
+      <ProjectChangedRedirector currentProjectId={currentProjectId}>
+        <CloseTaskLimitAlertContext.Provider
+          value={{
+            isAlertClosed,
+            setIsAlertClosed,
+          }}
+        >
+          <ApplicationProvider>
+            <SidebarProvider>
+              <ProjectDashboardSidebar />
+              <SidebarInset className={`relative overflow-auto px-4 pb-4`}>
+                <div className="flex flex-col gap-2 mt-2">
+                  <AiCreditsLimitAlert />
+                </div>
+                {children}
+              </SidebarInset>
+            </SidebarProvider>
 
-            {children}
-          </SidebarInset>
-        </SidebarProvider>
-
-        <UpgradeDialog />
-      </CloseTaskLimitAlertContext.Provider>
-    </ProjectChangedRedirector>
+            <UpgradeDialog />
+            <AIChatBubble />
+          </ApplicationProvider>
+        </CloseTaskLimitAlertContext.Provider>
+      </ProjectChangedRedirector>
+    </AIChatProvider>
   );
 }

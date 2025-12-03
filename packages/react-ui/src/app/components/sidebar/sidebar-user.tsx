@@ -3,8 +3,10 @@ import { t } from 'i18next';
 import {
   ChevronsUpDown,
   LogOut,
+  Package,
   Settings,
   Shield,
+  Sparkles,
   UserCogIcon,
   UserPlus,
 } from 'lucide-react';
@@ -49,11 +51,13 @@ export function SidebarUser() {
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const { embedState } = useEmbedding();
   const location = useLocation();
+  const navigate = useNavigate();
   const { project } = projectHooks.useCurrentProject();
   const { data: user } = userHooks.useCurrentUser();
   const queryClient = useQueryClient();
   const { reset } = useTelemetry();
   const { checkAccess } = useAuthorization();
+  const showPlatformAdminDashboard = useShowPlatformAdminDashboard();
   const userHasPermissionToInviteUser = checkAccess(
     Permission.WRITE_INVITATION,
   );
@@ -137,6 +141,12 @@ export function SidebarUser() {
                   {t('Project Settings')}
                 </DropdownMenuItem>
               )}
+              {showPlatformAdminDashboard && (
+                <DropdownMenuItem onClick={() => navigate('/platform/ai/generate')}>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  {t('AI App Generator')}
+                </DropdownMenuItem>
+              )}
               {userHasPermissionToInviteUser && (
                 <DropdownMenuItem onClick={() => setInviteOpen(true)}>
                   <UserPlus className="size-4 mr-2" />
@@ -202,3 +212,4 @@ function SidebarPlatformAdminButton() {
     </DropdownMenuGroup>
   );
 }
+

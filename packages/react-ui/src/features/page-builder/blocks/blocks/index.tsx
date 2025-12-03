@@ -7,6 +7,7 @@
 export { registerDefaultBlocks } from './register-default-blocks'
 export { DataBlock } from './data-block'
 export { FormBlock } from './form-block'
+export { FormViewBlock } from './form-view-block'
 export { LayoutBlock } from './layout-block'
 export { CardBlock } from './card-block'
 export { TableBlock } from './table-block'

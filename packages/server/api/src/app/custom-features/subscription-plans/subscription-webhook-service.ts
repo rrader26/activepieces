@@ -108,6 +108,8 @@ export class SubscriptionWebhookService {
             todosEnabled: false,
             agentsEnabled: false,
             mcpsEnabled: false,
+            pagesEnabled: false,
+            collectionsEnabled: false,
         }, log)
     }
 
@@ -188,6 +190,8 @@ export class SubscriptionWebhookService {
             todosEnabled: features.todosEnabled ?? false,
             agentsEnabled: features.agentsEnabled ?? false,
             mcpsEnabled: features.mcpsEnabled ?? false,
+            pagesEnabled: features.pagesEnabled ?? false,
+            collectionsEnabled: features.collectionsEnabled ?? false,
         }, log)
     }
 
@@ -227,6 +231,8 @@ export class SubscriptionWebhookService {
             todosEnabled?: boolean
             agentsEnabled?: boolean
             mcpsEnabled?: boolean
+            pagesEnabled?: boolean
+            collectionsEnabled?: boolean
         },
         log: FastifyBaseLogger,
     ): Promise<void> {

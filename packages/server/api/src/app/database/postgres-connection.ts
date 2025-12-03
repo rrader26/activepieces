@@ -49,11 +49,20 @@ import { AddFlowIndexToTriggerSource1757555419075 } from './migration/common/175
 import { AddIndexForAppEvents1759392852559 } from './migration/common/1759392852559-AddIndexForAppEvents'
 import { AddCollectionDefinitionTables1764287972345 } from './migration/common/1764287972345-AddCollectionDefinitionTables'
 import { AddPlatformIdToCollections1765000000000 } from './migration/common/1765000000000-AddPlatformIdToCollections'
+import { AddApplicationTables1769000000000 } from './migration/common/1769000000000-AddApplicationTables'
+import { AddFlowPageDataTable1770000000000 } from './migration/common/1770000000000-AddFlowPageDataTable'
+import { AddFormViewTable1771000000000 } from './migration/common/1771000000000-AddFormViewTable'
+import { AddShowHeaderToPages1772000000000 } from './migration/common/1772000000000-AddShowHeaderToPages'
+import { AddFlobyteFlowTable1773000000000 } from './migration/common/1773000000000-AddFlobyteFlowTable'
 import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
 import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
 import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
 import { AddPageAuthAndUserMfaFields1764440229000 } from './migration/postgres/1764440229000-AddPageAuthAndUserMfaFields'
 import { AddEmailProviderToPlatform1764461000000 } from './migration/postgres/1764461000000-AddEmailProviderToPlatform'
+import { AddPagesAndCollectionsEnabledToPlatformSubscription1764462000000 } from './migration/postgres/1764462000000-AddPagesAndCollectionsEnabledToPlatformSubscription'
+import { AddCollectionWebhookTable1764463000000 } from './migration/postgres/1764463000000-AddCollectionWebhookTable'
+import { AllowMultipleTriggersPerFlow1765000000000 } from './migration/postgres/1765000000000-AllowMultipleTriggersPerFlow'
+import { AddTriggersColumnToFlowVersion1766000000000 } from './migration/postgres/1766000000000-AddTriggersColumnToFlowVersion'
 import { AddAuthToPiecesMetadata1688922241747 } from './migration/postgres//1688922241747-AddAuthToPiecesMetadata'
 import { FlowAndFileProjectId1674788714498 } from './migration/postgres/1674788714498-FlowAndFileProjectId'
 import { initializeSchema1676238396411 } from './migration/postgres/1676238396411-initialize-schema'
@@ -498,11 +507,20 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         AddSystemRoleToUser1762180677000,
         AddCollectionDefinitionTables1764287972345,
         AddPlatformIdToCollections1765000000000,
+        AddApplicationTables1769000000000,
+        AddFlowPageDataTable1770000000000,
+        AddFormViewTable1771000000000,
+        AddShowHeaderToPages1772000000000,
+        AddFlobyteFlowTable1773000000000,
         AddPageDefinitionTable1766000000000,
         AddPageActiveAndNavigationFields1767000000000,
         AddPageUrlAndCustomDomainFields1768000000000,
             AddPageAuthAndUserMfaFields1764440229000,
             AddEmailProviderToPlatform1764461000000,
+            AddPagesAndCollectionsEnabledToPlatformSubscription1764462000000,
+            AddCollectionWebhookTable1764463000000,
+            AllowMultipleTriggersPerFlow1765000000000,
+            AddTriggersColumnToFlowVersion1766000000000,
     ]
 
     const edition = system.getEdition()
@@ -645,9 +663,9 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
 }
 
 
-export const createPostgresDataSource = (): DataSource => {
+export const createPostgresDataSource = (options?: { skipMigrationsRun?: boolean }): DataSource => {
     const migrationConfig: MigrationConfig =  {
-        migrationsRun: true,
+        migrationsRun: options?.skipMigrationsRun ? false : true,
         migrationsTransactionMode: 'each',
         migrations: getMigrations(),
         synchronize: false,

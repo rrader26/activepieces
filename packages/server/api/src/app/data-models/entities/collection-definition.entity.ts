@@ -18,6 +18,7 @@ export interface CollectionDefinition {
     label?: string
     description?: string
     platformId: string // Platform ID for scoping collections
+    applicationId?: string // Optional: Application ID for grouping collections within a platform
     options: Record<string, any> // CollectionOptions without fields
     created: Date
     updated: Date
@@ -34,6 +35,10 @@ export const CollectionDefinitionEntity = new EntitySchema<CollectionDefinition>
         platformId: {
             ...ApIdSchema,
             nullable: false,
+        },
+        applicationId: {
+            ...ApIdSchema,
+            nullable: true,
         },
         label: {
             type: String,

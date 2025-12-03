@@ -70,10 +70,12 @@ export function DetailsPagePreview({
         block.type === 'DetailsBlock' || block.schema?.['x-component'] === 'EnhancedDetailsBlock'
     )
 
+    // Get collection name (must be at top level for hooks)
+    const collectionName = detailsBlock?.schema?.['x-component-props']?.collectionName
+    const { data: collection } = useCollection(collectionName || '', { enabled: !!collectionName })
+
     // If we have a details block, show a preview with sample data
     if (detailsBlock) {
-        const collectionName = detailsBlock.schema?.['x-component-props']?.collectionName
-        const { data: collection } = useCollection(collectionName || '', { enabled: !!collectionName })
         
         // Generate sample record based on collection fields
         const sampleRecord: any = { id: sampleRecordId }

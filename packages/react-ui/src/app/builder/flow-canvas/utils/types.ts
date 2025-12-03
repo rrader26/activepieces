@@ -14,6 +14,8 @@ export enum ApNodeType {
   GRAPH_START_WIDGET = 'GRAPH_START_WIDGET',
   /**Used for calculating the loop graph width */
   LOOP_RETURN_NODE = 'LOOP_RETURN_NODE',
+  /**Merge node for multiple triggers converging into one flow */
+  MERGE_NODE = 'MERGE_NODE',
 }
 export type ApBoundingBox = {
   width: number;
@@ -89,14 +91,30 @@ export type ApGraphEndNode = {
   selectable?: boolean;
 };
 
+export type ApMergeNode = {
+  id: string;
+  type: ApNodeType.MERGE_NODE;
+  position: {
+    x: number;
+    y: number;
+  };
+  data: {
+    triggerNames: string[]; // Names of triggers that merge into this node
+  };
+  selectable?: boolean;
+};
+
 export type ApNode =
   | ApStepNode
   | ApGraphEndNode
   | ApBigAddButtonNode
-  | ApLoopReturnNode;
+  | ApLoopReturnNode
+  | ApMergeNode;
 
 export enum ApEdgeType {
   STRAIGHT_LINE = 'ApStraightLineEdge',
+  CONVERGING_TRIGGER = 'ApConvergingTriggerEdge',
+  TRIGGER_TO_MERGE = 'ApTriggerToMergeEdge',
   LOOP_START_EDGE = 'ApLoopStartEdge',
   LOOP_CLOSE_EDGE = 'ApLoopCloseEdge',
   LOOP_RETURN_EDGE = 'ApLoopReturnEdge',
@@ -109,6 +127,16 @@ export type ApStraightLineEdge = Edge & {
   data: {
     drawArrowHead: boolean;
     hideAddButton?: boolean;
+    parentStepName: string;
+  };
+};
+
+export type ApConvergingTriggerEdge = Edge & {
+  type: ApEdgeType.CONVERGING_TRIGGER;
+  data: {
+    drawArrowHead: boolean;
+    hideAddButton?: boolean;
+    isFirstTrigger?: boolean;
     parentStepName: string;
   };
 };
@@ -164,10 +192,21 @@ export type ApRouterEndEdge = Edge & {
   );
 };
 
+export type ApTriggerToMergeEdge = Edge & {
+  type: ApEdgeType.TRIGGER_TO_MERGE;
+  data: {
+    drawArrowHead: boolean;
+    hideAddButton?: boolean;
+    parentStepName: string;
+  };
+};
+
 export type ApEdge =
   | ApLoopStartEdge
   | ApLoopReturnEdge
   | ApStraightLineEdge
+  | ApConvergingTriggerEdge
+  | ApTriggerToMergeEdge
   | ApRouterStartEdge
   | ApRouterEndEdge;
 export type ApGraph = {

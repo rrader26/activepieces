@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react'
 import { useCollections, useCollection, useCreateCollection, useUpdateCollection, useDeleteCollection } from '@/features/collections/lib/collections-hooks'
 import { useCollectionRecords, useCreateRecord, useDeleteRecord } from '@/features/collections/lib/collections-hooks'
+import { useApplicationContext } from '@/contexts/application-context'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -38,6 +39,8 @@ import {
 import { toast } from '@/components/ui/use-toast'
 import { Loader2, Plus, Trash2, Edit2, Database, Settings } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { RecordsToolbar } from './records-toolbar'
+import { FormsTab } from './forms-tab'
 
 export function CollectionsPage(): React.ReactElement {
     const [selectedCollection, setSelectedCollection] = useState<string | null>(null)
@@ -49,7 +52,8 @@ export function CollectionsPage(): React.ReactElement {
     const [showCreateRecord, setShowCreateRecord] = useState(false)
     const [editingCollection, setEditingCollection] = useState<any>(null)
 
-    const { data: collectionsData, isLoading: collectionsLoading, refetch: refetchCollections } = useCollections()
+    const { selectedApplication } = useApplicationContext()
+    const { data: collectionsData, isLoading: collectionsLoading, refetch: refetchCollections } = useCollections(selectedApplication?.id)
     const createCollection = useCreateCollection()
     const updateCollection = useUpdateCollection()
     const deleteCollection = useDeleteCollection()
@@ -57,9 +61,22 @@ export function CollectionsPage(): React.ReactElement {
     // Refetch collection details when selected collection changes
     const { data: selectedCollectionDetails, refetch: refetchCollectionDetails } = useCollection(selectedCollection || '')
 
-    const { data: recordsData, isLoading: recordsLoading } = useCollectionRecords(
+    const [searchQuery, setSearchQuery] = useState('')
+    const [sortOptions, setSortOptions] = useState<Array<{ field: string; direction: 'ASC' | 'DESC' }>>([])
+    const [filterOptions, setFilterOptions] = useState<any>(null)
+    const [groupBy, setGroupBy] = useState<string | string[] | undefined>(undefined)
+    const [aggregations, setAggregations] = useState<Array<{ field: string; type: 'sum' | 'avg' | 'count' | 'min' | 'max'; alias?: string }>>([])
+
+    const { data: recordsData, isLoading: recordsLoading, refetch: refetchRecords } = useCollectionRecords(
         selectedCollection || '',
-        { limit: 100 }
+        { 
+            limit: 100,
+            search: searchQuery || undefined,
+            order: sortOptions.length > 0 ? sortOptions : undefined,
+            filter: filterOptions,
+            groupBy,
+            aggregations: aggregations.length > 0 ? aggregations : undefined,
+        }
     )
 
     const createRecord = useCreateRecord(selectedCollection || '')
@@ -122,6 +139,10 @@ export function CollectionsPage(): React.ReactElement {
         targetCollection: '',
         foreignKey: '',
         sourceKey: '',
+        relationType: 'many-to-many', // For linkRow
+        // Formula field options
+        formula: '',
+        formulaType: 'text',
         // Dropdown options (for string fields)
         isDropdown: 'false',
         dropdownSource: 'manual', // 'manual' or 'collection'
@@ -144,6 +165,9 @@ export function CollectionsPage(): React.ReactElement {
             targetCollection: (field as any).target || '',
             foreignKey: (field as any).foreignKey || '',
             sourceKey: (field as any).sourceKey || '',
+            relationType: (field as any).relationType || 'many-to-many',
+            formula: (field as any).formula || '',
+            formulaType: (field as any).formulaType || 'text',
             isDropdown: dropdownConfig.enabled ? 'true' : 'false',
             dropdownSource: dropdownConfig.source || (dropdownConfig.collection ? 'collection' : 'manual'),
             dropdownCollection: dropdownConfig.collection || '',
@@ -177,7 +201,20 @@ export function CollectionsPage(): React.ReactElement {
             required: fieldFormData.required === 'true',
         }
         
-        // Add relation options if applicable
+        // Add linkRow field options
+        if (fieldFormData.fieldType === 'linkRow') {
+            updatedField.target = fieldFormData.targetCollection
+            updatedField.relationType = fieldFormData.relationType || 'many-to-many'
+            updatedField.createRelatedField = true
+        }
+        
+        // Add formula field options
+        if (fieldFormData.fieldType === 'formula') {
+            updatedField.formula = fieldFormData.formula
+            updatedField.formulaType = fieldFormData.formulaType || 'text'
+        }
+        
+        // Add relation options if applicable (legacy belongsTo/hasMany/hasOne)
         if (['belongsTo', 'hasMany', 'hasOne'].includes(fieldFormData.fieldType)) {
             updatedField.target = fieldFormData.targetCollection
             if (fieldFormData.foreignKey) {
@@ -246,6 +283,9 @@ export function CollectionsPage(): React.ReactElement {
                 targetCollection: '',
                 foreignKey: '',
                 sourceKey: '',
+                relationType: 'many-to-many',
+                formula: '',
+                formulaType: 'text',
                 isDropdown: 'false',
                 dropdownSource: 'manual',
                 dropdownCollection: '',
@@ -310,7 +350,20 @@ export function CollectionsPage(): React.ReactElement {
             label: fieldFormData.fieldLabel || undefined,
         }
         
-        // Add relation options if applicable
+        // Add linkRow field options
+        if (fieldFormData.fieldType === 'linkRow') {
+            newField.target = fieldFormData.targetCollection
+            newField.relationType = fieldFormData.relationType || 'many-to-many'
+            newField.createRelatedField = true // Auto-create inverse field
+        }
+        
+        // Add formula field options
+        if (fieldFormData.fieldType === 'formula') {
+            newField.formula = fieldFormData.formula
+            newField.formulaType = fieldFormData.formulaType || 'text'
+        }
+        
+        // Add relation options if applicable (legacy belongsTo/hasMany/hasOne)
         if (['belongsTo', 'hasMany', 'hasOne'].includes(fieldFormData.fieldType)) {
             newField.target = fieldFormData.targetCollection
             if (fieldFormData.foreignKey) {
@@ -371,6 +424,9 @@ export function CollectionsPage(): React.ReactElement {
                 targetCollection: '',
                 foreignKey: '',
                 sourceKey: '',
+                relationType: 'many-to-many',
+                formula: '',
+                formulaType: 'text',
                 isDropdown: 'false',
                 dropdownSource: 'manual',
                 dropdownCollection: '',
@@ -786,6 +842,7 @@ export function CollectionsPage(): React.ReactElement {
                                 <TabsList>
                                     <TabsTrigger value="fields">Fields</TabsTrigger>
                                     <TabsTrigger value="records">Records</TabsTrigger>
+                                    <TabsTrigger value="forms">Forms</TabsTrigger>
                                 </TabsList>
                                 
                                 <TabsContent value="fields" className="space-y-4">
@@ -864,51 +921,295 @@ export function CollectionsPage(): React.ReactElement {
                                 </TabsContent>
                                 
                                 <TabsContent value="records" className="space-y-4">
+                                    {/* Records Toolbar - Search, Filter, Sort, Export */}
+                                    {selectedCollection && selectedCollectionData && (
+                                        <RecordsToolbar
+                                            collection={selectedCollectionData}
+                                            onSearch={(search: string) => {
+                                                setSearchQuery(search)
+                                                // Records will refetch automatically via React Query
+                                            }}
+                                            onFilter={(filter: any) => {
+                                                setFilterOptions(filter)
+                                                // Records will refetch automatically via React Query
+                                            }}
+                                            onSort={(sort: Array<{ field: string; direction: 'ASC' | 'DESC' }>) => {
+                                                setSortOptions(sort)
+                                                // Records will refetch automatically via React Query
+                                            }}
+                                            onGroupBy={(groupBy: string | string[] | undefined) => {
+                                                setGroupBy(groupBy)
+                                                // Records will refetch automatically via React Query
+                                            }}
+                                            onAggregations={(aggs: Array<{ field: string; type: 'sum' | 'avg' | 'count' | 'min' | 'max'; alias?: string }> | undefined) => {
+                                                setAggregations(aggs || [])
+                                                // Records will refetch automatically via React Query
+                                            }}
+                                            onExport={async (format: 'csv' | 'xlsx') => {
+                                                try {
+                                                    const { collectionsApi } = await import('@/features/collections/lib/collections-api')
+                                                    const blob = await collectionsApi.exportRecords(selectedCollection, format)
+                                                    const url = window.URL.createObjectURL(blob)
+                                                    const a = document.createElement('a')
+                                                    a.href = url
+                                                    a.download = `${selectedCollection}.${format === 'csv' ? 'csv' : 'xlsx'}`
+                                                    document.body.appendChild(a)
+                                                    a.click()
+                                                    window.URL.revokeObjectURL(url)
+                                                    document.body.removeChild(a)
+                                                    toast({
+                                                        title: 'Success',
+                                                        description: `Exported as ${format.toUpperCase()}`,
+                                                    })
+                                                } catch (error: any) {
+                                                    toast({
+                                                        title: 'Error',
+                                                        description: error.message || 'Failed to export',
+                                                        variant: 'destructive',
+                                                    })
+                                                }
+                                            }}
+                                        />
+                                    )}
+                                    
                                     {recordsLoading ? (
                                         <div className="flex justify-center p-4">
                                             <Loader2 className="h-6 w-6 animate-spin" />
                                         </div>
                                     ) : recordsData?.records && recordsData.records.length > 0 ? (
                                         <div className="overflow-x-auto">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>ID</TableHead>
-                                                        {selectedCollectionData?.fields.map((field: any) => (
-                                                            <TableHead key={field.name}>{field.label || field.name}</TableHead>
-                                                        ))}
-                                                        <TableHead>Actions</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {recordsData.records.map((record) => (
-                                                        <TableRow key={record.id}>
-                                                            <TableCell className="font-mono text-xs">{record.id}</TableCell>
+                                            {groupBy ? (
+                                                // Render grouped records with aggregations
+                                                <div className="space-y-4">
+                                                    {recordsData.records.map((group: any, groupIndex: number) => {
+                                                        // Check if this is a group structure
+                                                        if (group.records) {
+                                                            // This is a group with records
+                                                            const groupField = Array.isArray(groupBy) ? groupBy[0] : groupBy
+                                                            const groupFieldLabel = selectedCollectionData?.fields.find((f: any) => f.name === groupField)?.label || groupField
+                                                            const groupAggregations = group.aggregations || {}
+                                                            return (
+                                                                <div key={groupIndex} className="border rounded-lg">
+                                                                    <div className="bg-muted px-4 py-2 font-semibold flex items-center justify-between">
+                                                                        <span>
+                                                                            {groupFieldLabel}: {group.groupValue === null || group.groupValue === undefined ? 'null' : String(group.groupValue)} ({group.records.length} {group.records.length === 1 ? 'record' : 'records'})
+                                                                        </span>
+                                                                        {Object.keys(groupAggregations).length > 0 && (
+                                                                            <div className="flex gap-4 text-sm font-normal">
+                                                                                {aggregations.map((agg) => {
+                                                                                    const key = agg.alias || `${agg.type}_${agg.field}`
+                                                                                    const value = groupAggregations[key]
+                                                                                    const field = selectedCollectionData?.fields.find((f: any) => f.name === agg.field)
+                                                                                    return (
+                                                                                        <span key={key}>
+                                                                                            {field?.label || agg.field} ({agg.type}): {value !== null && value !== undefined ? (typeof value === 'number' ? value.toFixed(2) : String(value)) : '-'}
+                                                                                        </span>
+                                                                                    )
+                                                                                })}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>ID</TableHead>
+                                                                                {selectedCollectionData?.fields.map((field: any) => (
+                                                                                    <TableHead key={field.name}>{field.label || field.name}</TableHead>
+                                                                                ))}
+                                                                                <TableHead>Actions</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            {group.records.map((record: any) => (
+                                                                                <TableRow key={record.id}>
+                                                                                    <TableCell className="font-mono text-xs">{record.id}</TableCell>
+                                                                                    {selectedCollectionData?.fields.map((field: any) => (
+                                                                                        <TableCell key={field.name}>
+                                                                                            {typeof record[field.name] === 'object' 
+                                                                                                ? JSON.stringify(record[field.name])
+                                                                                                : String(record[field.name] || '-')}
+                                                                                        </TableCell>
+                                                                                    ))}
+                                                                                    <TableCell>
+                                                                                        <Button
+                                                                                            variant="ghost"
+                                                                                            size="sm"
+                                                                                            onClick={() => handleDeleteRecord(record.id)}
+                                                                                        >
+                                                                                            <Trash2 className="h-4 w-4" />
+                                                                                        </Button>
+                                                                                    </TableCell>
+                                                                                </TableRow>
+                                                                            ))}
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            )
+                                                        } else if (group.groups) {
+                                                            // This is a nested group structure
+                                                            return (
+                                                                <div key={groupIndex} className="space-y-2">
+                                                                    {group.groups.map((subGroup: any, subIndex: number) => {
+                                                                        const subGroupAggregations = subGroup.aggregations || {}
+                                                                        return (
+                                                                            <div key={subIndex} className="border rounded-lg ml-4">
+                                                                                <div className="bg-muted px-4 py-2 font-semibold flex items-center justify-between">
+                                                                                    <span>
+                                                                                        {subGroup.groupValue === null || subGroup.groupValue === undefined ? 'null' : String(subGroup.groupValue)} ({subGroup.records.length} {subGroup.records.length === 1 ? 'record' : 'records'})
+                                                                                    </span>
+                                                                                    {Object.keys(subGroupAggregations).length > 0 && (
+                                                                                        <div className="flex gap-4 text-sm font-normal">
+                                                                                            {aggregations.map((agg) => {
+                                                                                                const key = agg.alias || `${agg.type}_${agg.field}`
+                                                                                                const value = subGroupAggregations[key]
+                                                                                                const field = selectedCollectionData?.fields.find((f: any) => f.name === agg.field)
+                                                                                                return (
+                                                                                                    <span key={key}>
+                                                                                                        {field?.label || agg.field} ({agg.type}): {value !== null && value !== undefined ? (typeof value === 'number' ? value.toFixed(2) : String(value)) : '-'}
+                                                                                                    </span>
+                                                                                                )
+                                                                                            })}
+                                                                                        </div>
+                                                                                    )}
+                                                                                </div>
+                                                                                <Table>
+                                                                                    <TableHeader>
+                                                                                        <TableRow>
+                                                                                            <TableHead>ID</TableHead>
+                                                                                            {selectedCollectionData?.fields.map((field: any) => (
+                                                                                                <TableHead key={field.name}>{field.label || field.name}</TableHead>
+                                                                                            ))}
+                                                                                            <TableHead>Actions</TableHead>
+                                                                                        </TableRow>
+                                                                                    </TableHeader>
+                                                                                    <TableBody>
+                                                                                        {subGroup.records.map((record: any) => (
+                                                                                            <TableRow key={record.id}>
+                                                                                                <TableCell className="font-mono text-xs">{record.id}</TableCell>
+                                                                                                {selectedCollectionData?.fields.map((field: any) => (
+                                                                                                    <TableCell key={field.name}>
+                                                                                                        {typeof record[field.name] === 'object' 
+                                                                                                            ? JSON.stringify(record[field.name])
+                                                                                                            : String(record[field.name] || '-')}
+                                                                                                    </TableCell>
+                                                                                                ))}
+                                                                                                <TableCell>
+                                                                                                    <Button
+                                                                                                        variant="ghost"
+                                                                                                        size="sm"
+                                                                                                        onClick={() => handleDeleteRecord(record.id)}
+                                                                                                    >
+                                                                                                        <Trash2 className="h-4 w-4" />
+                                                                                                    </Button>
+                                                                                                </TableCell>
+                                                                                            </TableRow>
+                                                                                        ))}
+                                                                                    </TableBody>
+                                                                                </Table>
+                                                                            </div>
+                                                                        )
+                                                                    })}
+                                                                </div>
+                                                            )
+                                                        } else {
+                                                            // Fallback: treat as regular record
+                                                            return (
+                                                                <TableRow key={group.id || groupIndex}>
+                                                                    <TableCell className="font-mono text-xs">{group.id}</TableCell>
+                                                                    {selectedCollectionData?.fields.map((field: any) => (
+                                                                        <TableCell key={field.name}>
+                                                                            {typeof group[field.name] === 'object' 
+                                                                                ? JSON.stringify(group[field.name])
+                                                                                : String(group[field.name] || '-')}
+                                                                        </TableCell>
+                                                                    ))}
+                                                                    <TableCell>
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            onClick={() => handleDeleteRecord(group.id)}
+                                                                        >
+                                                                            <Trash2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )
+                                                        }
+                                                    })}
+                                                </div>
+                                            ) : (
+                                                // Render regular table with aggregations footer
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>ID</TableHead>
                                                             {selectedCollectionData?.fields.map((field: any) => (
-                                                                <TableCell key={field.name}>
-                                                                    {typeof record[field.name] === 'object' 
-                                                                        ? JSON.stringify(record[field.name])
-                                                                        : String(record[field.name] || '-')}
-                                                                </TableCell>
+                                                                <TableHead key={field.name}>{field.label || field.name}</TableHead>
                                                             ))}
-                                                            <TableCell>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    onClick={() => handleDeleteRecord(record.id)}
-                                                                >
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            </TableCell>
+                                                            <TableHead>Actions</TableHead>
                                                         </TableRow>
-                                                    ))}
-                                                </TableBody>
-                                            </Table>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {recordsData.records.map((record) => (
+                                                            <TableRow key={record.id}>
+                                                                <TableCell className="font-mono text-xs">{record.id}</TableCell>
+                                                                {selectedCollectionData?.fields.map((field: any) => (
+                                                                    <TableCell key={field.name}>
+                                                                        {typeof record[field.name] === 'object' 
+                                                                            ? JSON.stringify(record[field.name])
+                                                                            : String(record[field.name] || '-')}
+                                                                    </TableCell>
+                                                                ))}
+                                                                <TableCell>
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() => handleDeleteRecord(record.id)}
+                                                                    >
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                    {recordsData.aggregations && Object.keys(recordsData.aggregations).length > 0 && (
+                                                        <tfoot>
+                                                            <TableRow className="bg-muted font-semibold">
+                                                                <TableCell colSpan={selectedCollectionData?.fields.length ? selectedCollectionData.fields.length + 2 : 2}>
+                                                                    <div className="flex gap-4">
+                                                                        {aggregations.map((agg) => {
+                                                                            const key = agg.alias || `${agg.type}_${agg.field}`
+                                                                            const value = recordsData.aggregations?.[key]
+                                                                            const field = selectedCollectionData?.fields.find((f: any) => f.name === agg.field)
+                                                                            return (
+                                                                                <span key={key}>
+                                                                                    {field?.label || agg.field} ({agg.type}): {value !== null && value !== undefined ? (typeof value === 'number' ? value.toFixed(2) : String(value)) : '-'}
+                                                                                </span>
+                                                                            )
+                                                                        })}
+                                                                    </div>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        </tfoot>
+                                                    )}
+                                                </Table>
+                                            )}
                                         </div>
                                     ) : (
                                         <p className="text-center text-muted-foreground p-4">
                                             No records found. Create one to get started.
                                         </p>
+                                    )}
+                                </TabsContent>
+                                
+                                <TabsContent value="forms" className="space-y-4">
+                                    {selectedCollection && selectedCollectionData ? (
+                                        <FormsTab
+                                            collectionName={selectedCollection}
+                                            collectionData={selectedCollectionData}
+                                        />
+                                    ) : (
+                                        <p className="text-muted-foreground">Please select a collection to manage forms.</p>
                                     )}
                                 </TabsContent>
                             </Tabs>
@@ -929,6 +1230,9 @@ export function CollectionsPage(): React.ReactElement {
                         targetCollection: '',
                         foreignKey: '',
                         sourceKey: '',
+                        relationType: 'many-to-many',
+                        formula: '',
+                        formulaType: 'text',
                         isDropdown: 'false',
                         dropdownSource: 'manual',
                         dropdownCollection: '',
@@ -969,6 +1273,7 @@ export function CollectionsPage(): React.ReactElement {
                                     <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    {/* Basic Types */}
                                     <SelectItem value="string">String</SelectItem>
                                     <SelectItem value="text">Text</SelectItem>
                                     <SelectItem value="number">Number</SelectItem>
@@ -978,11 +1283,127 @@ export function CollectionsPage(): React.ReactElement {
                                     <SelectItem value="datetime">DateTime</SelectItem>
                                     <SelectItem value="json">JSON</SelectItem>
                                     <SelectItem value="array">Array</SelectItem>
+                                    
+                                    {/* Relationship Types */}
+                                    <SelectItem value="linkRow">Link Row (Relationship)</SelectItem>
                                     <SelectItem value="belongsTo">Belongs To (Foreign Key)</SelectItem>
                                     <SelectItem value="hasMany">Has Many</SelectItem>
                                     <SelectItem value="hasOne">Has One</SelectItem>
+                                    
+                                    {/* Calculated Types */}
+                                    <SelectItem value="formula">Formula (Calculated)</SelectItem>
+                                    
+                                    {/* Auto-Timestamp Types */}
+                                    <SelectItem value="createdOn">Created On (Auto)</SelectItem>
+                                    <SelectItem value="lastModified">Last Modified (Auto)</SelectItem>
+                                    
+                                    {/* User Tracking Types */}
+                                    <SelectItem value="createdBy">Created By (Auto)</SelectItem>
+                                    <SelectItem value="lastModifiedBy">Last Modified By (Auto)</SelectItem>
                                 </SelectContent>
                             </Select>
+                            
+                            {/* Link Row field configuration */}
+                            {fieldFormData.fieldType === 'linkRow' && (
+                                <div className="space-y-4 pt-4 border-t mt-4">
+                                    <div>
+                                        <Label htmlFor="targetCollection">Target Collection *</Label>
+                                        <Select
+                                            value={fieldFormData.targetCollection}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, targetCollection: value })}
+                                            required
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select target collection" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {collectionsData?.collections
+                                                    .filter(c => c.name && c.name !== selectedCollection)
+                                                    .map((collection) => (
+                                                        <SelectItem key={collection.name} value={collection.name}>
+                                                            {collection.label || collection.name}
+                                                        </SelectItem>
+                                                    ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            The collection this field links to
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="relationType">Relation Type</Label>
+                                        <Select
+                                            value={fieldFormData.relationType || 'many-to-many'}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, relationType: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="many-to-many">Many-to-Many</SelectItem>
+                                                <SelectItem value="one-to-many">One-to-Many</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Many-to-Many: Multiple records can link to multiple records. One-to-Many: One record links to many records.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Formula field configuration */}
+                            {fieldFormData.fieldType === 'formula' && (
+                                <div className="space-y-4 pt-4 border-t mt-4">
+                                    <div>
+                                        <Label htmlFor="formula">Formula Expression *</Label>
+                                        <Textarea
+                                            id="formula"
+                                            value={fieldFormData.formula || ''}
+                                            onChange={(e) => setFieldFormData({ ...fieldFormData, formula: e.target.value })}
+                                            placeholder='e.g., CONCAT(firstName, " ", lastName) or price * quantity'
+                                            required
+                                            rows={3}
+                                        />
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Use field names directly (e.g., fieldName) or reference with {`{fieldName}`}. Supports functions like CONCAT, SUM, AVG, etc.
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="formulaType">Result Type</Label>
+                                        <Select
+                                            value={fieldFormData.formulaType || 'text'}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, formulaType: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="text">Text</SelectItem>
+                                                <SelectItem value="number">Number</SelectItem>
+                                                <SelectItem value="boolean">Boolean</SelectItem>
+                                                <SelectItem value="date">Date</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            The data type of the formula result
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Auto-field info messages */}
+                            {['createdOn', 'lastModified', 'createdBy', 'lastModifiedBy'].includes(fieldFormData.fieldType) && (
+                                <div className="pt-4 border-t mt-4">
+                                    <div className="bg-muted p-3 rounded-md">
+                                        <p className="text-sm text-muted-foreground">
+                                            {fieldFormData.fieldType === 'createdOn' && 'This field will automatically be set to the current date/time when a record is created.'}
+                                            {fieldFormData.fieldType === 'lastModified' && 'This field will automatically be updated to the current date/time whenever a record is modified.'}
+                                            {fieldFormData.fieldType === 'createdBy' && 'This field will automatically be set to the current user ID when a record is created.'}
+                                            {fieldFormData.fieldType === 'lastModifiedBy' && 'This field will automatically be updated to the current user ID whenever a record is modified.'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
                             
                             {/* Relation field configuration */}
                             {['belongsTo', 'hasMany', 'hasOne'].includes(fieldFormData.fieldType) && (
@@ -999,7 +1420,7 @@ export function CollectionsPage(): React.ReactElement {
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {collectionsData?.collections
-                                                    .filter(c => c.name !== selectedCollection)
+                                                    .filter(c => c.name && c.name !== selectedCollection)
                                                     .map((collection) => (
                                                         <SelectItem key={collection.name} value={collection.name}>
                                                             {collection.label || collection.name}
@@ -1130,7 +1551,7 @@ export function CollectionsPage(): React.ReactElement {
                                                                         {(() => {
                                                                             const sourceCollection = collectionsData?.collections.find(c => c.name === fieldFormData.dropdownCollection)
                                                                             return sourceCollection?.fields
-                                                                                ?.filter((f: any) => f.type === 'string' || f.type === 'text')
+                                                                                ?.filter((f: any) => f.name && (f.type === 'string' || f.type === 'text'))
                                                                                 .map((field: any) => (
                                                                                     <SelectItem key={field.name} value={field.name}>
                                                                                         {field.label || field.name}
@@ -1157,7 +1578,8 @@ export function CollectionsPage(): React.ReactElement {
                                                                         {(() => {
                                                                             const sourceCollection = collectionsData?.collections.find(c => c.name === fieldFormData.dropdownCollection)
                                                                             return sourceCollection?.fields
-                                                                                ?.map((field: any) => (
+                                                                                ?.filter((f: any) => f.name)
+                                                                                .map((field: any) => (
                                                                                     <SelectItem key={field.name} value={field.name}>
                                                                                         {field.label || field.name}
                                                                                     </SelectItem>
@@ -1211,14 +1633,14 @@ export function CollectionsPage(): React.ReactElement {
                                             <div>
                                                 <Label htmlFor="fieldFormat">Field Format (optional)</Label>
                                                 <Select
-                                                    value={fieldFormData.fieldFormat || ''}
-                                                    onValueChange={(value) => setFieldFormData({ ...fieldFormData, fieldFormat: value })}
+                                                    value={fieldFormData.fieldFormat || 'none'}
+                                                    onValueChange={(value) => setFieldFormData({ ...fieldFormData, fieldFormat: value === 'none' ? '' : value })}
                                                 >
                                                     <SelectTrigger>
                                                         <SelectValue placeholder="Select format" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="">None (Plain Text)</SelectItem>
+                                                        <SelectItem value="none">None (Plain Text)</SelectItem>
                                                         <SelectItem value="phone">Phone Number</SelectItem>
                                                         <SelectItem value="email">Email Address</SelectItem>
                                                         <SelectItem value="url">URL</SelectItem>
@@ -1286,6 +1708,9 @@ export function CollectionsPage(): React.ReactElement {
                         targetCollection: '',
                         foreignKey: '',
                         sourceKey: '',
+                        relationType: 'many-to-many',
+                        formula: '',
+                        formulaType: 'text',
                         isDropdown: 'false',
                         dropdownSource: 'manual',
                         dropdownCollection: '',
@@ -1325,6 +1750,7 @@ export function CollectionsPage(): React.ReactElement {
                                     <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    {/* Basic Types */}
                                     <SelectItem value="string">String</SelectItem>
                                     <SelectItem value="text">Text</SelectItem>
                                     <SelectItem value="number">Number</SelectItem>
@@ -1334,11 +1760,127 @@ export function CollectionsPage(): React.ReactElement {
                                     <SelectItem value="datetime">DateTime</SelectItem>
                                     <SelectItem value="json">JSON</SelectItem>
                                     <SelectItem value="array">Array</SelectItem>
+                                    
+                                    {/* Relationship Types */}
+                                    <SelectItem value="linkRow">Link Row (Relationship)</SelectItem>
                                     <SelectItem value="belongsTo">Belongs To (Foreign Key)</SelectItem>
                                     <SelectItem value="hasMany">Has Many</SelectItem>
                                     <SelectItem value="hasOne">Has One</SelectItem>
+                                    
+                                    {/* Calculated Types */}
+                                    <SelectItem value="formula">Formula (Calculated)</SelectItem>
+                                    
+                                    {/* Auto-Timestamp Types */}
+                                    <SelectItem value="createdOn">Created On (Auto)</SelectItem>
+                                    <SelectItem value="lastModified">Last Modified (Auto)</SelectItem>
+                                    
+                                    {/* User Tracking Types */}
+                                    <SelectItem value="createdBy">Created By (Auto)</SelectItem>
+                                    <SelectItem value="lastModifiedBy">Last Modified By (Auto)</SelectItem>
                                 </SelectContent>
                             </Select>
+                            
+                            {/* Link Row field configuration */}
+                            {fieldFormData.fieldType === 'linkRow' && (
+                                <div className="space-y-4 pt-4 border-t mt-4">
+                                    <div>
+                                        <Label htmlFor="targetCollection">Target Collection *</Label>
+                                        <Select
+                                            value={fieldFormData.targetCollection}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, targetCollection: value })}
+                                            required
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select target collection" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {collectionsData?.collections
+                                                    .filter(c => c.name && c.name !== selectedCollection)
+                                                    .map((collection) => (
+                                                        <SelectItem key={collection.name} value={collection.name}>
+                                                            {collection.label || collection.name}
+                                                        </SelectItem>
+                                                    ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            The collection this field links to
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="relationType">Relation Type</Label>
+                                        <Select
+                                            value={fieldFormData.relationType || 'many-to-many'}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, relationType: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="many-to-many">Many-to-Many</SelectItem>
+                                                <SelectItem value="one-to-many">One-to-Many</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Many-to-Many: Multiple records can link to multiple records. One-to-Many: One record links to many records.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Formula field configuration */}
+                            {fieldFormData.fieldType === 'formula' && (
+                                <div className="space-y-4 pt-4 border-t mt-4">
+                                    <div>
+                                        <Label htmlFor="formula">Formula Expression *</Label>
+                                        <Textarea
+                                            id="formula"
+                                            value={fieldFormData.formula || ''}
+                                            onChange={(e) => setFieldFormData({ ...fieldFormData, formula: e.target.value })}
+                                            placeholder='e.g., CONCAT(firstName, " ", lastName) or price * quantity'
+                                            required
+                                            rows={3}
+                                        />
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Use field names directly (e.g., fieldName) or reference with {`{fieldName}`}. Supports functions like CONCAT, SUM, AVG, etc.
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="formulaType">Result Type</Label>
+                                        <Select
+                                            value={fieldFormData.formulaType || 'text'}
+                                            onValueChange={(value) => setFieldFormData({ ...fieldFormData, formulaType: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="text">Text</SelectItem>
+                                                <SelectItem value="number">Number</SelectItem>
+                                                <SelectItem value="boolean">Boolean</SelectItem>
+                                                <SelectItem value="date">Date</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            The data type of the formula result
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Auto-field info messages */}
+                            {['createdOn', 'lastModified', 'createdBy', 'lastModifiedBy'].includes(fieldFormData.fieldType) && (
+                                <div className="pt-4 border-t mt-4">
+                                    <div className="bg-muted p-3 rounded-md">
+                                        <p className="text-sm text-muted-foreground">
+                                            {fieldFormData.fieldType === 'createdOn' && 'This field will automatically be set to the current date/time when a record is created.'}
+                                            {fieldFormData.fieldType === 'lastModified' && 'This field will automatically be updated to the current date/time whenever a record is modified.'}
+                                            {fieldFormData.fieldType === 'createdBy' && 'This field will automatically be set to the current user ID when a record is created.'}
+                                            {fieldFormData.fieldType === 'lastModifiedBy' && 'This field will automatically be updated to the current user ID whenever a record is modified.'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
                             
                             {/* Relation field configuration */}
                             {['belongsTo', 'hasMany', 'hasOne'].includes(fieldFormData.fieldType) && (
@@ -1355,7 +1897,7 @@ export function CollectionsPage(): React.ReactElement {
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {collectionsData?.collections
-                                                    .filter(c => c.name !== selectedCollection)
+                                                    .filter(c => c.name && c.name !== selectedCollection)
                                                     .map((collection) => (
                                                         <SelectItem key={collection.name} value={collection.name}>
                                                             {collection.label || collection.name}
@@ -1486,7 +2028,7 @@ export function CollectionsPage(): React.ReactElement {
                                                                         {(() => {
                                                                             const sourceCollection = collectionsData?.collections.find(c => c.name === fieldFormData.dropdownCollection)
                                                                             return sourceCollection?.fields
-                                                                                ?.filter((f: any) => f.type === 'string' || f.type === 'text')
+                                                                                ?.filter((f: any) => f.name && (f.type === 'string' || f.type === 'text'))
                                                                                 .map((field: any) => (
                                                                                     <SelectItem key={field.name} value={field.name}>
                                                                                         {field.label || field.name}
@@ -1513,7 +2055,8 @@ export function CollectionsPage(): React.ReactElement {
                                                                         {(() => {
                                                                             const sourceCollection = collectionsData?.collections.find(c => c.name === fieldFormData.dropdownCollection)
                                                                             return sourceCollection?.fields
-                                                                                ?.map((field: any) => (
+                                                                                ?.filter((f: any) => f.name)
+                                                                                .map((field: any) => (
                                                                                     <SelectItem key={field.name} value={field.name}>
                                                                                         {field.label || field.name}
                                                                                     </SelectItem>
@@ -1567,14 +2110,14 @@ export function CollectionsPage(): React.ReactElement {
                                             <div>
                                                 <Label htmlFor="edit-fieldFormat">Field Format (optional)</Label>
                                                 <Select
-                                                    value={fieldFormData.fieldFormat || ''}
-                                                    onValueChange={(value) => setFieldFormData({ ...fieldFormData, fieldFormat: value })}
+                                                    value={fieldFormData.fieldFormat || 'none'}
+                                                    onValueChange={(value) => setFieldFormData({ ...fieldFormData, fieldFormat: value === 'none' ? '' : value })}
                                                 >
                                                     <SelectTrigger>
                                                         <SelectValue placeholder="Select format" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="">None (Plain Text)</SelectItem>
+                                                        <SelectItem value="none">None (Plain Text)</SelectItem>
                                                         <SelectItem value="phone">Phone Number</SelectItem>
                                                         <SelectItem value="email">Email Address</SelectItem>
                                                         <SelectItem value="url">URL</SelectItem>

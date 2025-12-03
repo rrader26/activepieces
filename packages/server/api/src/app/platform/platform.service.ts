@@ -1,4 +1,3 @@
-import { OPEN_SOURCE_PLAN } from '@activepieces/ee-shared'
 import { platformSubscriptionService } from '../custom-features/subscription-plans/platform-subscription-service'
 import {
     ActivepiecesError,
@@ -18,7 +17,6 @@ import {
     UserStatus,
 } from '@activepieces/shared'
 import { repoFactory } from '../core/db/repo-factory'
-import { platformPlanService } from '../ee/platform/platform-plan/platform-plan.service'
 import { platformUsageService } from '../ee/platform/platform-usage-service'
 import { defaultTheme } from '../flags/theme'
 import { system } from '../helper/system/system'
@@ -123,10 +121,20 @@ export const platformService = {
         }
         
         if (!isNil(params.plan)) {
-            await platformPlanService(system.globalLogger()).update({
-                platformId: params.id,
-                ...params.plan,
-            })
+            const edition = system.getEdition()
+            if (edition === ApEdition.COMMUNITY || edition === ApEdition.CUSTOM_CLOUD) {
+                // For COMMUNITY and CUSTOM_CLOUD editions, plan updates are handled through subscription plans
+                // The plan is read from platform_subscription table via getPlan()
+                // No need to update here as subscription plans are managed separately
+                system.globalLogger().debug({ platformId: params.id, edition }, 'Plan updates are managed through custom subscription plans')
+            } else {
+                // For CLOUD/ENTERPRISE editions, use EE platform plan service
+                const { platformPlanService } = await import('../ee/platform/platform-plan/platform-plan.service')
+                await platformPlanService(system.globalLogger()).update({
+                    platformId: params.id,
+                    ...params.plan,
+                })
+            }
         }
         return platformRepo().save(updatedPlatform)
     },
@@ -183,7 +191,9 @@ export const platformService = {
 
 async function getUsage(platform: Platform): Promise<PlatformUsage | undefined> {
     const edition = system.getEdition()
-    if (edition === ApEdition.COMMUNITY) {
+    // For COMMUNITY (internal) and CUSTOM_CLOUD (billed), usage is tracked via custom subscription system
+    if (edition === ApEdition.COMMUNITY || edition === ApEdition.CUSTOM_CLOUD) {
+        // Usage tracking can be added to custom subscription system if needed
         return undefined
     }
     return platformUsageService(system.globalLogger()).getAllPlatformUsage(platform.id)
@@ -207,9 +217,55 @@ function toBooleanDefaultTrue(value: any): boolean {
     return true
 }
 
+// Custom fallback plan for COMMUNITY edition (replaces OPEN_SOURCE_PLAN from EE)
+const COMMUNITY_DEFAULT_PLAN: PlatformPlanLimits = {
+    plan: undefined,
+    includedAiCredits: 200,
+    aiCreditsOverageLimit: undefined,
+    aiCreditsOverageState: undefined,
+    activeFlowsLimit: null,
+    userSeatsLimit: null,
+    projectsLimit: null,
+    tablesLimit: null,
+    mcpLimit: null,
+    environmentsEnabled: false,
+    analyticsEnabled: false,
+    showPoweredBy: true,
+    agentsEnabled: true,
+    mcpsEnabled: true,
+    tablesEnabled: true,
+    todosEnabled: true,
+    pagesEnabled: false,
+    collectionsEnabled: false,
+    auditLogEnabled: false,
+    embeddingEnabled: false,
+    managePiecesEnabled: false,
+    manageTemplatesEnabled: false,
+    customAppearanceEnabled: false,
+    manageProjectsEnabled: false,
+    projectRolesEnabled: false,
+    customDomainsEnabled: false,
+    globalConnectionsEnabled: false,
+    customRolesEnabled: false,
+    apiKeysEnabled: false,
+    ssoEnabled: false,
+    licenseKey: undefined,
+    licenseExpiresAt: undefined,
+    stripeCustomerId: undefined,
+    stripeSubscriptionId: undefined,
+    stripeSubscriptionStatus: undefined,
+    stripeSubscriptionStartDate: undefined,
+    stripeSubscriptionEndDate: undefined,
+    stripeSubscriptionCancelDate: undefined,
+    stripePaymentMethod: undefined,
+    stripeBillingCycle: 'monthly',
+    dedicatedWorkers: null,
+}
+
 async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
     const edition = system.getEdition()
-    if (edition === ApEdition.COMMUNITY) {
+    // Use custom subscription system for both COMMUNITY (internal) and CUSTOM_CLOUD (billed)
+    if (edition === ApEdition.COMMUNITY || edition === ApEdition.CUSTOM_CLOUD) {
         // Use our custom platform subscription service
         const log = system.globalLogger()
         const subscription = await platformSubscriptionService(log).getByPlatformId(platform.id)
@@ -275,6 +331,8 @@ async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
                 mcpsEnabled: toBoolean(planFeatures?.mcpsEnabled ?? subscription.mcpsEnabled),
                 tablesEnabled: toBoolean(planFeatures?.tablesEnabled ?? subscription.tablesEnabled),
                 todosEnabled: toBoolean(planFeatures?.todosEnabled ?? subscription.todosEnabled),
+                pagesEnabled: toBoolean(planFeatures?.pagesEnabled ?? subscription.pagesEnabled),
+                collectionsEnabled: toBoolean(planFeatures?.collectionsEnabled ?? subscription.collectionsEnabled),
                 auditLogEnabled: toBoolean(planFeatures?.auditLogEnabled ?? subscription.auditLogEnabled),
                 embeddingEnabled: false, // Not in our custom table
                 managePiecesEnabled: toBoolean(planFeatures?.managePiecesEnabled ?? subscription.managePiecesEnabled),
@@ -325,6 +383,8 @@ async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
                     mcpsEnabled: toBoolean(features.mcpsEnabled),
                     tablesEnabled: toBoolean(features.tablesEnabled),
                     todosEnabled: toBoolean(features.todosEnabled),
+                    pagesEnabled: toBoolean(features.pagesEnabled),
+                    collectionsEnabled: toBoolean(features.collectionsEnabled),
                     auditLogEnabled: toBoolean(features.auditLogEnabled),
                     embeddingEnabled: false,
                     managePiecesEnabled: toBoolean(features.managePiecesEnabled),
@@ -356,20 +416,23 @@ async function getPlan(platform: Platform): Promise<PlatformPlanLimits> {
                 }
             }
         } catch (error) {
-            log.warn({ error, platformId: platform.id }, 'Failed to load default subscription plan, using OPEN_SOURCE_PLAN')
+            log.warn({ error, platformId: platform.id }, 'Failed to load default subscription plan, using COMMUNITY_DEFAULT_PLAN')
         }
         
-        // Fallback to OPEN_SOURCE_PLAN if no subscription or default plan exists
+        // Fallback to COMMUNITY_DEFAULT_PLAN if no subscription or default plan exists
         // Features should be disabled by default unless explicitly enabled in a subscription plan
         return {
-            ...OPEN_SOURCE_PLAN,
+            ...COMMUNITY_DEFAULT_PLAN,
             stripeSubscriptionStartDate: 0,
             stripeSubscriptionEndDate: 0,
             stripeBillingCycle: 'monthly',
             customAppearanceEnabled: false, // Disable branding by default - requires subscription
-            projectRolesEnabled: OPEN_SOURCE_PLAN.projectRolesEnabled ?? false, // Ensure it's explicitly set
+            projectRolesEnabled: false, // Ensure it's explicitly set
         }
     }
+    
+    // For CLOUD/ENTERPRISE editions, use EE platform plan service
+    const { platformPlanService } = await import('../ee/platform/platform-plan/platform-plan.service')
     return platformPlanService(system.globalLogger()).getOrCreateForPlatform(platform.id)
 }
 

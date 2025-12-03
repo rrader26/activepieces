@@ -19,6 +19,8 @@ interface PlatformPlanData {
     mcpsEnabled: boolean | null
     tablesEnabled: boolean | null
     todosEnabled: boolean | null
+    pagesEnabled: boolean | null
+    collectionsEnabled: boolean | null
 }
 
 // Map metrics to limit keys and feature flags
@@ -155,7 +157,7 @@ export const SubscriptionLimitsHelper = {
      */
     checkFeatureEnabledOrThrow: async (params: {
         platformId: string
-        feature: 'agents' | 'mcps' | 'tables' | 'todos'
+        feature: 'agents' | 'mcps' | 'tables' | 'todos' | 'pages' | 'collections'
         log: FastifyBaseLogger
     }): Promise<void> => {
         const { platformId, feature, log } = params
@@ -175,6 +177,8 @@ export const SubscriptionLimitsHelper = {
             mcps: 'mcpsEnabled',
             tables: 'tablesEnabled',
             todos: 'todosEnabled',
+            pages: 'pagesEnabled',
+            collections: 'collectionsEnabled',
         }
 
         const featureFlag = featureFlagMap[feature]
@@ -187,6 +191,8 @@ export const SubscriptionLimitsHelper = {
                 mcps: PlatformUsageMetric.MCPS,
                 tables: PlatformUsageMetric.TABLES,
                 todos: PlatformUsageMetric.PROJECTS, // Use PROJECTS as fallback since todos doesn't have a metric
+                pages: PlatformUsageMetric.PROJECTS, // Use PROJECTS as fallback
+                collections: PlatformUsageMetric.PROJECTS, // Use PROJECTS as fallback
             }
             throw new ActivepiecesError({
                 code: ErrorCode.QUOTA_EXCEEDED,

@@ -22,6 +22,7 @@ export interface PageUser {
     firstName: string
     lastName: string
     platformId: string // The platform that owns this user
+    applicationId?: string // Optional: Application ID for scoping users to a specific application
     verified: boolean // Email verification status
     active: boolean
     mfaEnabled: boolean // Whether MFA is enabled for this user
@@ -54,6 +55,10 @@ export const PageUserEntity = new EntitySchema<PageUser>({
         platformId: {
             type: String,
             nullable: false,
+        },
+        applicationId: {
+            type: String,
+            nullable: true,
         },
         verified: {
             type: Boolean,

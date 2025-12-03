@@ -45,6 +45,7 @@ async function prepareInput(
                 logsUploadUrl: jobData.logsUploadUrl,
                 logsFileId: jobData.logsFileId,
                 timeoutInSeconds,
+                triggerId: jobData.triggerId, // Pass triggerId for multiple triggers support
             }
         }
         case ExecutionType.RESUME: {

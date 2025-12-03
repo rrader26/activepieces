@@ -23,38 +23,47 @@ export const flagService = {
         return flagRepo().findOneBy({ id: flagId })
     },
     async getAll(): Promise<Flag[]> {
-        const flags = await flagRepo().findBy({
-            id: In([
-                ApFlagId.SHOW_POWERED_BY_IN_FORM,
-                ApFlagId.CLOUD_AUTH_ENABLED,
-                ApFlagId.CURRENT_VERSION,
-                ApFlagId.EDITION,
-                ApFlagId.EMAIL_AUTH_ENABLED,
-                ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
-                ApFlagId.ENVIRONMENT,
-                ApFlagId.PUBLIC_URL,
-                ApFlagId.LATEST_VERSION,
-                ApFlagId.PRIVACY_POLICY_URL,
-                ApFlagId.PIECES_SYNC_MODE,
-                ApFlagId.PRIVATE_PIECES_ENABLED,
-                ApFlagId.FLOW_RUN_TIME_SECONDS,
-                ApFlagId.SHOW_COMMUNITY,
-                ApFlagId.SUPPORTED_APP_WEBHOOKS,
-                ApFlagId.TELEMETRY_ENABLED,
-                ApFlagId.TEMPLATES_PROJECT_ID,
-                ApFlagId.TERMS_OF_SERVICE_URL,
-                ApFlagId.THEME,
-                ApFlagId.THIRD_PARTY_AUTH_PROVIDER_REDIRECT_URL,
-                ApFlagId.THIRD_PARTY_AUTH_PROVIDERS_TO_SHOW_MAP,
-                ApFlagId.SAML_AUTH_ACS_URL,
-                ApFlagId.USER_CREATED,
-                ApFlagId.WEBHOOK_URL_PREFIX,
-                ApFlagId.ALLOW_NPM_PACKAGES_IN_CODE_STEP,
-                ApFlagId.MAX_FIELDS_PER_TABLE,
-                ApFlagId.MAX_RECORDS_PER_TABLE,
-                ApFlagId.MAX_FILE_SIZE_MB,
-            ]),
-        })
+        let flags: Flag[] = []
+        try {
+            flags = await flagRepo().findBy({
+                id: In([
+                    ApFlagId.SHOW_POWERED_BY_IN_FORM,
+                    ApFlagId.CLOUD_AUTH_ENABLED,
+                    ApFlagId.CURRENT_VERSION,
+                    ApFlagId.EDITION,
+                    ApFlagId.EMAIL_AUTH_ENABLED,
+                    ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
+                    ApFlagId.ENVIRONMENT,
+                    ApFlagId.PUBLIC_URL,
+                    ApFlagId.LATEST_VERSION,
+                    ApFlagId.PRIVACY_POLICY_URL,
+                    ApFlagId.PIECES_SYNC_MODE,
+                    ApFlagId.PRIVATE_PIECES_ENABLED,
+                    ApFlagId.FLOW_RUN_TIME_SECONDS,
+                    ApFlagId.SHOW_COMMUNITY,
+                    ApFlagId.SUPPORTED_APP_WEBHOOKS,
+                    ApFlagId.TELEMETRY_ENABLED,
+                    ApFlagId.TEMPLATES_PROJECT_ID,
+                    ApFlagId.TERMS_OF_SERVICE_URL,
+                    ApFlagId.THEME,
+                    ApFlagId.THIRD_PARTY_AUTH_PROVIDER_REDIRECT_URL,
+                    ApFlagId.THIRD_PARTY_AUTH_PROVIDERS_TO_SHOW_MAP,
+                    ApFlagId.SAML_AUTH_ACS_URL,
+                    ApFlagId.USER_CREATED,
+                    ApFlagId.WEBHOOK_URL_PREFIX,
+                    ApFlagId.ALLOW_NPM_PACKAGES_IN_CODE_STEP,
+                    ApFlagId.MAX_FIELDS_PER_TABLE,
+                    ApFlagId.MAX_RECORDS_PER_TABLE,
+                    ApFlagId.MAX_FILE_SIZE_MB,
+                    ApFlagId.MULTIPLE_TRIGGERS_ENABLED,
+                ]),
+            })
+        } catch (error: any) {
+            // If database query fails (e.g., table doesn't exist yet), continue with empty array
+            // This can happen during migrations or initial setup
+            system.globalLogger().warn(`[FlagService] Failed to load flags from database: ${error.message}`)
+            flags = []
+        }
         const now = new Date().toISOString()
         const created = now
         const updated = now
@@ -259,6 +268,12 @@ export const flagService = {
             {
                 id: ApFlagId.SHOW_TUTORIALS,
                 value: true,
+                created,
+                updated,
+            },
+            {
+                id: ApFlagId.MULTIPLE_TRIGGERS_ENABLED,
+                value: system.getBoolean(AppSystemProp.MULTIPLE_TRIGGERS_ENABLED) ?? false,
                 created,
                 updated,
             },

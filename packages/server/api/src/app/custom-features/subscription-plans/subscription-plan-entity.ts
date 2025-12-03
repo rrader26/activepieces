@@ -34,6 +34,8 @@ export interface SubscriptionPlanFeatures {
     todosEnabled?: boolean
     agentsEnabled?: boolean
     mcpsEnabled?: boolean
+    pagesEnabled?: boolean
+    collectionsEnabled?: boolean
 }
 
 export interface SubscriptionPlanSchema {

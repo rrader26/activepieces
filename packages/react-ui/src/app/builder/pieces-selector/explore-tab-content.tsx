@@ -25,7 +25,8 @@ const ExploreTabContent = ({
     piecesHooks.usePiecesSearch({
       searchQuery: '',
       type:
-        operation.type === FlowOperationType.UPDATE_TRIGGER
+        operation.type === FlowOperationType.UPDATE_TRIGGER ||
+        operation.type === FlowOperationType.ADD_TRIGGER
           ? 'trigger'
           : 'action',
     });
@@ -61,10 +62,16 @@ const ExploreTabContent = ({
               {category.title}
             </div>
 
-            {category.metadata.map((pieceMetadata) => (
+            {category.metadata.map((pieceMetadata, index) => {
+              // Use pieceName if available (unique for pieces), otherwise use category+displayName+index
+              const uniqueKey = 'pieceName' in pieceMetadata && pieceMetadata.pieceName
+                ? `${pieceMetadata.pieceName}-${category.title}`
+                : `${category.title}-${pieceMetadata.displayName}-${index}`;
+              
+              return (
               <CardListItem
                 className="rounded-sm py-3"
-                key={pieceMetadata.displayName}
+                key={uniqueKey}
                 onClick={() => setSelectedPieceInExplore(pieceMetadata)}
               >
                 <div className="flex gap-2 items-center h-full">
@@ -79,7 +86,8 @@ const ExploreTabContent = ({
                   </div>
                 </div>{' '}
               </CardListItem>
-            ))}
+              );
+            })}
           </div>
         ))}
       </div>

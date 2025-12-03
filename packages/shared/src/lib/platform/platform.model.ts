@@ -75,6 +75,8 @@ export const PlatformPlan = Type.Object({
     mcpsEnabled: Type.Boolean(),
     tablesEnabled: Type.Boolean(),
     todosEnabled: Type.Boolean(),
+    pagesEnabled: Type.Boolean(),
+    collectionsEnabled: Type.Boolean(),
     auditLogEnabled: Type.Boolean(),
     embeddingEnabled: Type.Boolean(),
     managePiecesEnabled: Type.Boolean(),

@@ -17,7 +17,10 @@ export const FlowVersion = Type.Object({
     ...BaseModelSchema,
     flowId: Type.String(),
     displayName: Type.String(),
+    // OLD: Single trigger (keep as required for backward compatibility)
     trigger: FlowTrigger,
+    // NEW: Multiple triggers (only used when feature flag enabled)
+    triggers: Type.Optional(Type.Array(FlowTrigger)),
     updatedBy: Nullable(Type.String()),
     valid: Type.Boolean(),
     schemaVersion: Nullable(Type.String()),

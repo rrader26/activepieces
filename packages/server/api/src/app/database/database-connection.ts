@@ -64,10 +64,14 @@ import { WorkerMachineEntity } from '../workers/machine/machine-entity'
 import { SubscriptionPlanEntity } from '../custom-features/subscription-plans/subscription-plan-entity'
 import { CollectionDefinitionEntity } from '../data-models/entities/collection-definition.entity'
 import { FieldDefinitionEntity } from '../data-models/entities/field-definition.entity'
+import { CollectionWebhookEntity } from '../data-models/entities/collection-webhook.entity'
+import { FormViewEntity } from '../data-models/entities/form-view.entity'
+import { ApplicationEntity } from '../page-builder/entities/application.entity'
 import { PageDefinitionEntity } from '../page-builder/entities/page-definition.entity'
 import { FlowPageDataEntity } from '../page-builder/entities/flow-page-data.entity'
 import { PageUserEntity } from '../page-builder/entities/page-user.entity'
 import { PageUserOtpEntity } from '../page-builder/entities/page-user-otp.entity'
+import { FlobyteFlowEntity } from '../flobyte/entities/flobyte-flow.entity'
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
 import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
 import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
@@ -134,11 +138,16 @@ function getEntities(): EntitySchema<unknown>[] {
         // Data Model Abstraction Layer
         CollectionDefinitionEntity,
         FieldDefinitionEntity,
+        CollectionWebhookEntity,
+        FormViewEntity,
         // Page Builder
+        ApplicationEntity,
         PageDefinitionEntity,
         FlowPageDataEntity,
         PageUserEntity,
         PageUserOtpEntity,
+        // Flowise
+        FlobyteFlowEntity,
     ]
 
     switch (edition) {

@@ -168,7 +168,34 @@ export const flowVersionService = (log: FastifyBaseLogger) => ({
         }
         mutatedFlowVersion.connectionIds = flowStructureUtil.extractConnectionIds(mutatedFlowVersion)
         mutatedFlowVersion.agentIds = flowStructureUtil.extractAgentIds(mutatedFlowVersion)
-        return flowVersionRepo(entityManager).save(sanitizeObjectForPostgresql(mutatedFlowVersion))
+        
+        log.info({
+            operationType: userOperation.type,
+            triggersCount: mutatedFlowVersion.triggers?.length ?? 0,
+            triggerNames: mutatedFlowVersion.triggers?.map((t: any) => t.name) ?? [],
+            hasTriggersArray: !!mutatedFlowVersion.triggers,
+            triggersArrayType: Array.isArray(mutatedFlowVersion.triggers) ? 'array' : typeof mutatedFlowVersion.triggers,
+        }, '[DEBUG applyOperation] BEFORE saving to database')
+        
+        const sanitized = sanitizeObjectForPostgresql(mutatedFlowVersion)
+        
+        log.info({
+            operationType: userOperation.type,
+            triggersCount: sanitized.triggers?.length ?? 0,
+            triggerNames: sanitized.triggers?.map((t: any) => t.name) ?? [],
+            hasTriggersArray: !!sanitized.triggers,
+        }, '[DEBUG applyOperation] AFTER sanitizeObjectForPostgresql')
+        
+        const saved = await flowVersionRepo(entityManager).save(sanitized)
+        
+        log.info({
+            operationType: userOperation.type,
+            savedTriggersCount: saved.triggers?.length ?? 0,
+            savedTriggerNames: saved.triggers?.map((t: any) => t.name) ?? [],
+            hasTriggersArray: !!saved.triggers,
+        }, '[DEBUG applyOperation] AFTER save to database')
+        
+        return saved
     },
 
     async getOne(id: FlowVersionId): Promise<FlowVersion | null> {
@@ -353,6 +380,32 @@ export const flowVersionService = (log: FastifyBaseLogger) => ({
             }
         }
 
+        // Normalize triggers array: if triggers array exists but has only one trigger,
+        // ensure it matches the single trigger. If triggers array is empty or invalid, remove it.
+        if (processedVersion.triggers) {
+            if (Array.isArray(processedVersion.triggers) && processedVersion.triggers.length === 1) {
+                // Single trigger in array - ensure it matches the main trigger
+                processedVersion.triggers[0] = processedVersion.trigger
+            } else if (Array.isArray(processedVersion.triggers) && processedVersion.triggers.length === 0) {
+                // Empty triggers array - remove it (fall back to single trigger)
+                processedVersion.triggers = undefined
+            } else if (!Array.isArray(processedVersion.triggers)) {
+                // Invalid triggers array - remove it
+                processedVersion.triggers = undefined
+            } else if (Array.isArray(processedVersion.triggers) && processedVersion.triggers.length > 1) {
+                // Multiple triggers - ensure trigger is set to first trigger for backward compatibility
+                if (!processedVersion.trigger || processedVersion.trigger.name !== processedVersion.triggers[0].name) {
+                    processedVersion.trigger = processedVersion.triggers[0]
+                }
+            }
+        }
+        
+        // CRITICAL: Ensure trigger is always set, even if triggers array exists
+        // This is required for backward compatibility and for functions that expect flowVersion.trigger
+        if (!processedVersion.trigger && processedVersion.triggers && Array.isArray(processedVersion.triggers) && processedVersion.triggers.length > 0) {
+            processedVersion.trigger = processedVersion.triggers[0]
+        }
+
         return processedVersion
     },
     async createEmptyVersion(
@@ -418,6 +471,14 @@ async function applySingleOperation(
     platformId: PlatformId,
     log: FastifyBaseLogger,
 ): Promise<FlowVersion> {
+    log.info({
+        operationType: operation.type,
+        flowVersionId: flowVersion.id,
+        initialTriggersCount: flowVersion.triggers?.length ?? 0,
+        initialTriggerNames: flowVersion.triggers?.map((t: any) => t.name) ?? [],
+        hasTriggersArray: !!flowVersion.triggers,
+    }, '[DEBUG applySingleOperation] START')
+    
     await flowVersionSideEffects(log).preApplyOperation({
         projectId,
         flowVersion,
@@ -425,10 +486,25 @@ async function applySingleOperation(
     })
     const preparedOperation = await flowVersionValidationUtil(log).prepareRequest(projectId, platformId, operation)
     const updatedFlowVersion = flowOperations.apply(flowVersion, preparedOperation)
+    
+    log.info({
+        operationType: operation.type,
+        updatedTriggersCount: updatedFlowVersion.triggers?.length ?? 0,
+        updatedTriggerNames: updatedFlowVersion.triggers?.map((t: any) => t.name) ?? [],
+        hasTriggersArray: !!updatedFlowVersion.triggers,
+    }, '[DEBUG applySingleOperation] AFTER flowOperations.apply')
+    
     await flowVersionSideEffects(log).postApplyOperation({
         flowVersion: updatedFlowVersion,
         operation: preparedOperation,
     })
+    
+    log.info({
+        operationType: operation.type,
+        finalTriggersCount: updatedFlowVersion.triggers?.length ?? 0,
+        finalTriggerNames: updatedFlowVersion.triggers?.map((t: any) => t.name) ?? [],
+    }, '[DEBUG applySingleOperation] RETURN')
+    
     return updatedFlowVersion
 }
 

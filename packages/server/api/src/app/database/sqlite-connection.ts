@@ -30,6 +30,11 @@ import { AddFlowIndexToTriggerSource1757555419075 } from './migration/common/175
 import { AddIndexForAppEvents1759392852559 } from './migration/common/1759392852559-AddIndexForAppEvents'
 import { AddCollectionDefinitionTables1764287972345 } from './migration/common/1764287972345-AddCollectionDefinitionTables'
 import { AddPlatformIdToCollections1765000000000 } from './migration/common/1765000000000-AddPlatformIdToCollections'
+import { AddApplicationTables1769000000000 } from './migration/common/1769000000000-AddApplicationTables'
+import { AddFlowPageDataTable1770000000000 } from './migration/common/1770000000000-AddFlowPageDataTable'
+import { AddFormViewTable1771000000000 } from './migration/common/1771000000000-AddFormViewTable'
+import { AddShowHeaderToPages1772000000000 } from './migration/common/1772000000000-AddShowHeaderToPages'
+import { AddFlobyteFlowTable1773000000000 } from './migration/common/1773000000000-AddFlobyteFlowTable'
 import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
 import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
 import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
@@ -332,6 +337,11 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         AddIndexForAppEvents1759392852559,
         AddCollectionDefinitionTables1764287972345,
         AddPlatformIdToCollections1765000000000,
+        AddApplicationTables1769000000000,
+        AddFlowPageDataTable1770000000000,
+        AddFormViewTable1771000000000,
+        AddShowHeaderToPages1772000000000,
+        AddFlobyteFlowTable1773000000000,
         AddPageDefinitionTable1766000000000,
         AddPageActiveAndNavigationFields1767000000000,
         AddPageUrlAndCustomDomainFields1768000000000,
@@ -354,7 +364,7 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
     return communityMigrations
 }
 
-const getMigrationConfig = (): MigrationConfig => {
+const getMigrationConfig = (options?: { skipMigrationsRun?: boolean }): MigrationConfig => {
     const env = system.getOrThrow<ApEnvironment>(AppSystemProp.ENVIRONMENT)
 
     if (env === ApEnvironment.TESTING) {
@@ -362,7 +372,7 @@ const getMigrationConfig = (): MigrationConfig => {
     }
 
     return {
-        migrationsRun: true,
+        migrationsRun: options?.skipMigrationsRun ? false : true,
         migrationsTransactionMode: 'each',
         migrations: getMigrations(),
     }
@@ -379,8 +389,8 @@ const getSynchronize = (): boolean => {
 }
 
 
-export const createSqlLiteDataSource = (): DataSource => {
-    const migrationConfig = getMigrationConfig()
+export const createSqlLiteDataSource = (options?: { skipMigrationsRun?: boolean }): DataSource => {
+    const migrationConfig = getMigrationConfig(options)
 
     return new DataSource({
         type: 'sqlite',

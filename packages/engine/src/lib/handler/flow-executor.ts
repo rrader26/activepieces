@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks'
-import { ExecuteFlowOperation, ExecutionType, FlowAction, FlowActionType, isNil } from '@activepieces/shared'
+import { ExecuteFlowOperation, ExecutionType, FlowAction, FlowActionType, FlowTrigger, isNil, triggerCompatibility } from '@activepieces/shared'
 import { triggerHelper } from '../helper/trigger-helper'
 import { progressService } from '../services/progress.service'
 import { BaseExecutor } from './base-executor'
@@ -30,7 +30,32 @@ export const flowExecutor = {
         constants: EngineConstants
         input: ExecuteFlowOperation
     }): Promise<FlowExecutorContext> {
-        const trigger = input.flowVersion.trigger
+        // Get feature flag value from constants (passed from server)
+        // For now, we'll check if triggers array exists as a proxy for feature flag
+        // TODO: Pass feature flag explicitly through ExecuteFlowOperation
+        const multipleTriggersEnabled = (input.flowVersion.triggers?.length ?? 0) > 0
+        
+        // Get triggers using compatibility helper
+        const triggers = triggerCompatibility.getTriggers(input.flowVersion, multipleTriggersEnabled)
+        
+        // Determine which trigger to execute from
+        let trigger: FlowTrigger
+        if (multipleTriggersEnabled && input.executionType === ExecutionType.BEGIN) {
+            const beginInput = input as { triggerId?: string }
+            const triggerId = beginInput.triggerId
+            if (triggerId) {
+                // Find specific trigger by ID (when multiple triggers enabled)
+                const foundTrigger = triggers.find((t: FlowTrigger) => t.name === triggerId)
+                trigger = foundTrigger || triggers[0]
+            } else {
+                // Use primary trigger if no triggerId specified
+                trigger = triggers[0]
+            }
+        } else {
+            // Use primary trigger (backward compatible)
+            trigger = triggers[0]
+        }
+        
         if (input.executionType === ExecutionType.BEGIN) {
             await triggerHelper.executeOnStart(trigger, constants, input.triggerPayload)
         }

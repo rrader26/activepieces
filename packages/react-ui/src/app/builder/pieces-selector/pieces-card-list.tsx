@@ -50,7 +50,8 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
     piecesHooks.usePiecesSearch({
       searchQuery,
       type:
-        operation.type === FlowOperationType.UPDATE_TRIGGER
+        operation.type === FlowOperationType.UPDATE_TRIGGER ||
+        operation.type === FlowOperationType.ADD_TRIGGER
           ? 'trigger'
           : 'action',
     });

@@ -225,6 +225,8 @@ export const FREE_CLOUD_PLAN: PlatformPlanWithOnlyLimits = {
     customDomainsEnabled: false,
     apiKeysEnabled: false,
     ssoEnabled: false,
+    pagesEnabled: false,
+    collectionsEnabled: false,
 }
 
 export const APPSUMO_PLAN = ({ planName: planname, userSeatsLimit, tablesLimit, mcpLimit }: { planName: string, userSeatsLimit: number, tablesLimit: number, mcpLimit: number }): PlatformPlanWithOnlyLimits => {
@@ -259,6 +261,8 @@ export const APPSUMO_PLAN = ({ planName: planname, userSeatsLimit, tablesLimit, 
         customDomainsEnabled: false,
         apiKeysEnabled: false,
         ssoEnabled: false,
+        pagesEnabled: false,
+        collectionsEnabled: false,
 
     }
 }
@@ -294,6 +298,8 @@ export const PLUS_CLOUD_PLAN: PlatformPlanWithOnlyLimits = {
     ssoEnabled: false,
     showPoweredBy: false,
     auditLogEnabled: false,
+    pagesEnabled: false,
+    collectionsEnabled: false,
 }
 
 export const BUSINESS_CLOUD_PLAN: PlatformPlanWithOnlyLimits = {
@@ -327,6 +333,8 @@ export const BUSINESS_CLOUD_PLAN: PlatformPlanWithOnlyLimits = {
     ssoEnabled: true,
     showPoweredBy: false,
     auditLogEnabled: false,
+    pagesEnabled: false,
+    collectionsEnabled: false,
 
 }
 
@@ -356,6 +364,8 @@ export const OPEN_SOURCE_PLAN: PlatformPlanWithOnlyLimits = {
     customDomainsEnabled: false,
     apiKeysEnabled: false,
     ssoEnabled: false,
+    pagesEnabled: false,
+    collectionsEnabled: false,
     stripeCustomerId: undefined,
     stripeSubscriptionId: undefined,
     stripeSubscriptionStatus: undefined,

@@ -21,6 +21,8 @@ import { _getOperationsForPaste } from './paste-operations'
 import { _skipAction } from './skip-action'
 import { _updateAction } from './update-action'
 import { _updateTrigger } from './update-trigger'
+import { _addTrigger } from './add-trigger'
+import { _deleteTrigger } from './delete-trigger'
 
 
 export enum FlowOperationType {
@@ -32,6 +34,8 @@ export enum FlowOperationType {
     MOVE_ACTION = 'MOVE_ACTION',
     IMPORT_FLOW = 'IMPORT_FLOW',
     UPDATE_TRIGGER = 'UPDATE_TRIGGER',
+    ADD_TRIGGER = 'ADD_TRIGGER',
+    DELETE_TRIGGER = 'DELETE_TRIGGER',
     ADD_ACTION = 'ADD_ACTION',
     UPDATE_ACTION = 'UPDATE_ACTION',
     DELETE_ACTION = 'DELETE_ACTION',
@@ -158,6 +162,14 @@ export type AddActionRequest = Static<typeof AddActionRequest>
 export const UpdateTriggerRequest = Type.Union([EmptyTrigger, PieceTrigger])
 export type UpdateTriggerRequest = Static<typeof UpdateTriggerRequest>
 
+export const AddTriggerRequest = Type.Union([EmptyTrigger, PieceTrigger])
+export type AddTriggerRequest = Static<typeof AddTriggerRequest>
+
+export const DeleteTriggerRequest = Type.Object({
+    triggerName: Type.String(),
+})
+export type DeleteTriggerRequest = Static<typeof DeleteTriggerRequest>
+
 export const UpdateFlowStatusRequest = Type.Object({
     status: Type.Enum(FlowStatus),
 })
@@ -273,6 +285,24 @@ export const FlowOperationRequest = Type.Union([
         },
         {
             title: 'Update Trigger',
+        },
+    ),
+    Type.Object(
+        {
+            type: Type.Literal(FlowOperationType.ADD_TRIGGER),
+            request: AddTriggerRequest,
+        },
+        {
+            title: 'Add Trigger',
+        },
+    ),
+    Type.Object(
+        {
+            type: Type.Literal(FlowOperationType.DELETE_TRIGGER),
+            request: DeleteTriggerRequest,
+        },
+        {
+            title: 'Delete Trigger',
         },
     ),
     Type.Object(
@@ -400,6 +430,28 @@ export const flowOperations = {
             }
             case FlowOperationType.UPDATE_TRIGGER: {
                 clonedVersion = _updateTrigger(clonedVersion, operation.request)
+                clonedVersion = flowPieceUtil.makeFlowAutoUpgradable(clonedVersion)
+                break
+            }
+            case FlowOperationType.ADD_TRIGGER: {
+                // ADD_TRIGGER operation is only available when feature flag is enabled
+                // So we always treat it as multiple triggers enabled
+                // Initialize triggers array from existing trigger if needed
+                if (!clonedVersion.triggers && clonedVersion.trigger) {
+                    clonedVersion = {
+                        ...clonedVersion,
+                        triggers: [clonedVersion.trigger],
+                    }
+                }
+                const multipleTriggersEnabled = true // Always true for ADD_TRIGGER operation
+                clonedVersion = _addTrigger(clonedVersion, operation.request, multipleTriggersEnabled)
+                clonedVersion = flowPieceUtil.makeFlowAutoUpgradable(clonedVersion)
+                break
+            }
+            case FlowOperationType.DELETE_TRIGGER: {
+                // Determine if multiple triggers are enabled by checking if triggers array exists
+                const multipleTriggersEnabled = clonedVersion.triggers !== undefined && clonedVersion.triggers.length > 0
+                clonedVersion = _deleteTrigger(clonedVersion, operation.request.triggerName, multipleTriggersEnabled)
                 clonedVersion = flowPieceUtil.makeFlowAutoUpgradable(clonedVersion)
                 break
             }

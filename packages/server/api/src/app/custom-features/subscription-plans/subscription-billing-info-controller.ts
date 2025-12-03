@@ -145,6 +145,8 @@ export const subscriptionBillingInfoController: FastifyPluginAsyncTypebox = asyn
                 todosEnabled: platformSubscription?.todosEnabled ?? false,
                 agentsEnabled: platformSubscription?.agentsEnabled ?? false,
                 mcpsEnabled: platformSubscription?.mcpsEnabled ?? false,
+                pagesEnabled: platformSubscription?.pagesEnabled ?? false,
+                collectionsEnabled: platformSubscription?.collectionsEnabled ?? false,
             }
 
             const response: PlatformBillingInformation = {
@@ -225,6 +227,8 @@ export const subscriptionBillingInfoController: FastifyPluginAsyncTypebox = asyn
                 todosEnabled: false,
                 agentsEnabled: false,
                 mcpsEnabled: false,
+                pagesEnabled: false,
+                collectionsEnabled: false,
             }
 
             const errorResponse: PlatformBillingInformation = {

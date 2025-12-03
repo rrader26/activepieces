@@ -9,6 +9,7 @@ import {
   FlowVersion,
   StepLocationRelativeToParent,
   PasteLocation,
+  triggerCompatibility,
 } from '@activepieces/shared';
 
 import { BuilderState } from '../builder-hooks';
@@ -38,16 +39,56 @@ export function deleteSelectedNodes({
   applyOperation,
   selectedStep,
   exitStepSettings,
+  flowVersion,
+  multipleTriggersEnabled = false,
 }: Pick<
   BuilderState,
-  'selectedNodes' | 'applyOperation' | 'selectedStep' | 'exitStepSettings'
->) {
-  applyOperation({
-    type: FlowOperationType.DELETE_ACTION,
-    request: {
-      names: selectedNodes,
-    },
-  });
+  'selectedNodes' | 'applyOperation' | 'selectedStep' | 'exitStepSettings' | 'flowVersion'
+> & {
+  multipleTriggersEnabled?: boolean;
+}) {
+  // Determine if multiple triggers are enabled by checking if triggers array exists
+  const enabled = multipleTriggersEnabled || (flowVersion.triggers !== undefined && flowVersion.triggers.length > 0);
+  const triggers = triggerCompatibility.getTriggers(flowVersion, enabled);
+  const triggerNames = triggers.map(t => t.name);
+  
+  // Check if any selected node is a trigger
+  const triggersToDelete = selectedNodes.filter(nodeName => triggerNames.includes(nodeName));
+  
+  // Delete triggers separately if multiple triggers enabled
+  if (enabled && triggersToDelete.length > 0) {
+    triggersToDelete.forEach(triggerName => {
+      // Only delete if there's more than one trigger
+      if (triggers.length > 1) {
+        applyOperation({
+          type: FlowOperationType.DELETE_TRIGGER,
+          request: {
+            triggerName,
+          },
+        });
+      }
+    });
+    
+    // Delete non-trigger actions
+    const actionsToDelete = selectedNodes.filter(nodeName => !triggersToDelete.includes(nodeName));
+    if (actionsToDelete.length > 0) {
+      applyOperation({
+        type: FlowOperationType.DELETE_ACTION,
+        request: {
+          names: actionsToDelete,
+        },
+      });
+    }
+  } else {
+    // Standard delete for actions (or single trigger which can't be deleted)
+    applyOperation({
+      type: FlowOperationType.DELETE_ACTION,
+      request: {
+        names: selectedNodes,
+      },
+    });
+  }
+  
   if (selectedStep && selectedNodes.includes(selectedStep)) {
     exitStepSettings();
   }

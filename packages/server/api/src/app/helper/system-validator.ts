@@ -169,6 +169,8 @@ const systemPropValidators: {
         }
         return true
     },
+    // Multiple Triggers
+    [AppSystemProp.MULTIPLE_TRIGGERS_ENABLED]: booleanValidator,
 }
 
 
@@ -250,7 +252,8 @@ export const validateEnvPropsOnStartup = async (log: FastifyBaseLogger): Promise
     }
 
     const edition = system.getEdition()
-    if ([ApEdition.CLOUD, ApEdition.ENTERPRISE].includes(edition) && environment === ApEnvironment.PRODUCTION) {
+    // CUSTOM_CLOUD should also enforce sandboxed execution in production (like CLOUD/ENTERPRISE)
+    if ([ApEdition.CLOUD, ApEdition.ENTERPRISE, ApEdition.CUSTOM_CLOUD].includes(edition) && environment === ApEnvironment.PRODUCTION) {
         const executionMode = system.getOrThrow<ExecutionMode>(AppSystemProp.EXECUTION_MODE)
         if (![ExecutionMode.SANDBOX_PROCESS, ExecutionMode.SANDBOX_CODE_ONLY, ExecutionMode.SANDBOX_CODE_AND_PROCESS].includes(executionMode)) {
             throw new Error(JSON.stringify({

@@ -38,16 +38,27 @@ export function PageEditRoute(): React.ReactElement {
         url: '',
         customDomain: '',
         requiresAuth: false,
+        showHeader: true,
     })
     
     // Initialize URL form data when page loads - MUST be before any conditional returns
     React.useEffect(() => {
         if (pageData) {
+            const showHeaderValue = pageData.showHeader !== undefined && pageData.showHeader !== null 
+                ? Boolean(pageData.showHeader) 
+                : true
+            console.log('Initializing URL form data from pageData:', {
+                showHeader: showHeaderValue,
+                rawValue: pageData.showHeader,
+                type: typeof pageData.showHeader,
+                fullPageData: pageData
+            })
             setUrlFormData({
                 slug: pageData.slug || '',
                 url: pageData.url || '',
                 customDomain: pageData.customDomain || '',
                 requiresAuth: pageData.requiresAuth || false,
+                showHeader: showHeaderValue,
             })
         }
     }, [pageData])
@@ -97,18 +108,35 @@ export function PageEditRoute(): React.ReactElement {
     const handleUrlSave = () => {
         if (!id) return
         
-        updatePage.mutate(
+                    updatePage.mutate(
+                        {
+                            id,
+                            data: {
+                                slug: urlFormData.slug || undefined,
+                                url: urlFormData.url || undefined,
+                                customDomain: urlFormData.customDomain || undefined,
+                                requiresAuth: urlFormData.requiresAuth,
+                                showHeader: urlFormData.showHeader,
+                            },
+                        },
             {
-                id,
-                data: {
-                    slug: urlFormData.slug || undefined,
-                    url: urlFormData.url || undefined,
-                    customDomain: urlFormData.customDomain || undefined,
-                    requiresAuth: urlFormData.requiresAuth,
-                },
-            },
-            {
-                onSuccess: () => {
+                onSuccess: (updatedPage) => {
+                    console.log('Page updated successfully - full response:', JSON.stringify(updatedPage, null, 2))
+                    console.log('Page updated - showHeader value:', updatedPage?.showHeader, 'type:', typeof updatedPage?.showHeader)
+                    // Update form data with the response to ensure it reflects the saved value
+                    const showHeaderValue = updatedPage?.showHeader !== undefined && updatedPage?.showHeader !== null 
+                        ? Boolean(updatedPage.showHeader) 
+                        : true
+                    console.log('Setting form data showHeader to:', showHeaderValue)
+                    // Update form state immediately
+                    setUrlFormData(prev => {
+                        const newData = {
+                            ...prev,
+                            showHeader: showHeaderValue,
+                        }
+                        console.log('Updated form data:', newData)
+                        return newData
+                    })
                     toast({
                         title: 'URL settings updated',
                         description: 'Page URL and domain settings have been saved.',
@@ -322,6 +350,22 @@ export function PageEditRoute(): React.ReactElement {
                                     </p>
                                 </div>
                             )}
+                            
+                            <div className="flex items-center justify-between pt-4 border-t">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="showHeader">Show Page Header</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Display the page title and description at the top of the page
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="showHeader"
+                                    checked={urlFormData.showHeader}
+                                    onCheckedChange={(checked) => 
+                                        setUrlFormData({ ...urlFormData, showHeader: checked })
+                                    }
+                                />
+                            </div>
                         </div>
                     </div>
                     <DialogFooter>

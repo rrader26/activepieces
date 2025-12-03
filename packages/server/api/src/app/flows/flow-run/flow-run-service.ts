@@ -255,6 +255,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         platformId,
         stepNameToTest,
         environment,
+        triggerId,
     }: StartParams): Promise<FlowRun> {
         return tracer.startActiveSpan('flowRun.start', {
             attributes: {
@@ -290,6 +291,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
                     synchronousHandlerId,
                     httpRequestId,
                     progressUpdateType,
+                    triggerId,
                 }, log)
 
                 span.setAttribute('flowRun.queued', true)
@@ -518,6 +520,7 @@ async function addToQueue(params: AddToQueueParams, log: FastifyBaseLogger): Pro
             logsUploadUrl,
             logsFileId,
             traceContext,
+            triggerId: params.triggerId, // Pass triggerId to worker
         },
     })
     return params.flowRun
@@ -606,6 +609,7 @@ type AddToQueueParams = {
     httpRequestId: string | undefined
     progressUpdateType: ProgressUpdateType
     sampleData?: Record<string, unknown>
+    triggerId?: string // Optional: which trigger to execute from (for multiple triggers)
 }
 
 type StartParams = {
@@ -624,6 +628,7 @@ type StartParams = {
     httpRequestId: string | undefined
     progressUpdateType: ProgressUpdateType
     sampleData?: Record<string, unknown>
+    triggerId?: string // Optional: which trigger to execute from (for multiple triggers)
 }
 
 

@@ -182,6 +182,13 @@ export const BuilderHeader = () => {
               readonly={!isLatestVersion}
               onDelete={() => {
                 flowsHooks.invalidateFlowsQuery(queryClient);
+                // Navigate back to flows page after deletion
+                navigate({
+                  pathname: authenticationSession.appendProjectRoutePrefix('/flows'),
+                  search: createSearchParams({
+                    folderId: folderData?.id ?? UncategorizedFolderId,
+                  }).toString(),
+                });
               }}
               onRename={() => {
                 setIsEditingFlowName(true);

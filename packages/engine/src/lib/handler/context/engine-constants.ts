@@ -1,4 +1,4 @@
-import { DEFAULT_MCP_DATA, ExecuteFlowOperation, ExecutePropsOptions, ExecuteToolOperation, ExecuteTriggerOperation, ExecutionType, FlowVersionState, ProgressUpdateType, Project, ProjectId, ResumePayload, RunEnvironment, TriggerHookType } from '@activepieces/shared'
+import { DEFAULT_MCP_DATA, ExecuteFlowOperation, ExecutePropsOptions, ExecuteToolOperation, ExecuteTriggerOperation, ExecutionType, FlowTriggerType, FlowVersionState, ProgressUpdateType, Project, ProjectId, ResumePayload, RunEnvironment, TriggerHookType, triggerCompatibility } from '@activepieces/shared'
 import { createPropsResolver, PropsResolver } from '../../variables/props-resolver'
 
 type RetryConstants = {
@@ -109,11 +109,20 @@ export class EngineConstants {
     }
 
     public static fromExecuteFlowInput(input: ExecuteFlowOperation): EngineConstants {
+        // Use compatibility helper to get primary trigger (supports both single and multiple triggers)
+        const multipleTriggersEnabled = (input.flowVersion.triggers?.length ?? 0) > 0
+        const primaryTrigger = triggerCompatibility.getPrimaryTrigger(input.flowVersion, multipleTriggersEnabled)
+        
+        // Get trigger piece name (for empty triggers, use empty string)
+        const triggerPieceName = primaryTrigger.type === FlowTriggerType.PIECE
+            ? (primaryTrigger.settings as { pieceName: string }).pieceName 
+            : ''
+        
         return new EngineConstants({
             flowId: input.flowVersion.flowId,
             flowVersionId: input.flowVersion.id,
             flowVersionState: input.flowVersion.state,
-            triggerPieceName: input.flowVersion.trigger.settings.pieceName,
+            triggerPieceName,
             flowRunId: input.flowRunId,
             publicApiUrl: input.publicApiUrl,
             internalApiUrl: input.internalApiUrl,

@@ -70,45 +70,56 @@ export const flowPageDataService = {
         logger: FastifyBaseLogger
     ): Promise<{ data: FlowPageData[]; total: number }> {
         const dataSource = databaseConnection()
-        const repository = dataSource.getRepository(FlowPageDataEntity)
+        
+        // Check if table exists, if not return empty result
+        try {
+            const repository = dataSource.getRepository(FlowPageDataEntity)
 
-        const queryBuilder = repository
-            .createQueryBuilder('flowPageData')
-            .where('flowPageData.platformId = :platformId', { platformId: params.platformId })
-            .andWhere('flowPageData.projectId = :projectId', { projectId: params.projectId })
-            .andWhere('(flowPageData.expiresAt IS NULL OR flowPageData.expiresAt > :now)', {
-                now: new Date(),
-            })
-
-        if (params.pageId) {
-            queryBuilder.andWhere('(flowPageData.pageId = :pageId OR flowPageData.pageId IS NULL)', {
-                pageId: params.pageId,
-            })
-        }
-
-        if (params.flowId) {
-            queryBuilder.andWhere('flowPageData.flowId = :flowId', { flowId: params.flowId })
-        }
-
-        // Apply metadata filters if provided
-        if (params.filters) {
-            Object.entries(params.filters).forEach(([key, value]) => {
-                queryBuilder.andWhere(`flowPageData.metadata->>'${key}' = :${key}`, {
-                    [key]: value,
+            const queryBuilder = repository
+                .createQueryBuilder('flowPageData')
+                .where('flowPageData.platformId = :platformId', { platformId: params.platformId })
+                .andWhere('flowPageData.projectId = :projectId', { projectId: params.projectId })
+                .andWhere('(flowPageData.expiresAt IS NULL OR flowPageData.expiresAt > :now)', {
+                    now: new Date(),
                 })
-            })
+
+            if (params.pageId) {
+                queryBuilder.andWhere('(flowPageData.pageId = :pageId OR flowPageData.pageId IS NULL)', {
+                    pageId: params.pageId,
+                })
+            }
+
+            if (params.flowId) {
+                queryBuilder.andWhere('flowPageData.flowId = :flowId', { flowId: params.flowId })
+            }
+
+            // Apply metadata filters if provided
+            if (params.filters) {
+                Object.entries(params.filters).forEach(([key, value]) => {
+                    queryBuilder.andWhere(`flowPageData.metadata->>'${key}' = :${key}`, {
+                        [key]: value,
+                    })
+                })
+            }
+
+            const total = await queryBuilder.getCount()
+
+            queryBuilder
+                .orderBy('flowPageData.createdAt', 'DESC')
+                .limit(params.limit || 100)
+                .offset(params.offset || 0)
+
+            const data = await queryBuilder.getMany()
+
+            return { data, total }
+        } catch (error: any) {
+            // If table doesn't exist yet (migration hasn't run), return empty result
+            if (error?.message?.includes('does not exist') || error?.code === '42P01') {
+                logger.warn('flow_page_data table does not exist yet, returning empty result. Migration may need to run.')
+                return { data: [], total: 0 }
+            }
+            throw error
         }
-
-        const total = await queryBuilder.getCount()
-
-        queryBuilder
-            .orderBy('flowPageData.createdAt', 'DESC')
-            .limit(params.limit || 100)
-            .offset(params.offset || 0)
-
-        const data = await queryBuilder.getMany()
-
-        return { data, total }
     },
 
     /**

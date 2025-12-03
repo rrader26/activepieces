@@ -69,6 +69,14 @@ const LICENSE_PROPS_MAP = {
     label: 'Custom Roles',
     description: 'Create and manage custom roles for your team',
   },
+  pagesEnabled: {
+    label: 'Pages',
+    description: 'Build custom pages with drag-and-drop blocks',
+  },
+  collectionsEnabled: {
+    label: 'Collections',
+    description: 'Create and manage dynamic data collections',
+  },
 };
 
 export const FeatureStatus = ({

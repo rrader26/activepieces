@@ -55,14 +55,14 @@ export const TriggerSourceEntity = new EntitySchema<TriggerSourceSchema>({
     },
     indices: [
         {
-            columns: ['projectId', 'flowId', 'simulate'],
-            name: 'idx_trigger_project_id_flow_id_simulate',
+            columns: ['projectId', 'flowId', 'simulate', 'triggerName'],
+            name: 'idx_trigger_project_id_flow_id_simulate_trigger_name',
             where: 'deleted IS NULL',
             unique: true,
         },
         {
-            columns: ['flowId', 'simulate'],
-            name: 'idx_trigger_flow_id_simulate',
+            columns: ['flowId', 'simulate', 'triggerName'],
+            name: 'idx_trigger_flow_id_simulate_trigger_name',
             where: 'deleted IS NULL',
             unique: true,
         },

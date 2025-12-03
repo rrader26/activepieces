@@ -115,6 +115,7 @@ export enum ProgressUpdateType {
 export type BeginExecuteFlowOperation = BaseExecuteFlowOperation<ExecutionType.BEGIN> & {
     triggerPayload: unknown
     executeTrigger: boolean
+    triggerId?: string // Optional: which trigger to execute from (for multiple triggers)
 }
 
 export type ResumeExecuteFlowOperation = BaseExecuteFlowOperation<ExecutionType.RESUME> & {

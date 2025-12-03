@@ -149,6 +149,8 @@ function getInitialPlanByEdition(): PlatformPlanWithOnlyLimits {
     switch (edition) {
         case ApEdition.COMMUNITY:
         case ApEdition.ENTERPRISE:
+        case ApEdition.CUSTOM_CLOUD:
+            // CUSTOM_CLOUD uses custom subscription system, but this is a fallback
             return OPEN_SOURCE_PLAN
         case ApEdition.CLOUD:
             return FREE_CLOUD_PLAN

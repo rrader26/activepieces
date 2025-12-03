@@ -31,6 +31,19 @@ const enterpriseThemeChecker = async (platform: PlatformWithoutSensitiveData) =>
                 logoIconUrl: platform.logoIconUrl,
                 primaryColor: platform.primaryColor,
             })
+        case ApEdition.CUSTOM_CLOUD:
+            // CUSTOM_CLOUD supports custom branding (same as COMMUNITY but with billing)
+            // Check if custom appearance is enabled in the plan
+            if (platform.plan.customAppearanceEnabled) {
+                return generateTheme({
+                    websiteName: platform.name,
+                    fullLogoUrl: platform.fullLogoUrl,
+                    favIconUrl: platform.favIconUrl,
+                    logoIconUrl: platform.logoIconUrl,
+                    primaryColor: platform.primaryColor,
+                })
+            }
+            return defaultTheme
         case ApEdition.ENTERPRISE:
             if (platform.plan.customAppearanceEnabled) {
                 return generateTheme({

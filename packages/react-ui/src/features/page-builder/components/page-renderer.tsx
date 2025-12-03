@@ -74,17 +74,21 @@ export function PageRenderer({ page, readonly = true, recordId }: PageRendererPr
             )
         }
 
+        const showHeader = page.showHeader !== undefined ? page.showHeader : true
+
         return (
             <div className="min-h-screen bg-background">
                 {/* Page Header */}
-                <div className="border-b bg-muted/50 py-4 sm:py-6 md:py-8">
-                    <div className={containerClasses} style={containerStyle}>
-                        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2">{page.title}</h1>
-                        {page.description && (
-                            <p className="text-sm sm:text-base text-muted-foreground">{page.description}</p>
-                        )}
+                {showHeader && (
+                    <div className="border-b bg-muted/50 py-4 sm:py-6 md:py-8">
+                        <div className={containerClasses} style={containerStyle}>
+                            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2">{page.title}</h1>
+                            {page.description && (
+                                <p className="text-sm sm:text-base text-muted-foreground">{page.description}</p>
+                            )}
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Page Content */}
                 <div className="py-4 sm:py-6 md:py-8">
@@ -113,6 +117,10 @@ export function PageRenderer({ page, readonly = true, recordId }: PageRendererPr
                                             readonly={readonly}
                                             page={{ blocks: page.blocks }}
                                             pageDefinition={page}
+                                            onBlockSelect={undefined}
+                                            selectedBlockId={undefined}
+                                            onBlockDelete={undefined}
+                                            onBlockUpdate={undefined}
                                         />
                                     </div>
                                 )

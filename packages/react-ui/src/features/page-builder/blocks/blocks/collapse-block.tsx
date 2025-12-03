@@ -41,8 +41,17 @@ export function CollapseBlock({
     const blockManager = blockManagerProp || defaultBlockManager
     const title = block.schema?.['x-component-props']?.title || 'Collapse Title'
     const defaultOpen = block.schema?.['x-component-props']?.defaultOpen ?? false
+    
+    // Determine if we have child blocks - check both childBlocks prop and block.children
+    const hasChildBlocks = (childBlocks && childBlocks.length > 0) || (block.children && block.children.length > 0)
+    
     // In edit mode, always show the content area so users can drag blocks into it
-    const [isOpen, setIsOpen] = useState(readonly ? defaultOpen : true)
+    // In readonly mode, use defaultOpen, but if there are child blocks and defaultOpen is false, open it anyway
+    const [isOpen, setIsOpen] = useState(
+        readonly 
+            ? (defaultOpen || hasChildBlocks) // Open if defaultOpen is true OR if there are child blocks
+            : true
+    )
     const styles = block.schema?.['x-component-props']?.styles || {}
     
     const toggle = () => {
@@ -125,27 +134,35 @@ export function CollapseBlock({
                 >
                     {readonly ? (
                         // Render mode - show child blocks
-                        childBlocks.length > 0 ? (
-                            <div className="space-y-2">
-                                {childBlocks.map((childBlock) => (
-                                    <BlockRenderer
-                                        key={childBlock.id}
-                                        block={childBlock}
-                                        blockManager={blockManager}
-                                        readonly={readonly}
-                                        page={{ blocks: allBlocks }}
-                                        onBlockSelect={onBlockSelect}
-                                        selectedBlockId={selectedBlockId}
-                                        onBlockDelete={onBlockDelete}
-                                        onBlockUpdate={onBlockUpdate}
-                                    />
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="text-sm text-muted-foreground">
-                                Collapse content area
-                            </div>
-                        )
+                        // Get child blocks from both childBlocks prop and by filtering allBlocks
+                        (() => {
+                            const effectiveChildBlocks = childBlocks && childBlocks.length > 0
+                                ? childBlocks
+                                : allBlocks.filter(b => b.parentId === block.id)
+                            
+                            return effectiveChildBlocks.length > 0 ? (
+                                <div className="space-y-2">
+                                    {effectiveChildBlocks.map((childBlock) => (
+                                        <BlockRenderer
+                                            key={childBlock.id}
+                                            block={childBlock}
+                                            blockManager={blockManager}
+                                            readonly={readonly}
+                                            page={{ blocks: allBlocks }}
+                                            pageDefinition={undefined}
+                                            onBlockSelect={onBlockSelect}
+                                            selectedBlockId={selectedBlockId}
+                                            onBlockDelete={onBlockDelete}
+                                            onBlockUpdate={onBlockUpdate}
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-sm text-muted-foreground py-2">
+                                    No content
+                                </div>
+                            )
+                        })()
                     ) : (
                         // Edit mode - show droppable area
                         childBlocks.length > 0 ? (

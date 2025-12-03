@@ -31,10 +31,15 @@ import { Success } from '@/features/billing/components/success';
 import { AcceptInvitation } from '@/features/team/component/accept-invitation';
 import { PluginTestPage } from '@/features/plugins/components/plugin-test-page';
 import { CollectionsTestPage } from '@/features/collections/components/collections-test-page';
+import { AIAppGeneratorTestPage } from '@/features/ai-app-generator/components/ai-app-generator-test-page';
+import { AIAppGeneratorPage } from '@/features/ai-app-generator/components/ai-app-generator-page';
 import { CollectionsPage } from '@/app/routes/collections';
 import { PagesPage } from '@/app/routes/pages';
 import { PageEditRoute } from '@/app/routes/pages/[id]/edit';
 import { PageViewRoute } from '@/app/routes/pages/[id]/view';
+import { PageVerifyEmailRoute } from '@/app/routes/pages/auth/verify-email';
+import { FlobyteFlowsPage } from '@/app/routes/flobyte';
+import { FlobyteCanvasPage } from '@/app/routes/flobyte/[id]';
 import { routesThatRequireProjectId } from '@/lib/utils';
 import { Permission } from '@activepieces/shared';
 
@@ -66,6 +71,7 @@ import { ProjectRoleUsersTable } from '../routes/platform/security/project-role/
 import { GlobalConnectionsTable } from '../routes/platform/setup/connections';
 import TemplatesPage from '../routes/platform/setup/templates';
 import UsersPage from '../routes/platform/users';
+import ApplicationsPage from '../routes/applications/index';
 import { ProjectReleasesPage } from '../routes/project-release';
 import ViewRelease from '../routes/project-release/view-release';
 import { FlowRunPage } from '../routes/runs/id';
@@ -257,6 +263,24 @@ const routes = [
     ),
   }),
   ...ProjectRouterWrapper({
+    path: '/flobyte',
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Flobyte Flows">
+          <FlobyteFlowsPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: '/flobyte/:id',
+    element: (
+      <PageTitle title="Flobyte Canvas">
+        <FlobyteCanvasPage />
+      </PageTitle>
+    ),
+  }),
+  ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleTable,
     element: (
       <RoutePermissionGuard permission={Permission.READ_TABLE}>
@@ -347,6 +371,14 @@ const routes = [
     element: (
       <PageTitle title="Verify Email">
         <VerifyEmail />
+      </PageTitle>
+    ),
+  },
+  {
+    path: '/pages/auth/verify-email',
+    element: (
+      <PageTitle title="Verify Email">
+        <PageVerifyEmailRoute />
       </PageTitle>
     ),
   },
@@ -540,6 +572,16 @@ const routes = [
       </PlatformLayout>
     ),
   },
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.applications,
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Applications">
+          <ApplicationsPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
   {
     path: '/platform/setup/ai',
     element: (
@@ -746,6 +788,26 @@ const routes = [
       <PlatformLayout>
         <PageTitle title="Collections Test">
           <CollectionsTestPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/ai/generate/test',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="AI App Generator Test">
+          <AIAppGeneratorTestPage />
+        </PageTitle>
+      </PlatformLayout>
+    ),
+  },
+  {
+    path: '/platform/ai/generate',
+    element: (
+      <PlatformLayout>
+        <PageTitle title="AI App Generator">
+          <AIAppGeneratorPage />
         </PageTitle>
       </PlatformLayout>
     ),

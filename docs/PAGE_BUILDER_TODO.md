@@ -253,97 +253,138 @@ This document tracks all tasks for the Page Builder feature implementation.
 
 ### AI Co-Pilot Chatbot
 
-41. **Create co-pilot chatbot UI component - chat interface for AI assistance in page builder**
-    - Chat interface design
-    - Message history
-    - Typing indicators
-    - Code block rendering
-    - Suggestion cards
+41. ✅ **Create co-pilot chatbot UI component - chat interface for AI assistance in page builder**
+    - ✅ Chat interface design (AIChatBubble component)
+    - ✅ Message history (persistent with localStorage)
+    - ✅ Typing indicators (loading states)
+    - ✅ Floating chat bubble UI
+    - ✅ Minimize/maximize functionality
+    - ✅ Auto-scroll to latest messages
+    - ⏳ Code block rendering (future enhancement)
+    - ⏳ Suggestion cards (future enhancement)
 
-42. **Integrate AI/LLM service for co-pilot - connect to OpenAI/Anthropic or similar for natural language processing**
-    - LLM API integration
-    - API key management
-    - Model selection (GPT-4, Claude, etc.)
-    - Rate limiting and cost management
-    - Error handling and fallbacks
+42. ✅ **Integrate AI/LLM service for co-pilot - connect to OpenAI/Anthropic or similar for natural language processing**
+    - ✅ LLM API integration (AIService with ActivePieces AI SDK)
+    - ✅ API key management (uses platform AI provider settings)
+    - ✅ Model selection (configurable via options)
+    - ✅ Error handling and fallbacks
+    - ⏳ Rate limiting and cost management (future enhancement)
 
-43. **Build prompt engineering system for page generation - convert natural language to page configurations**
-    - Natural language to JSON schema conversion
-    - Block type detection from descriptions
-    - Layout generation from requirements
-    - Field mapping and configuration
+43. ✅ **Build prompt engineering system for page generation - convert natural language to page configurations**
+    - ✅ Natural language to JSON schema conversion
+    - ✅ Block type detection from descriptions
+    - ✅ Layout generation from requirements
+    - ✅ Field mapping and configuration
+    - ✅ Comprehensive prompt templates for all 22 block types
 
-44. **Implement page builder code generation - generate blocks, layouts, and configurations from prompts**
-    - Block instance generation
-    - Schema generation
-    - Property configuration
-    - Layout structure creation
-    - Validation and error handling
+44. ✅ **Implement page builder code generation - generate blocks, layouts, and configurations from prompts**
+    - ✅ Block instance generation
+    - ✅ Schema generation
+    - ✅ Property configuration
+    - ✅ Layout structure creation
+    - ✅ Validation and error handling
+    - ✅ Nested block support (LayoutBlock, CollapseBlock, ProtectedBlock)
 
-45. **Add flow linking assistant - help users connect pages to flows through chat prompts**
-    - Flow discovery and search
-    - Flow recommendation based on page content
-    - Automatic flow connection
-    - Flow input/output mapping
-    - Integration testing
+45. ⏳ **Add flow linking assistant - help users connect pages to flows through chat prompts**
+    - ✅ Flow generation from prompts
+    - ✅ Flow creation automation
+    - ⏳ Flow discovery and search (future enhancement)
+    - ⏳ Flow recommendation based on page content (future enhancement)
+    - ⏳ Automatic flow connection to pages (future enhancement)
+    - ⏳ Flow input/output mapping (future enhancement)
+    - ⏳ Integration testing (future enhancement)
 
-46. **Create collection/table generation from prompts - generate schema and fields from natural language descriptions**
-    - Schema generation from descriptions
-    - Field type inference
-    - Relationship detection
-    - Validation rules generation
-    - Index and constraint creation
+46. ✅ **Create collection/table generation from prompts - generate schema and fields from natural language descriptions**
+    - ✅ Schema generation from descriptions
+    - ✅ Field type inference
+    - ✅ Relationship detection (belongsTo, hasMany, etc.)
+    - ✅ Validation rules generation
+    - ⏳ Index and constraint creation (future enhancement)
 
-47. **Build context awareness system - chatbot understands current page/collection/flow context**
-    - Current page context tracking
-    - Collection context awareness
-    - Flow context understanding
-    - User intent detection
-    - Contextual suggestions
+47. ✅ **Build context awareness system - chatbot understands current page/collection/flow context**
+    - ✅ Current page context tracking (detects Flows, Collections, Tables, Pages pages)
+    - ✅ Collection context awareness
+    - ✅ Flow context understanding
+    - ✅ User intent detection (via prompts)
+    - ⏳ Contextual suggestions (future enhancement)
 
-48. **Implement code preview and confirmation - show generated code/config before applying changes**
-    - Preview panel for generated code
-    - Diff view for changes
-    - User confirmation dialog
-    - Rollback capability
-    - Undo/redo support
+48. ⏳ **Implement code preview and confirmation - show generated code/config before applying changes**
+    - ⏳ Preview panel for generated code (future enhancement)
+    - ⏳ Diff view for changes (future enhancement)
+    - ⏳ User confirmation dialog (currently auto-creates)
+    - ⏳ Rollback capability (future enhancement)
+    - ⏳ Undo/redo support (future enhancement)
+    - Note: Currently uses Bolt-style auto-creation approach
 
-49. **Add multi-step conversation support - handle complex requests that require multiple steps**
-    - Conversation state management
-    - Multi-turn dialogue handling
-    - Clarification questions
-    - Progressive refinement
-    - Task completion tracking
+49. ✅ **Add multi-step conversation support - handle complex requests that require multiple steps**
+    - ✅ Conversation state management (persistent chat history)
+    - ✅ Multi-turn dialogue handling
+    - ✅ Chat history persistence across page navigation
+    - ✅ Session management
+    - ⏳ Clarification questions (future enhancement)
+    - ⏳ Progressive refinement (future enhancement)
+    - ⏳ Task completion tracking (future enhancement)
 
-50. **Create co-pilot suggestions and recommendations - proactive suggestions based on user actions**
-    - Context-aware suggestions
-    - Best practice recommendations
-    - Performance optimization tips
-    - Accessibility suggestions
-    - Security recommendations
+50. ⏳ **Create co-pilot suggestions and recommendations - proactive suggestions based on user actions**
+    - ⏳ Context-aware suggestions (future enhancement)
+    - ⏳ Best practice recommendations (future enhancement)
+    - ⏳ Performance optimization tips (future enhancement)
+    - ⏳ Accessibility suggestions (future enhancement)
+    - ⏳ Security recommendations (future enhancement)
+
+### AI App Generator (Bolt-Style)
+
+41a. ✅ **Create AI app generator system - single prompt generates collections, pages, and flows**
+    - ✅ Unified app generation API endpoint
+    - ✅ Collection generator with validation
+    - ✅ Page generator with all 22 block types
+    - ✅ Flow generator with trigger and action chaining
+    - ✅ Automatic item creation after generation
+    - ✅ Smart navigation to created items (Pages > Flows > Collections priority)
+
+41b. ✅ **Create Bolt-style single-prompt interface**
+    - ✅ Single textarea for app description
+    - ✅ Automatic generation and creation
+    - ✅ No checkboxes or tabs needed
+    - ✅ Streamlined user experience
+
+41c. ✅ **Integrate AI generator into platform**
+    - ✅ Platform-scoped (only visible within platform)
+    - ✅ Added to platform sidebar (Setup > AI App Generator)
+    - ✅ Added to user menu (for platform admins)
+    - ✅ Proper authentication and authorization
+
+41d. ✅ **Create global chat bubble with persistent history**
+    - ✅ Floating chat button (bottom-right)
+    - ✅ Chat window with minimize/maximize
+    - ✅ Persistent chat history (localStorage)
+    - ✅ Session management
+    - ✅ Welcome message on open
+    - ✅ Context-aware prompts
+    - ✅ Automatic creation and navigation
 
 ### Responsive Design & Mobile Support
 
-51. **Implement responsive page layout - full width on desktop, proper scaling on mobile**
-    - Full-width layout option for desktop
-    - Mobile-responsive container sizing
-    - Viewport meta tag configuration
-    - CSS media queries for breakpoints
-    - Fluid typography and spacing
+51. ✅ **Implement responsive page layout - full width on desktop, proper scaling on mobile**
+    - ✅ Full-width layout option for desktop
+    - ✅ Mobile-responsive container sizing
+    - ✅ Viewport meta tag configuration
+    - ✅ CSS media queries for breakpoints
+    - ✅ Fluid typography and spacing
 
-52. **Add mobile preview mode in page editor - test responsive layouts during design**
-    - Mobile preview toggle in editor
-    - Device size presets (mobile, tablet, desktop)
-    - Real-time responsive preview
-    - Touch interaction simulation
-    - Viewport size indicators
+52. ✅ **Add mobile preview mode in page editor - test responsive layouts during design**
+    - ✅ Mobile preview toggle in editor
+    - ✅ Device size presets (mobile, tablet, desktop)
+    - ✅ Real-time responsive preview
+    - ⏳ Touch interaction simulation (future enhancement)
+    - ✅ Viewport size indicators
 
-53. **Implement responsive breakpoints system - configure breakpoints for tablet, mobile, desktop**
-    - Configurable breakpoint system
-    - Default breakpoints (mobile: 768px, tablet: 1024px, desktop: 1280px)
-    - Custom breakpoint configuration
-    - Breakpoint-aware block rendering
-    - Per-breakpoint visibility controls
+53. ✅ **Implement responsive breakpoints system - configure breakpoints for tablet, mobile, desktop**
+    - ✅ Configurable breakpoint system
+    - ✅ Default breakpoints (mobile: 768px, tablet: 1024px, desktop: 1280px)
+    - ✅ Custom breakpoint configuration
+    - ✅ Breakpoint-aware block rendering
+    - ✅ Per-breakpoint visibility controls
 
 54. ✅ **Add responsive styling controls - per-breakpoint styling for blocks and layouts**
     - ✅ Per-breakpoint style panels (desktop/tablet/mobile breakpoint selector)
@@ -352,12 +393,12 @@ This document tracks all tasks for the Page Builder feature implementation.
     - ✅ Hide/show blocks per breakpoint (visibility toggles for each breakpoint)
     - ⏳ Responsive grid column adjustments (future enhancement for layout blocks)
 
-55. **Implement container width controls - full width vs container width options**
-    - Full-width page option
-    - Container width option (max-width constraints)
-    - Custom container width settings
-    - Centered container layouts
-    - Container padding controls
+55. ✅ **Implement container width controls - full width vs container width options**
+    - ✅ Full-width page option
+    - ✅ Container width option (max-width constraints)
+    - ✅ Custom container width settings
+    - ✅ Centered container layouts
+    - ✅ Container padding controls
 
 ### UI/UX Improvements & Branding
 
@@ -374,6 +415,7 @@ This document tracks all tasks for the Page Builder feature implementation.
     - ✅ Menu item order and organization updated
     - ✅ Menu item icons and labels updated
     - ✅ Consistent menu structure across all views
+    - ✅ AI App Generator added to user menu (for platform admins)
 
 58. ✅ **Remove "more" dropdown from user menu - show all menu items**
     - ✅ Removed dropdown/expandable "more" section
@@ -770,14 +812,26 @@ This document tracks all tasks for the Page Builder feature implementation.
 ## Priority Order
 
 1. Custom domain support (#12) ✅
-2. Flow integration (#14-18) ✅
-3. UI/UX improvements & branding (#56-59)
-4. Third-party integrations: Cal.com & Documenso (#60-74)
+2. Flow integration (#14-18) ⏳
+3. UI/UX improvements & branding (#56-59) ✅
+4. Third-party integrations: Cal.com & Documenso (#60-74) ⏳
 5. User authentication (#13) ✅
-6. Responsive design & mobile support (#51-55)
-7. Feature flags & subscription integration (#29-34)
-8. DNS routing & domain management (#35-40)
-9. AI Co-Pilot Chatbot (#41-50)
-10. Plugin framework (#21-28)
-11. Marketplace & Monetization Platform (#83-100)
+6. Responsive design & mobile support (#51-55) ✅
+7. Feature flags & subscription integration (#29-34) ⏳
+8. DNS routing & domain management (#35-40) ⏳
+9. AI Co-Pilot Chatbot (#41-50) ✅ **MAJOR PROGRESS - Core functionality complete**
+   - ✅ Chat UI component (#41)
+   - ✅ AI/LLM integration (#42)
+   - ✅ Prompt engineering (#43)
+   - ✅ Code generation (#44)
+   - ✅ Collection generation (#46)
+   - ✅ Context awareness (#47)
+   - ✅ Multi-step conversation (#49)
+   - ✅ Bolt-style app generator (new)
+   - ✅ Global chat bubble with persistence (new)
+   - ⏳ Flow linking assistant (#45) - partial
+   - ⏳ Code preview/confirmation (#48) - using auto-create approach
+   - ⏳ Proactive suggestions (#50)
+10. Plugin framework (#21-28) ⏳
+11. Marketplace & Monetization Platform (#83-100) ⏳
 

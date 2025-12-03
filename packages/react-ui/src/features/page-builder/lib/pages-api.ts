@@ -30,6 +30,7 @@ export interface PageDefinition {
     navigationMenu?: NavigationMenuItem[]
     customDomain?: string
     requiresAuth?: boolean // Whether this page requires authentication (page users only, not platform admins)
+    showHeader?: boolean // Whether to show the page header (title and description) - defaults to true
     createdAt?: Date | string
     updatedAt?: Date | string
     // Responsive design settings
@@ -72,6 +73,7 @@ export interface CreatePageRequest {
     slug?: string
     url?: string
     customDomain?: string
+    requiresAuth?: boolean
     containerWidth?: 'full' | 'container' | 'custom'
     customContainerWidth?: number
     responsiveBreakpoints?: {
@@ -94,6 +96,7 @@ export interface UpdatePageRequest {
     url?: string
     customDomain?: string
     requiresAuth?: boolean
+    showHeader?: boolean
     containerWidth?: 'full' | 'container' | 'custom'
     customContainerWidth?: number
     responsiveBreakpoints?: {
@@ -151,7 +154,13 @@ export const pagesApi = {
     /**
      * List all pages
      */
-    async listPages(): Promise<PagesListResponse> {
+    async listPages(applicationId?: string): Promise<PagesListResponse> {
+        const params = new URLSearchParams()
+        if (applicationId) {
+            params.append('applicationId', applicationId)
+        }
+        const query = params.toString()
+        return api.get(`/v1/pages${query ? `?${query}` : ''}`)
         return api.get('/v1/pages')
     },
 

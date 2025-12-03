@@ -129,6 +129,12 @@ export const pluginModule: FastifyPluginAsyncTypebox = async (app) => {
         await pluginManager.addPlugin(PageManagerPlugin)
         await pluginManager.loadPlugin('page-manager')
         app.log.info('Page Manager plugin loaded')
+
+        // Load Flowise Plugin
+        const { FlobytePlugin } = await import('../flobyte/flobyte-plugin')
+        await pluginManager.addPlugin(FlobytePlugin)
+        await pluginManager.loadPlugin('flobyte')
+        app.log.info('Flowise plugin loaded')
     } catch (error) {
         app.log.warn({ error }, 'Failed to load example plugins (this is okay)')
     }

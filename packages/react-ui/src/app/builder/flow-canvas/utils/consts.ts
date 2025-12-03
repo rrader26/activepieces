@@ -3,9 +3,12 @@ import { ApLoopStartLineCanvasEdge as ApLoopStartCanvasEdge } from '../edges/loo
 import { ApRouterEndCanvasEdge } from '../edges/router-end-edge';
 import { ApRouterStartCanvasEdge } from '../edges/router-start-edge';
 import { ApStraightLineCanvasEdge } from '../edges/straight-line-edge';
+import { ApConvergingTriggerCanvasEdge } from '../edges/converging-trigger-edge';
+import { ApTriggerToMergeCanvasEdge } from '../edges/trigger-to-merge-edge';
 import { ApBigAddButtonCanvasNode } from '../nodes/big-add-button-node';
 import ApGraphEndWidgetNode from '../nodes/flow-end-widget-node';
 import ApLoopReturnCanvasNode from '../nodes/loop-return-node';
+import { ApMergeCanvasNode } from '../nodes/merge-node';
 import { ApStepCanvasNode } from '../nodes/step-node';
 
 import { ApEdgeType, ApNodeType } from './types';
@@ -55,6 +58,10 @@ const AP_NODE_SIZE: Record<
     height: 0,
     width: 0,
   },
+  [ApNodeType.MERGE_NODE]: {
+    height: 70,
+    width: 260,
+  },
 };
 
 const doesNodeAffectBoundingBoxWidth: (
@@ -85,6 +92,8 @@ export const flowUtilConsts = {
   doesNodeAffectBoundingBox: doesNodeAffectBoundingBoxWidth,
   edgeTypes: {
     [ApEdgeType.STRAIGHT_LINE]: ApStraightLineCanvasEdge,
+    [ApEdgeType.CONVERGING_TRIGGER]: ApConvergingTriggerCanvasEdge,
+    [ApEdgeType.TRIGGER_TO_MERGE]: ApTriggerToMergeCanvasEdge,
     [ApEdgeType.LOOP_START_EDGE]: ApLoopStartCanvasEdge,
     [ApEdgeType.LOOP_RETURN_EDGE]: ApLoopReturnCanvasEdge,
     [ApEdgeType.ROUTER_START_EDGE]: ApRouterStartCanvasEdge,
@@ -95,6 +104,7 @@ export const flowUtilConsts = {
     [ApNodeType.LOOP_RETURN_NODE]: ApLoopReturnCanvasNode,
     [ApNodeType.BIG_ADD_BUTTON]: ApBigAddButtonCanvasNode,
     [ApNodeType.GRAPH_END_WIDGET]: ApGraphEndWidgetNode,
+    [ApNodeType.MERGE_NODE]: ApMergeCanvasNode,
   },
   DRAGGED_STEP_TAG,
   HORIZONTAL_SPACE_BETWEEN_NODES,

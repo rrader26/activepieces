@@ -41,6 +41,8 @@ export interface PlatformSubscriptionData {
     todosEnabled: boolean
     agentsEnabled: boolean
     mcpsEnabled: boolean
+    pagesEnabled: boolean
+    collectionsEnabled: boolean
 }
 
 export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
@@ -76,6 +78,8 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                     todosEnabled: row.todosEnabled === true || row.todosEnabled === 't' || row.todosEnabled === 'true',
                     agentsEnabled: row.agentsEnabled === true || row.agentsEnabled === 't' || row.agentsEnabled === 'true',
                     mcpsEnabled: row.mcpsEnabled === true || row.mcpsEnabled === 't' || row.mcpsEnabled === 'true',
+                    pagesEnabled: row.pagesEnabled === true || row.pagesEnabled === 't' || row.pagesEnabled === 'true',
+                    collectionsEnabled: row.collectionsEnabled === true || row.collectionsEnabled === 't' || row.collectionsEnabled === 'true',
                 }
                 log.debug({ platformId, analyticsEnabled: subscription.analyticsEnabled }, 'Retrieved platform subscription')
                 return subscription
@@ -120,7 +124,7 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 $26, $27, $28,
                 $29, $30, $31,
                 $32, $33, $34, $35,
-                $36, $37, $38
+                $36, $37, $38, $39, $40
             )
             ON CONFLICT ("platformId") DO UPDATE SET
                 "updated" = to_timestamp($3),
@@ -158,7 +162,9 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 "tablesEnabled" = COALESCE(EXCLUDED."tablesEnabled", platform_subscription."tablesEnabled"),
                 "todosEnabled" = COALESCE(EXCLUDED."todosEnabled", platform_subscription."todosEnabled"),
                 "agentsEnabled" = COALESCE(EXCLUDED."agentsEnabled", platform_subscription."agentsEnabled"),
-                "mcpsEnabled" = COALESCE(EXCLUDED."mcpsEnabled", platform_subscription."mcpsEnabled")`,
+                "mcpsEnabled" = COALESCE(EXCLUDED."mcpsEnabled", platform_subscription."mcpsEnabled"),
+                "pagesEnabled" = COALESCE(EXCLUDED."pagesEnabled", platform_subscription."pagesEnabled"),
+                "collectionsEnabled" = COALESCE(EXCLUDED."collectionsEnabled", platform_subscription."collectionsEnabled")`,
             [
                 id,
                 data.platformId,
@@ -198,6 +204,8 @@ export const platformSubscriptionService = (log: FastifyBaseLogger) => ({
                 data.todosEnabled ?? false,
                 data.agentsEnabled ?? false,
                 data.mcpsEnabled ?? false,
+                data.pagesEnabled ?? false,
+                data.collectionsEnabled ?? false,
             ]
         )
 

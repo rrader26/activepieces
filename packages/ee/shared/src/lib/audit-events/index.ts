@@ -337,6 +337,10 @@ function convertUpdateActionToDetails(event: FlowUpdatedEvent) {
             return `Imported flow in "${event.data.request.request.displayName}" Flow.`
         case FlowOperationType.UPDATE_TRIGGER:
             return `Updated trigger in "${event.data.flowVersion.displayName}" Flow to "${event.data.request.request.displayName}".`
+        case FlowOperationType.ADD_TRIGGER:
+            return `Added trigger "${event.data.request.request.displayName}" to "${event.data.flowVersion.displayName}" Flow.`
+        case FlowOperationType.DELETE_TRIGGER:
+            return `Deleted trigger "${event.data.request.request.triggerName}" from "${event.data.flowVersion.displayName}" Flow.`
         case FlowOperationType.CHANGE_FOLDER:
             return `Moved flow "${event.data.flowVersion.displayName}" to folder id ${event.data.request.request.folderId}.`
         case FlowOperationType.DELETE_BRANCH: {

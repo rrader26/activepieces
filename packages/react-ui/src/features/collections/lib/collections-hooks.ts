@@ -5,28 +5,30 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { collectionsApi, CollectionDefinition, CollectionRecord, CreateCollectionRequest, CreateRecordRequest, UpdateRecordRequest, UpdateCollectionRequest, FindRecordsOptions } from './collections-api'
+import { collectionsApi, CollectionDefinition, CollectionRecord, CreateCollectionRequest, CreateRecordRequest, UpdateRecordRequest, UpdateCollectionRequest, FindRecordsOptions, formViewsApi, FormView, CreateFormViewRequest, UpdateFormViewRequest } from './collections-api'
 
 /**
  * Query keys for collections
  */
 export const collectionsKeys = {
     all: ['collections'] as const,
-    lists: () => [...collectionsKeys.all, 'list'] as const,
+    lists: (applicationId?: string) => [...collectionsKeys.all, 'list', applicationId] as const,
     list: (filters?: string) => [...collectionsKeys.lists(), { filters }] as const,
     details: () => [...collectionsKeys.all, 'detail'] as const,
     detail: (name: string) => [...collectionsKeys.details(), name] as const,
     records: (collectionName: string) => [...collectionsKeys.all, 'records', collectionName] as const,
     record: (collectionName: string, recordId: string) => [...collectionsKeys.records(collectionName), recordId] as const,
+    formViews: (collectionName: string) => [...collectionsKeys.all, 'formViews', collectionName] as const,
+    formView: (collectionName: string, formId: string) => [...collectionsKeys.formViews(collectionName), formId] as const,
 }
 
 /**
  * Hook to list all collections
  */
-export function useCollections() {
+export function useCollections(applicationId?: string) {
     return useQuery({
-        queryKey: collectionsKeys.lists(),
-        queryFn: () => collectionsApi.listCollections(),
+        queryKey: collectionsKeys.lists(applicationId),
+        queryFn: () => collectionsApi.listCollections(applicationId),
     })
 }
 
@@ -147,6 +149,91 @@ export function useDeleteRecord(collectionName: string) {
         mutationFn: (recordId: string) => collectionsApi.deleteRecord(collectionName, recordId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: collectionsKeys.records(collectionName) })
+        },
+    })
+}
+
+// ============================================
+// Form View Hooks
+// ============================================
+
+/**
+ * Hook to list form views for a collection
+ */
+export function useFormViews(collectionName: string, applicationId?: string) {
+    return useQuery({
+        queryKey: [...collectionsKeys.formViews(collectionName), applicationId],
+        queryFn: () => formViewsApi.listFormViews(collectionName, applicationId),
+        enabled: !!collectionName,
+    })
+}
+
+/**
+ * Hook to get a form view
+ */
+export function useFormView(collectionName: string, formId: string, options?: { enabled?: boolean }) {
+    return useQuery({
+        queryKey: collectionsKeys.formView(collectionName, formId),
+        queryFn: () => formViewsApi.getFormView(collectionName, formId),
+        enabled: options?.enabled !== undefined ? options.enabled : (!!collectionName && !!formId),
+    })
+}
+
+/**
+ * Hook to create a form view
+ */
+export function useCreateFormView(collectionName: string, applicationId?: string) {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (data: CreateFormViewRequest) => formViewsApi.createFormView(collectionName, data, applicationId),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formViews(collectionName) })
+        },
+    })
+}
+
+/**
+ * Hook to update a form view
+ */
+export function useUpdateFormView(collectionName: string) {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ formId, data }: { formId: string; data: UpdateFormViewRequest }) =>
+            formViewsApi.updateFormView(collectionName, formId, data),
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formViews(collectionName) })
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formView(collectionName, variables.formId) })
+        },
+    })
+}
+
+/**
+ * Hook to delete a form view
+ */
+export function useDeleteFormView(collectionName: string) {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (formId: string) => formViewsApi.deleteFormView(collectionName, formId),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formViews(collectionName) })
+        },
+    })
+}
+
+/**
+ * Hook to regenerate form view token
+ */
+export function useRegenerateFormViewToken(collectionName: string) {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (formId: string) => formViewsApi.regenerateToken(collectionName, formId),
+        onSuccess: (_, formId) => {
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formViews(collectionName) })
+            queryClient.invalidateQueries({ queryKey: collectionsKeys.formView(collectionName, formId) })
         },
     })
 }

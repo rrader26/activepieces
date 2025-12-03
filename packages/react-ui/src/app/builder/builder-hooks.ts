@@ -661,6 +661,21 @@ export const createBuilderStore = (initialState: BuilderInitialState) =>
             }));
             break;
           }
+          case FlowOperationType.ADD_TRIGGER: {
+            if (!isTrigger) {
+              break;
+            }
+            applyOperation({
+              type: FlowOperationType.ADD_TRIGGER,
+              request: defaultValues,
+            });
+            // Select the newly added trigger
+            selectStepByName(defaultValues.name);
+            set(() => ({
+              lastRerenderPieceSettingsTimeStamp: Date.now(),
+            }));
+            break;
+          }
           case FlowOperationType.ADD_ACTION: {
             if (isTrigger) {
               break;
@@ -837,6 +852,7 @@ export const useHandleKeyPressOnCanvas = () => {
                 selectedStep,
                 selectedNodes,
                 applyOperation,
+                flowVersion,
               });
             }
           },
@@ -1018,10 +1034,39 @@ const getStepNameFromOperationType = (
   switch (operation.type) {
     case FlowOperationType.UPDATE_ACTION:
       return operation.stepName;
-    case FlowOperationType.ADD_ACTION:
+    case FlowOperationType.ADD_ACTION: {
+      // For multiple triggers, collect all step names from all triggers
+      const hasMultipleTriggers = flowVersion.triggers !== undefined && 
+        Array.isArray(flowVersion.triggers) && 
+        flowVersion.triggers.length > 1;
+      
+      if (hasMultipleTriggers && flowVersion.triggers) {
+        // Collect all step names from all triggers
+        const allStepNames: string[] = [];
+        flowVersion.triggers.forEach(trigger => {
+          const steps = flowStructureUtil.getAllSteps(trigger);
+          steps.forEach(step => allStepNames.push(step.name));
+        });
+        return flowStructureUtil.findUnusedName(allStepNames);
+      }
+      // Single trigger (backward compatible)
       return flowStructureUtil.findUnusedName(flowVersion.trigger);
+    }
     case FlowOperationType.UPDATE_TRIGGER:
       return 'trigger';
+    case FlowOperationType.ADD_TRIGGER: {
+      // For multiple triggers, collect all trigger names
+      const hasMultipleTriggers = flowVersion.triggers !== undefined && 
+        Array.isArray(flowVersion.triggers) && 
+        flowVersion.triggers.length > 0;
+      
+      if (hasMultipleTriggers && flowVersion.triggers) {
+        const triggerNames = flowVersion.triggers.map(t => t.name);
+        return flowStructureUtil.findUnusedName(triggerNames);
+      }
+      // Single trigger (backward compatible)
+      return flowStructureUtil.findUnusedName(flowVersion.trigger);
+    }
   }
 };
 function determineInitiallySelectedStep(

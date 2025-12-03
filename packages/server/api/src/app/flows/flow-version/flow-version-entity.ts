@@ -29,6 +29,10 @@ export const FlowVersionEntity = new EntitySchema<FlowVersionSchema>({
             type: JSONB_COLUMN_TYPE,
             nullable: true,
         },
+        triggers: {
+            type: JSONB_COLUMN_TYPE,
+            nullable: true,
+        },
         connectionIds: {
             type: ARRAY_COLUMN_TYPE,
             array: isPostgres(),

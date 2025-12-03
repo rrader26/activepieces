@@ -12,7 +12,7 @@ import { pagesApi, PageDefinition, PageSummary, CreatePageRequest, UpdatePageReq
  */
 export const pagesKeys = {
     all: ['pages'] as const,
-    lists: () => [...pagesKeys.all, 'list'] as const,
+    lists: (applicationId?: string) => [...pagesKeys.all, 'list', applicationId] as const,
     list: (filters?: string) => [...pagesKeys.lists(), { filters }] as const,
     details: () => [...pagesKeys.all, 'detail'] as const,
     detail: (id: string) => [...pagesKeys.details(), id] as const,
@@ -24,10 +24,10 @@ export const pagesKeys = {
 /**
  * Hook to list all pages
  */
-export function usePages() {
+export function usePages(applicationId?: string) {
     return useQuery({
-        queryKey: pagesKeys.lists(),
-        queryFn: () => pagesApi.listPages(),
+        queryKey: pagesKeys.lists(applicationId),
+        queryFn: () => pagesApi.listPages(applicationId),
     })
 }
 
@@ -75,10 +75,13 @@ export function useUpdatePage() {
     return useMutation({
         mutationFn: ({ id, data }: { id: string; data: UpdatePageRequest }) =>
             pagesApi.updatePage(id, data),
-        onSuccess: (_, variables) => {
+        onSuccess: (updatedPage, variables) => {
+            // Update the cache with the response data immediately
+            queryClient.setQueryData(pagesKeys.detail(variables.id), updatedPage)
+            // Invalidate lists and published, but don't invalidate the detail query since we just set it
             queryClient.invalidateQueries({ queryKey: pagesKeys.lists() })
-            queryClient.invalidateQueries({ queryKey: pagesKeys.detail(variables.id) })
             queryClient.invalidateQueries({ queryKey: pagesKeys.published() })
+            // Don't invalidate the detail query - we already have the updated data
         },
     })
 }

@@ -17,6 +17,7 @@ export enum ApEdition {
     COMMUNITY = 'ce',
     ENTERPRISE = 'ee',
     CLOUD = 'cloud',
+    CUSTOM_CLOUD = 'custom-cloud', // Custom cloud edition with our own billing/subscription system
 }
 
 export enum ApFlagId {
@@ -59,4 +60,5 @@ export enum ApFlagId {
     SHOW_TUTORIALS = 'SHOW_TUTORIALS',
     SHOW_ALERTS = 'SHOW_ALERTS',
     SHOW_PROJECT_MEMBERS = 'SHOW_PROJECT_MEMBERS',
+    MULTIPLE_TRIGGERS_ENABLED = 'MULTIPLE_TRIGGERS_ENABLED',
 }

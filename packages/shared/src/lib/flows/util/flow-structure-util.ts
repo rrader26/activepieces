@@ -107,15 +107,97 @@ function transferFlow<T extends Step>(
     flowVersion: FlowVersion,
     transferFunction: (step: T) => T,
 ): FlowVersion {
+    // CRITICAL: Store original triggers array BEFORE cloning to ensure we can restore it
+    const originalTriggers = flowVersion.triggers && Array.isArray(flowVersion.triggers) 
+        ? [...flowVersion.triggers] 
+        : undefined
+    
+    console.log('[DEBUG transferFlow] START:', {
+        originalTriggersCount: originalTriggers?.length ?? 0,
+        originalTriggerNames: originalTriggers?.map((t: FlowTrigger) => t.name) ?? [],
+        hasTriggersArray: !!flowVersion.triggers,
+        triggersArrayType: Array.isArray(flowVersion.triggers) ? 'array' : typeof flowVersion.triggers,
+    })
+    
     const clonedFlow = JSON.parse(JSON.stringify(flowVersion))
-    clonedFlow.trigger = transferStep(
-        clonedFlow.trigger,
-        transferFunction,
-    ) as FlowTrigger
+    
+    // Always process the trigger's nextAction chain (needed for delete/add/update operations)
+    if (clonedFlow.trigger) {
+        clonedFlow.trigger = transferStep(
+            clonedFlow.trigger,
+            transferFunction,
+        ) as FlowTrigger
+    }
+    
+    // If we have multiple triggers, we need to sync the triggers array with the updated trigger
+    // This ensures that when we modify the flow (delete/add/update), all triggers stay in sync
+    if (originalTriggers && originalTriggers.length > 0) {
+        // Update all triggers' nextAction to match the processed trigger's nextAction
+        // This maintains the shared flow structure where all triggers converge
+        const updatedTriggerNextAction = clonedFlow.trigger?.nextAction
+        
+        // CRITICAL: Use originalTriggers to ensure ALL triggers are preserved
+        // Preserve all trigger properties (name, type, settings, etc.) and only update nextAction
+        // This prevents triggers from being lost or corrupted
+        clonedFlow.triggers = originalTriggers.map((trigger: FlowTrigger) => ({
+            ...trigger, // Preserve all trigger properties (name, type, settings, etc.)
+            nextAction: updatedTriggerNextAction, // Sync nextAction with main trigger
+        }))
+        
+        // Ensure trigger is synced with first trigger for backward compatibility
+        // But preserve the first trigger's other properties from the original
+        if (clonedFlow.triggers.length > 0) {
+            clonedFlow.trigger = {
+                ...clonedFlow.triggers[0],
+            }
+        }
+        
+        console.log('[DEBUG transferFlow] AFTER syncing triggers (originalTriggers path):', {
+            finalTriggersCount: clonedFlow.triggers.length,
+            finalTriggerNames: clonedFlow.triggers.map((t: FlowTrigger) => t.name),
+            triggerName: clonedFlow.trigger?.name,
+        })
+    } else if (clonedFlow.triggers && Array.isArray(clonedFlow.triggers) && clonedFlow.triggers.length > 0) {
+        // Fallback: if originalTriggers wasn't set but clonedFlow.triggers exists, use it
+        console.log('[DEBUG transferFlow] Using fallback path (clonedFlow.triggers):', {
+            clonedTriggersCount: clonedFlow.triggers.length,
+            clonedTriggerNames: clonedFlow.triggers.map((t: FlowTrigger) => t.name),
+        })
+        const updatedTriggerNextAction = clonedFlow.trigger?.nextAction
+        clonedFlow.triggers = clonedFlow.triggers.map((trigger: FlowTrigger) => ({
+            ...trigger,
+            nextAction: updatedTriggerNextAction,
+        }))
+        if (clonedFlow.triggers.length > 0) {
+            clonedFlow.trigger = {
+                ...clonedFlow.triggers[0],
+            }
+        }
+        console.log('[DEBUG transferFlow] AFTER fallback sync:', {
+            finalTriggersCount: clonedFlow.triggers.length,
+            finalTriggerNames: clonedFlow.triggers.map((t: FlowTrigger) => t.name),
+        })
+    } else {
+        console.log('[DEBUG transferFlow] NO triggers to sync:', {
+            hasOriginalTriggers: !!originalTriggers,
+            hasClonedTriggers: !!clonedFlow.triggers,
+            clonedTriggersType: Array.isArray(clonedFlow.triggers) ? 'array' : typeof clonedFlow.triggers,
+        })
+    }
+    
+    console.log('[DEBUG transferFlow] RETURN:', {
+        finalTriggersCount: clonedFlow.triggers?.length ?? 0,
+        finalTriggerNames: clonedFlow.triggers?.map((t: FlowTrigger) => t.name) ?? [],
+        triggerName: clonedFlow.trigger?.name,
+    })
+    
     return clonedFlow
 }
 
-function getAllSteps(step: Step): Step[] {
+function getAllSteps(step: Step | undefined): Step[] {
+    if (!step) {
+        return []
+    }
     const steps: Step[] = []
     transferStep(step, (currentStep) => {
         steps.push(currentStep)

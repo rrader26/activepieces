@@ -215,13 +215,41 @@ export const pageUserService = (log: FastifyBaseLogger) => ({
     },
 
     /**
-     * Get page user by ID
+     * Get page user by ID (with platformId for scoping)
      */
     async getById(id: string, platformId: string): Promise<PageUserResponse | null> {
         const user = await pageUserRepository().findOne({
             where: {
                 id,
                 platformId,
+            },
+        })
+
+        if (!user) {
+            return null
+        }
+
+        return {
+            id: user.id,
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            platformId: user.platformId,
+            verified: user.verified,
+            active: user.active,
+            mfaEnabled: user.mfaEnabled || false,
+            metadata: user.metadata,
+        }
+    },
+
+    /**
+     * Get page user by ID only (for email verification links)
+     * This allows looking up a user when we only have their userId from the email link
+     */
+    async getByIdOnly(id: string): Promise<PageUserResponse | null> {
+        const user = await pageUserRepository().findOne({
+            where: {
+                id,
             },
         })
 
@@ -313,9 +341,59 @@ export const pageUserService = (log: FastifyBaseLogger) => ({
     },
 
     /**
+     * List all page users for a platform
+     */
+    async list(platformId: string, options?: { limit?: number; cursor?: string }): Promise<{
+        data: PageUserResponse[]
+        nextCursor?: string
+    }> {
+        const limit = options?.limit || 50
+        const cursor = options?.cursor
+
+        const query = pageUserRepository().createQueryBuilder('user')
+            .where('user.platformId = :platformId', { platformId })
+            .orderBy('user.created', 'DESC')
+            .limit(limit + 1)
+
+        if (cursor) {
+            query.andWhere('user.id < :cursor', { cursor })
+        }
+
+        const users = await query.getMany()
+
+        let nextCursor: string | undefined
+        if (users.length > limit) {
+            nextCursor = users[limit - 1].id
+            users.pop()
+        }
+
+        return {
+            data: users.map(user => ({
+                id: user.id,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                platformId: user.platformId,
+                verified: user.verified,
+                active: user.active,
+                mfaEnabled: user.mfaEnabled || false,
+                metadata: user.metadata,
+            })),
+            nextCursor,
+        }
+    },
+
+    /**
      * Update page user
      */
-    async update(id: string, platformId: string, updates: Partial<Pick<PageUser, 'firstName' | 'lastName' | 'metadata'>>): Promise<PageUserResponse> {
+    async update(id: string, platformId: string, updates: {
+        firstName?: string
+        lastName?: string
+        email?: string
+        active?: boolean
+        verified?: boolean
+        metadata?: Record<string, any>
+    }): Promise<PageUserResponse> {
         const user = await pageUserRepository().findOne({
             where: {
                 id,
@@ -339,6 +417,35 @@ export const pageUserService = (log: FastifyBaseLogger) => ({
         if (updates.lastName !== undefined) {
             user.lastName = updates.lastName
         }
+        if (updates.email !== undefined) {
+            const cleanedEmail = updates.email.toLowerCase().trim()
+            
+            // Check if email is already taken by another user
+            const existingUser = await pageUserRepository().findOne({
+                where: {
+                    platformId,
+                    email: cleanedEmail,
+                },
+            })
+
+            if (existingUser && existingUser.id !== id) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.EXISTING_USER,
+                    params: {
+                        email: cleanedEmail,
+                        platformId,
+                    },
+                })
+            }
+
+            user.email = cleanedEmail
+        }
+        if (updates.active !== undefined) {
+            user.active = updates.active
+        }
+        if (updates.verified !== undefined) {
+            user.verified = updates.verified
+        }
         if (updates.metadata !== undefined) {
             user.metadata = { ...user.metadata, ...updates.metadata }
         }
@@ -358,6 +465,57 @@ export const pageUserService = (log: FastifyBaseLogger) => ({
             mfaEnabled: updated.mfaEnabled || false,
             metadata: updated.metadata,
         }
+    },
+
+    /**
+     * Delete page user
+     */
+    async delete(id: string, platformId: string): Promise<void> {
+        const user = await pageUserRepository().findOne({
+            where: {
+                id,
+                platformId,
+            },
+        })
+
+        if (!user) {
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: {
+                    entityType: 'PageUser',
+                    entityId: id,
+                },
+            })
+        }
+
+        await pageUserRepository().remove(user)
+    },
+
+    /**
+     * Reset password for a page user
+     */
+    async resetPassword(id: string, platformId: string, newPassword: string): Promise<void> {
+        const user = await pageUserRepository().findOne({
+            where: {
+                id,
+                platformId,
+            },
+        })
+
+        if (!user) {
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: {
+                    entityType: 'PageUser',
+                    entityId: id,
+                },
+            })
+        }
+
+        const hashedPassword = await passwordHasher.hash(newPassword)
+        user.password = hashedPassword
+        user.updated = new Date()
+        await pageUserRepository().save(user)
     },
 })
 

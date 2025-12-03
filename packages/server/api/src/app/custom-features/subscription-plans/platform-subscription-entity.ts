@@ -52,6 +52,8 @@ export interface PlatformSubscriptionSchema {
     todosEnabled: boolean
     agentsEnabled: boolean
     mcpsEnabled: boolean
+    pagesEnabled: boolean
+    collectionsEnabled: boolean
 }
 
 export const PlatformSubscriptionEntity = new EntitySchema<PlatformSubscriptionSchema>({
@@ -196,6 +198,14 @@ export const PlatformSubscriptionEntity = new EntitySchema<PlatformSubscriptionS
             default: false,
         },
         mcpsEnabled: {
+            type: Boolean,
+            default: false,
+        },
+        pagesEnabled: {
+            type: Boolean,
+            default: false,
+        },
+        collectionsEnabled: {
             type: Boolean,
             default: false,
         },

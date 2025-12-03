@@ -9,6 +9,7 @@ import { FastifyInstance, FastifyRequest, HTTPMethods } from 'fastify'
 import fastifySocketIO from 'fastify-socket'
 import { Socket } from 'socket.io'
 import { aiProviderModule } from './ai/ai-provider.module'
+import { appGeneratorController } from './ai/app-generator/app-generator.controller'
 import { setPlatformOAuthService } from './app-connection/app-connection-service/oauth2'
 import { appConnectionModule } from './app-connection/app-connection.module'
 import { authenticationModule } from './authentication/authentication.module'
@@ -206,6 +207,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     await app.register(invitationModule)
     await app.register(workerModule)
     await app.register(aiProviderModule)
+    await app.register(appGeneratorController)
     await app.register(licenseKeysModule)
     await app.register(tablesModule)
     await app.register(userModule)
@@ -365,6 +367,50 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             // Register custom flags hooks for branding
             const { customFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
             flagHooks.set(customFlagsHooks)
+            break
+        case ApEdition.CUSTOM_CLOUD:
+            // CUSTOM_CLOUD uses the same modules as COMMUNITY but with custom billing/subscription system
+            // The billing is handled through platform.service.ts which uses custom subscription plans
+            // Register custom project module first (it will handle /v1/users/projects and /v1/projects)
+            await app.register(customProjectModule)
+            // Import and register only the worker controller separately
+            const { projectWorkerController: customCloudProjectWorkerController } = await import('./project/project-worker-controller')
+            await app.register(customCloudProjectWorkerController, { prefix: '/v1/worker/project' })
+            
+            await app.register(communityPiecesModule)
+            await app.register(communityFlowTemplateModule)
+            await app.register(queueMetricsModule)
+            // Custom features (same as COMMUNITY)
+            await app.register(customApiKeyModule)
+            await app.register(customAuditLogModule)
+            await app.register(customBrandingModule)
+            await app.register(subscriptionPlanModule) // Custom billing/subscription system
+            await app.register(customFlowTemplateModule)
+            await app.register(customGlobalConnectionModule)
+            await app.register(customAnalyticsModule)
+            await app.register(customGitRepoModule)
+            await app.register(customProjectRoleModule)
+            // Register stub oauth-apps endpoint (returns empty list)
+            await app.register(async (app) => {
+                const { SeekPage } = await import('@activepieces/shared')
+                const { StatusCodes } = await import('http-status-codes')
+                app.get('/v1/oauth-apps', {
+                    schema: {
+                        querystring: Type.Object({
+                            limit: Type.Optional(Type.Number()),
+                            cursor: Type.Optional(Type.String()),
+                        }),
+                        response: {
+                            [StatusCodes.OK]: SeekPage(Type.Object({})),
+                        },
+                    },
+                }, async () => {
+                    return { data: [], next: null, previous: null }
+                })
+            })
+            // Register custom flags hooks for branding
+            const { customFlagsHooks: customCloudFlagsHooks } = await import('./custom-features/branding/custom-flags-hooks')
+            flagHooks.set(customCloudFlagsHooks)
             break
     }
 
