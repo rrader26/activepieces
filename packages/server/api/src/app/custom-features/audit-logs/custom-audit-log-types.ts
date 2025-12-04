@@ -58,6 +58,21 @@ export enum CustomAuditEventName {
     USER_ROLE_CHANGED = 'user.role.changed',
     USER_SYSTEM_ROLE_CHANGED = 'user.system.role.changed',
     USER_STATUS_CHANGED = 'user.status.changed',
+    
+    // Flobyte Flow Events
+    FLOBYTE_FLOW_CREATED = 'flobyte.flow.created',
+    FLOBYTE_FLOW_UPDATED = 'flobyte.flow.updated',
+    FLOBYTE_FLOW_DELETED = 'flobyte.flow.deleted',
+    FLOBYTE_FLOW_PUBLISHED = 'flobyte.flow.published',
+    FLOBYTE_FLOW_UNPUBLISHED = 'flobyte.flow.unpublished',
+    FLOBYTE_FLOW_DEPLOYED = 'flobyte.flow.deployed',
+    FLOBYTE_FLOW_UNDEPLOYED = 'flobyte.flow.undeployed',
+    
+    // Flobyte Flow Run Events
+    FLOBYTE_FLOW_RUN_STARTED = 'flobyte.flow.run.started',
+    FLOBYTE_FLOW_RUN_FINISHED = 'flobyte.flow.run.finished',
+    FLOBYTE_FLOW_RUN_FAILED = 'flobyte.flow.run.failed',
+    FLOBYTE_FLOW_RUN_DELETED = 'flobyte.flow.run.deleted',
 }
 
 export interface CustomAuditEventData {

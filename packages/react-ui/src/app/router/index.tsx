@@ -273,6 +273,16 @@ const routes = [
     ),
   }),
   ...ProjectRouterWrapper({
+    path: '/flobyte/runs',
+    element: (
+      <ProjectDashboardLayout>
+        <PageTitle title="Flobyte Runs">
+          <FlobyteFlowsPage />
+        </PageTitle>
+      </ProjectDashboardLayout>
+    ),
+  }),
+  ...ProjectRouterWrapper({
     path: '/flobyte/:id',
     element: (
       <PageTitle title="Flobyte Canvas">

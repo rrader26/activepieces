@@ -243,10 +243,37 @@ function createMentionNodeFromText(
     }
     
     // Parse variable path like "node_1.output.text" or "node_1.output" or just "question"
-    const parts = variablePath.split('.');
-    const nodeId = parts[0] || '';
-    const outputPath = parts.slice(1).join('.');
-
+    // Similar to Activepieces' keysWithinPath function
+    const removeQuotes = (text: string) => {
+        if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+            return text.slice(1, -1);
+        }
+        return text;
+    };
+    
+    const keys = variablePath
+        .split(/\.|\[|\]/)
+        .filter((key) => key && key.trim().length > 0)
+        .map(removeQuotes);
+    
+    if (keys.length === 0) {
+        return {
+            type: 'mention',
+            attrs: {
+                id: variablePath,
+                label: JSON.stringify({
+                    displayText: variablePath,
+                    serverValue: `{{${variablePath}}}`,
+                    logoUrl: undefined,
+                }),
+            },
+        };
+    }
+    
+    const nodeId = keys[0];
+    const path = keys.slice(1);
+    
+    // Find the node
     const node = nodes.find((n) => n.id === nodeId || n.data?.name === nodeId);
     
     let displayText: string;
@@ -258,16 +285,20 @@ function createMentionNodeFromText(
         logoUrl = node.data?.icon;
         
         // Find node index for display (like "1. Node Name")
+        // Get all nodes in order and find the index
         const nodeIndex = nodes.findIndex((n) => n.id === nodeId || n.data?.name === nodeId);
         const displayIndex = nodeIndex >= 0 ? nodeIndex + 1 : undefined;
         
-        // Build display text
+        // Build display text in Activepieces format: "1. Node Name path parts"
+        // Remove "output" from the path if it's present (it's implicit)
+        const pathToShow = path.filter((p) => p !== 'output').join(' ');
+        
         displayText = nodeLabel;
         if (displayIndex !== undefined) {
             displayText = `${displayIndex}. ${nodeLabel}`;
         }
-        if (outputPath) {
-            displayText += ` ${outputPath}`;
+        if (pathToShow) {
+            displayText += ` ${pathToShow}`;
         }
     } else {
         // Simple variable name (like "question")
@@ -280,7 +311,7 @@ function createMentionNodeFromText(
         serverValue: `{{${variablePath}}}`,
         logoUrl,
     };
-
+    
     return {
         type: 'mention',
         attrs: {
@@ -343,7 +374,13 @@ export const FlobyteTextInputWithMentions: React.FC<FlobyteTextInputWithMentions
     nodes,
     currentNodeId,
 }) => {
+    console.log('[FlobyteTextInputWithMentions] Component rendering');
     const { setInsertMentionHandler } = useFlobyteMentionContext();
+    console.log('[FlobyteTextInputWithMentions] Context:', {
+        hasSetHandler: !!setInsertMentionHandler,
+        setHandlerType: typeof setInsertMentionHandler,
+    });
+    
     // Filter out current node and create mention suggestions
     const availableNodes = useMemo(() => {
         return nodes.filter((node) => node.id !== currentNodeId);
@@ -441,7 +478,9 @@ export const FlobyteTextInputWithMentions: React.FC<FlobyteTextInputWithMentions
             }
         },
         onFocus: () => {
+            console.log('[FlobyteTextInputWithMentions] onFocus called, setting insertMentionHandler');
             // Set up mention insertion handler for data selector
+            // Similar to Activepieces - handler stays set while input is focused
             const insertMention = (propertyPath: string) => {
                 if (!propertyPath || typeof propertyPath !== 'string') {
                     console.warn('[FlobyteTextInputWithMentions] Invalid propertyPath for mention insertion:', propertyPath);
@@ -460,18 +499,61 @@ export const FlobyteTextInputWithMentions: React.FC<FlobyteTextInputWithMentions
                     console.error('[FlobyteTextInputWithMentions] Error inserting mention:', error, { propertyPath, availableNodes });
                 }
             };
+            console.log('[FlobyteTextInputWithMentions] Calling setInsertMentionHandler');
             setInsertMentionHandler(insertMention);
+            console.log('[FlobyteTextInputWithMentions] setInsertMentionHandler called');
         },
-        onBlur: ({ event }) => {
-            // Only clear handler if we're not clicking on the data selector
-            // TipTap's onBlur provides { editor, event, transaction }
-            const relatedTarget = (event as FocusEvent).relatedTarget as HTMLElement;
-            if (!relatedTarget || !relatedTarget.closest('.ap-data-selector')) {
-                // Clear handler when input loses focus (unless clicking on data selector)
-                setInsertMentionHandler(null);
-            }
-        },
+        // Note: Activepieces does NOT clear the handler on blur - it stays set
+        // This allows clicking on data selector items even after input loses focus
     });
+
+    // Also set the handler when editor is created and listen for focus events
+    useEffect(() => {
+        console.log('[FlobyteTextInputWithMentions] useEffect running, editor:', {
+            hasEditor: !!editor,
+            editorType: typeof editor,
+        });
+        
+        if (editor) {
+            console.log('[FlobyteTextInputWithMentions] Editor created, setting up focus listener');
+            
+            // Create the insertMention function that has access to the editor
+            const insertMention = (propertyPath: string) => {
+                if (!propertyPath || typeof propertyPath !== 'string') {
+                    console.warn('[FlobyteTextInputWithMentions] Invalid propertyPath for mention insertion:', propertyPath);
+                    return;
+                }
+                try {
+                    console.log('[FlobyteTextInputWithMentions] Inserting mention:', propertyPath);
+                    const mentionNode = createMentionNodeFromText(propertyPath, availableNodes);
+                    editor.chain().focus().insertContent(mentionNode).run();
+                    console.log('[FlobyteTextInputWithMentions] Mention inserted successfully');
+                } catch (error) {
+                    console.error('[FlobyteTextInputWithMentions] Error inserting mention:', error, { propertyPath, availableNodes });
+                }
+            };
+            
+            // Set handler immediately when editor is created
+            console.log('[FlobyteTextInputWithMentions] Setting insertMentionHandler in useEffect');
+            setInsertMentionHandler(insertMention);
+            console.log('[FlobyteTextInputWithMentions] insertMentionHandler set in useEffect');
+            
+            // Also listen for focus events on the editor element (DOM level)
+            const editorElement = editor.view.dom;
+            const handleFocus = () => {
+                console.log('[FlobyteTextInputWithMentions] Editor element focused (DOM event)');
+                setInsertMentionHandler(insertMention);
+            };
+            
+            editorElement.addEventListener('focus', handleFocus);
+            
+            return () => {
+                editorElement.removeEventListener('focus', handleFocus);
+            };
+        } else {
+            console.log('[FlobyteTextInputWithMentions] Editor not yet created');
+        }
+    }, [editor, availableNodes, setInsertMentionHandler]);
 
     // Update editor content when initialValue changes
     useEffect(() => {

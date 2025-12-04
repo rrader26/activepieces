@@ -41,8 +41,16 @@ function createTrigger(name: string, request: UpdateTriggerRequest, nextAction: 
 }
 
 function _updateTrigger(flowVersion: FlowVersion, request: UpdateTriggerRequest): FlowVersion {
-    // Determine if multiple triggers are enabled by checking if triggers array exists
-    const multipleTriggersEnabled = flowVersion.triggers !== undefined && flowVersion.triggers.length > 0
+    // Initialize triggers array if it doesn't exist (to avoid null constraint violations)
+    if (!flowVersion.triggers && flowVersion.trigger) {
+        flowVersion = {
+            ...flowVersion,
+            triggers: [flowVersion.trigger],
+        }
+    }
+    
+    // Determine if multiple triggers are enabled by checking if triggers array exists and has items
+    const multipleTriggersEnabled = flowVersion.triggers !== undefined && flowVersion.triggers !== null && flowVersion.triggers.length > 0
     const triggers = triggerCompatibility.getTriggers(flowVersion, multipleTriggersEnabled)
     
     // Find the trigger to update
@@ -51,12 +59,20 @@ function _updateTrigger(flowVersion: FlowVersion, request: UpdateTriggerRequest)
         // Fallback to old behavior for backward compatibility
         const singleTrigger = flowStructureUtil.getStepOrThrow(request.name, flowVersion.trigger)
         const updatedTrigger = createTrigger(request.name, request, singleTrigger.nextAction)
-        return flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
+        const updatedFlowVersion = flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
             if (parentStep.name === request.name) {
                 return updatedTrigger
             }
             return parentStep
         })
+        // Ensure triggers array is initialized
+        if (!updatedFlowVersion.triggers) {
+            return {
+                ...updatedFlowVersion,
+                triggers: [updatedFlowVersion.trigger],
+            }
+        }
+        return updatedFlowVersion
     }
     
     const updatedTrigger = createTrigger(request.name, request, trigger.nextAction)
@@ -66,21 +82,31 @@ function _updateTrigger(flowVersion: FlowVersion, request: UpdateTriggerRequest)
         const updatedTriggers = flowVersion.triggers.map(t => 
             t.name === request.name ? updatedTrigger : t
         )
+        // Find the updated trigger in the array to use as primary trigger
+        const primaryTrigger = updatedTriggers.find(t => t.name === request.name) || updatedTriggers[0]
         return {
             ...flowVersion,
             triggers: updatedTriggers,
-            // Keep trigger for backward compatibility (use first trigger)
-            trigger: updatedTriggers[0],
+            // Keep trigger for backward compatibility (use the updated trigger if found, otherwise first)
+            trigger: primaryTrigger,
         }
     }
     
-    // Single trigger (backward compatible)
-    return flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
+    // Single trigger (backward compatible) - but ensure triggers array is initialized
+    const updatedFlowVersion = flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
         if (parentStep.name === request.name) {
             return updatedTrigger
         }
         return parentStep
     })
+    // Ensure triggers array is initialized to avoid null constraint violations
+    if (!updatedFlowVersion.triggers) {
+        return {
+            ...updatedFlowVersion,
+            triggers: [updatedFlowVersion.trigger],
+        }
+    }
+    return updatedFlowVersion
 }
 
 export { _updateTrigger }

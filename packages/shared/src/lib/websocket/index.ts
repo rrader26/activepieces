@@ -9,6 +9,12 @@ export enum WebsocketClientEvent {
     TODO_CHANGED = 'TODO_CHANGED',
     TODO_ACTIVITY_CHANGED = 'TODO_ACTIVITY_CHANGED',
     TODO_ACTIVITY_CREATED = 'TODO_ACTIVITY_CREATED',
+    FLOBYTE_NODE_STARTED = 'FLOBYTE_NODE_STARTED',
+    FLOBYTE_NODE_PROGRESS = 'FLOBYTE_NODE_PROGRESS',
+    FLOBYTE_NODE_FINISHED = 'FLOBYTE_NODE_FINISHED',
+    FLOBYTE_NODE_ERROR = 'FLOBYTE_NODE_ERROR',
+    FLOBYTE_FLOW_STARTED = 'FLOBYTE_FLOW_STARTED',
+    FLOBYTE_FLOW_FINISHED = 'FLOBYTE_FLOW_FINISHED',
 }
 
 export const TodoChanged = Type.Object({
@@ -32,6 +38,27 @@ export const TodoActivityCreated = Type.Object({
 })
 
 export type TodoActivityCreated = Static<typeof TodoActivityCreated>
+
+export const FlobyteNodeExecutionUpdate = Type.Object({
+    flowId: Type.String(),
+    nodeId: Type.String(),
+    nodeName: Type.String(),
+    status: Type.Union([Type.Literal('running'), Type.Literal('success'), Type.Literal('error')]),
+    output: Type.Optional(Type.Any()),
+    error: Type.Optional(Type.String()),
+    duration: Type.Optional(Type.Number()),
+})
+
+export type FlobyteNodeExecutionUpdate = Static<typeof FlobyteNodeExecutionUpdate>
+
+export const FlobyteFlowExecutionUpdate = Type.Object({
+    flowId: Type.String(),
+    status: Type.Union([Type.Literal('started'), Type.Literal('finished'), Type.Literal('error')]),
+    result: Type.Optional(Type.Any()),
+    error: Type.Optional(Type.String()),
+})
+
+export type FlobyteFlowExecutionUpdate = Static<typeof FlobyteFlowExecutionUpdate>
 
 export enum WebsocketServerEvent {
     TEST_FLOW_RUN = 'TEST_FLOW_RUN',

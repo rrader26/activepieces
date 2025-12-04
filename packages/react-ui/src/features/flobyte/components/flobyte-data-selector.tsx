@@ -6,6 +6,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ChevronRight } from 'lucide-react';
+import { dataSelectorUtils } from '@/app/builder/data-selector/utils';
+import { isObject } from '@activepieces/shared';
 
 type FlobyteNode = {
     id: string;
@@ -31,6 +33,7 @@ type FlobyteDataSelectorProps = {
     nodes: FlobyteNode[];
     currentNodeId?: string;
     flowId?: string;
+    nodeTestResults?: Record<string, any>; // nodeId -> test output
     onSelect: (propertyPath: string) => void;
     parentHeight: number;
     parentWidth: number;
@@ -58,6 +61,7 @@ const doesElementHaveAnInputThatUsesMentions = (
 const buildDataSelectorTree = (
     nodes: FlobyteNode[],
     currentNodeId?: string,
+    nodeTestResults?: Record<string, any>,
 ): FlobyteDataSelectorNode[] => {
     return nodes
         .filter((node) => node.id !== currentNodeId && node.data)
@@ -67,25 +71,108 @@ const buildDataSelectorTree = (
             const nodeIcon = node.data?.icon;
             const displayIndex = index + 1;
 
-            const children: FlobyteDataSelectorNode[] = [];
+            // Get test result for this node
+            const testResult = nodeTestResults?.[nodeId];
+            const testOutput = testResult?.output || testResult?.events || testResult;
 
-            // Add output parameters as children
-            if (node.data?.outputParams && node.data.outputParams.length > 0) {
-                node.data.outputParams.forEach((output: any) => {
-                    const outputName = output.name || output.label;
-                    children.push({
-                        key: `${nodeId}.output.${outputName}`,
-                        label: outputName,
-                        propertyPath: `${nodeId}.output.${outputName}`,
+            let children: FlobyteDataSelectorNode[] = [];
+
+            // If we have test output, use traverseOutput to build the tree (like Activepieces)
+            if (testOutput !== undefined && testOutput !== null) {
+                try {
+                    // For trigger events, the output is an array of events with payload
+                    // We need to handle this specially - use the first event's payload as the output structure
+                    let dataToTraverse = testOutput;
+                    if (Array.isArray(testOutput) && testOutput.length > 0) {
+                        // If it's an array of trigger events, use the first event's payload
+                        const firstEvent = testOutput[0];
+                        if (firstEvent && firstEvent.payload) {
+                            dataToTraverse = firstEvent.payload;
+                        } else if (firstEvent && typeof firstEvent === 'object') {
+                            // If the event itself is the data, use it
+                            dataToTraverse = firstEvent;
+                        }
+                    }
+                    
+                    // Check if the data is empty (empty object or empty array)
+                    const isEmpty = (
+                        (typeof dataToTraverse === 'object' && dataToTraverse !== null && 
+                         !Array.isArray(dataToTraverse) && Object.keys(dataToTraverse).length === 0) ||
+                        (Array.isArray(dataToTraverse) && dataToTraverse.length === 0)
+                    );
+                    
+                    if (isEmpty) {
+                        // Empty output - show a message or just the output node
+                        children = [{
+                            key: `${nodeId}.output`,
+                            label: 'output (empty)',
+                            propertyPath: `${nodeId}.output`,
+                        }];
+                    } else {
+                        // Use Activepieces' traverseOutput to build the tree from test results
+                        const treeNode = dataSelectorUtils.traverseOutput(
+                            nodeLabel,
+                            [nodeId, 'output'],
+                            dataToTraverse,
+                            false, // zipArraysOfProperties
+                            true,  // insertable
+                        );
+                        
+                        // Recursively convert Activepieces tree node to Flobyte format
+                        const convertTreeNode = (node: any): FlobyteDataSelectorNode => {
+                            const children = node.children?.map(convertTreeNode) || undefined;
+                            return {
+                                key: node.key,
+                                label: node.data?.displayName || node.data?.value?.toString() || 'output',
+                                propertyPath: node.data?.propertyPath || `${nodeId}.output`,
+                                children,
+                            };
+                        };
+                        
+                        // If the root node has children, use them; otherwise create a single output node
+                        if (treeNode.children && treeNode.children.length > 0) {
+                            children = treeNode.children.map(convertTreeNode);
+                        } else {
+                            // No children, just the output value
+                            children = [{
+                                key: `${nodeId}.output`,
+                                label: 'output',
+                                propertyPath: `${nodeId}.output`,
+                            }];
+                        }
+                    }
+                } catch (error) {
+                    console.error('[FlobyteDataSelector] Error building tree from test result:', error, {
+                        nodeId,
+                        testResult,
+                        testOutput,
                     });
-                });
+                    // Fall back to default output
+                    children = [{
+                        key: `${nodeId}.output`,
+                        label: 'output',
+                        propertyPath: `${nodeId}.output`,
+                    }];
+                }
             } else {
-                // Default output
-                children.push({
-                    key: `${nodeId}.output`,
-                    label: 'output',
-                    propertyPath: `${nodeId}.output`,
-                });
+                // No test result, use output parameters or default
+                if (node.data?.outputParams && node.data.outputParams.length > 0) {
+                    node.data.outputParams.forEach((output: any) => {
+                        const outputName = output.name || output.label;
+                        children.push({
+                            key: `${nodeId}.output.${outputName}`,
+                            label: outputName,
+                            propertyPath: `${nodeId}.output.${outputName}`,
+                        });
+                    });
+                } else {
+                    // Default output
+                    children.push({
+                        key: `${nodeId}.output`,
+                        label: 'output',
+                        propertyPath: `${nodeId}.output`,
+                    });
+                }
             }
 
             return {
@@ -138,14 +225,19 @@ const DataSelectorNodeContent = ({
     onSelect: (propertyPath: string) => void;
 }) => {
     const hasChildren = node.children && node.children.length > 0;
-    // Nodes with children can be expanded, leaf nodes (outputs) can be selected
-    const isSelectable = !hasChildren && node.propertyPath;
+    // All nodes with a propertyPath can be selected (including parent nodes)
+    const isSelectable = !!node.propertyPath;
 
-    const handleClick = (e: React.MouseEvent) => {
+    const handleChevronClick = (e: React.MouseEvent) => {
         e.stopPropagation();
-        if (hasChildren) {
-            setExpanded(!expanded);
-        } else if (isSelectable && node.propertyPath) {
+        setExpanded(!expanded);
+    };
+
+    const handleRowClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        // Clicking anywhere on the row (except chevron) selects the node
+        if (isSelectable && node.propertyPath) {
+            console.log('[DataSelectorNodeContent] Click on selectable node:', node.propertyPath);
             onSelect(node.propertyPath);
         }
     };
@@ -153,11 +245,11 @@ const DataSelectorNodeContent = ({
     return (
         <div
             tabIndex={0}
-            onClick={handleClick}
+            onClick={handleRowClick}
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    handleClick(e as any);
+                    handleRowClick(e as any);
                 }
             }}
             className="w-full max-w-full select-none focus:outline-none hover:bg-accent focus:bg-accent focus:bg-opacity-75 hover:bg-opacity-75 cursor-pointer group"
@@ -171,9 +263,10 @@ const DataSelectorNodeContent = ({
                 {hasChildren && (
                     <ChevronRight
                         className={cn(
-                            'h-4 w-4 transition-transform flex-shrink-0',
+                            'h-4 w-4 transition-transform flex-shrink-0 cursor-pointer',
                             expanded && 'transform rotate-90',
                         )}
+                        onClick={handleChevronClick}
                     />
                 )}
                 {node.icon && (
@@ -185,7 +278,12 @@ const DataSelectorNodeContent = ({
                         />
                     </div>
                 )}
-                <div className="truncate">{node.label}</div>
+                <div 
+                    className="truncate flex-1"
+                    title={isSelectable ? `Click to insert: ${node.propertyPath}` : node.label}
+                >
+                    {node.label}
+                </div>
                 {node.value !== undefined && (
                     <>
                         <div className="flex-shrink-0">:</div>
@@ -258,6 +356,7 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
     nodes,
     currentNodeId,
     flowId,
+    nodeTestResults = {},
     onSelect,
     parentHeight,
     parentWidth,
@@ -266,6 +365,9 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
     const [searchTerm, setSearchTerm] = useState('');
     const [showDataSelector, setShowDataSelector] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
+    
+    // Import the CSS class constant
+    const dataSelectorCssClass = 'ap-data-selector';
     const [availableVariables, setAvailableVariables] = useState<Array<{
         nodeId: string;
         nodeName: string;
@@ -278,7 +380,16 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
     const [loadingVariables, setLoadingVariables] = useState(false);
 
     // Load available variables from API if flowId and currentNodeId are provided
+    // BUT only if we don't have test results (test results take priority)
     useEffect(() => {
+        // If we have test results, don't load from API - use test results instead
+        const hasTestResults = nodeTestResults && Object.keys(nodeTestResults).length > 0;
+        if (hasTestResults) {
+            setAvailableVariables([]);
+            setLoadingVariables(false);
+            return;
+        }
+        
         if (flowId && currentNodeId) {
             setLoadingVariables(true);
             import('@/features/flobyte/lib/flobyte-api').then(({ flobyteApi }) => {
@@ -291,7 +402,6 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
                         console.error('[FlobyteDataSelector] Failed to load variables:', error);
                         setLoadingVariables(false);
                         // Fall back to building from nodes
-                        const dataSelectorStructure = buildDataSelectorTree(nodes, currentNodeId);
                         setAvailableVariables([]);
                     });
             });
@@ -299,10 +409,18 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
             // Fall back to building from nodes
             setAvailableVariables([]);
         }
-    }, [flowId, currentNodeId, nodes]);
+    }, [flowId, currentNodeId, nodes, nodeTestResults]);
 
     // Build data selector structure from available variables or nodes
     const dataSelectorStructure = useMemo(() => {
+        console.log('[FlobyteDataSelector] Building structure:', {
+            availableVariablesCount: availableVariables.length,
+            nodesCount: nodes.length,
+            currentNodeId,
+            nodeTestResultsKeys: Object.keys(nodeTestResults || {}),
+            nodeTestResults: nodeTestResults,
+        });
+        
         if (availableVariables.length > 0) {
             // Build tree from API variables
             const nodeMap = new Map<string, FlobyteDataSelectorNode>();
@@ -338,10 +456,10 @@ export const FlobyteDataSelector: React.FC<FlobyteDataSelectorProps> = ({
             
             return Array.from(nodeMap.values());
         } else {
-            // Fall back to building from nodes
-            return buildDataSelectorTree(nodes, currentNodeId);
+            // Fall back to building from nodes with test results
+            return buildDataSelectorTree(nodes, currentNodeId, nodeTestResults);
         }
-    }, [availableVariables, nodes, currentNodeId]);
+    }, [availableVariables, nodes, currentNodeId, nodeTestResults]);
 
     const filteredNodes = filterNodes(dataSelectorStructure, searchTerm);
 

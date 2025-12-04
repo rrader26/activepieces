@@ -1,21 +1,37 @@
 import { FastifyBaseLogger } from 'fastify'
 import { FlobyteDataStream, NodeOutput } from './flobyte-data-stream'
+import { FlobyteFlowVariable } from '../entities/flobyte-flow-variable.entity'
+import { FlobyteGlobalVariable } from '../entities/flobyte-global-variable.entity'
 
 const VARIABLE_PATTERN = /\{\{(.*?)\}\}/g
 
 /**
  * Resolves {{variable}} references in node inputs
  * Similar to Activepieces' PropsResolver and N8N's expression evaluator
+ * Supports:
+ * - Node outputs: {{nodeId.output.property}}
+ * - Flow variables: {{variableName}}
+ * - Global variables: {{global.variableName}}
  */
 export class FlobyteVariableResolver {
     private dataStream: FlobyteDataStream
     private logger: FastifyBaseLogger
     private incomingInput: Record<string, any>
+    private flowVariables: FlobyteFlowVariable[]
+    private globalVariables: FlobyteGlobalVariable[]
 
-    constructor(dataStream: FlobyteDataStream, logger: FastifyBaseLogger, incomingInput: Record<string, any> = {}) {
+    constructor(
+        dataStream: FlobyteDataStream,
+        logger: FastifyBaseLogger,
+        incomingInput: Record<string, any> = {},
+        flowVariables: FlobyteFlowVariable[] = [],
+        globalVariables: FlobyteGlobalVariable[] = []
+    ) {
         this.dataStream = dataStream
         this.logger = logger
         this.incomingInput = incomingInput
+        this.flowVariables = flowVariables
+        this.globalVariables = globalVariables
     }
 
     /**
@@ -88,10 +104,12 @@ export class FlobyteVariableResolver {
     /**
      * Resolve a single variable reference
      * Supports formats like:
-     * - {{nodeId.output.property}}
-     * - {{nodeName.output.property}}
-     * - {{question}}
-     * - {{text}}
+     * - {{nodeId.output.property}} - Node output
+     * - {{nodeName.output.property}} - Node output by name
+     * - {{variableName}} - Flow variable
+     * - {{global.variableName}} - Global variable
+     * - {{question}} - Incoming input
+     * - {{text}} - Incoming input
      */
     private async resolveVariable(variablePath: string): Promise<any> {
         this.logger.debug(`[FlobyteVariableResolver] Resolving variable: ${variablePath}`)
@@ -103,9 +121,29 @@ export class FlobyteVariableResolver {
             return ''
         }
 
-        // Check if it's a reference to incoming input (question, text, etc.)
-        if (parts.length === 1 && this.incomingInput[parts[0]] !== undefined) {
-            return this.incomingInput[parts[0]]
+        // Check if it's a global variable: {{global.variableName}}
+        if (parts.length >= 2 && parts[0] === 'global') {
+            const globalVarName = parts.slice(1).join('.')
+            const globalVar = this.globalVariables.find((v) => v.name === globalVarName)
+            if (globalVar) {
+                return this.parseVariableValue(globalVar.value, globalVar.type)
+            }
+            this.logger.warn(`[FlobyteVariableResolver] Global variable not found: ${globalVarName}`)
+            return ''
+        }
+
+        // Check if it's a flow variable: {{variableName}}
+        if (parts.length === 1) {
+            // First check incoming input
+            if (this.incomingInput[parts[0]] !== undefined) {
+                return this.incomingInput[parts[0]]
+            }
+
+            // Then check flow variables
+            const flowVar = this.flowVariables.find((v) => v.name === parts[0])
+            if (flowVar) {
+                return this.parseVariableValue(flowVar.value, flowVar.type)
+            }
         }
 
         // Check if it's a node reference (nodeId or nodeName)
@@ -152,6 +190,28 @@ export class FlobyteVariableResolver {
         }
 
         return value ?? ''
+    }
+
+    /**
+     * Parse variable value based on its type
+     */
+    private parseVariableValue(value: string, type: string): any {
+        try {
+            switch (type) {
+                case 'number':
+                    return Number(value)
+                case 'boolean':
+                    return value === 'true' || value === '1'
+                case 'json':
+                    return JSON.parse(value)
+                case 'string':
+                default:
+                    return value
+            }
+        } catch (error) {
+            this.logger.warn(`[FlobyteVariableResolver] Failed to parse variable value: ${error}`)
+            return value
+        }
     }
 }
 

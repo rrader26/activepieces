@@ -1,11 +1,19 @@
 import { EntitySchema } from 'typeorm'
 import { apId } from '@activepieces/shared'
 
+export enum FlobyteFlowState {
+    DRAFT = 'DRAFT',
+    PUBLISHED = 'PUBLISHED',
+}
+
 export interface FlobyteFlow {
     id: string
     name: string
     projectId: string
     flowData: string // JSON string of React Flow nodes/edges
+    activepiecesFlowId?: string // ID of the corresponding Activepieces flow
+    state: FlobyteFlowState // DRAFT or PUBLISHED
+    publishedVersionId?: string // ID of the published version (if state is PUBLISHED, this should match id)
     deployed?: boolean
     isPublic?: boolean
     chatbotConfig?: string
@@ -38,6 +46,19 @@ export const FlobyteFlowEntity = new EntitySchema<FlobyteFlow>({
         flowData: {
             type: 'text',
             nullable: false,
+        },
+        activepiecesFlowId: {
+            type: String,
+            nullable: true,
+        },
+        state: {
+            type: String,
+            nullable: false,
+            default: 'DRAFT',
+        },
+        publishedVersionId: {
+            type: String,
+            nullable: true,
         },
         deployed: {
             type: Boolean,

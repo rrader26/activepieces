@@ -72,6 +72,10 @@ import { FlowPageDataEntity } from '../page-builder/entities/flow-page-data.enti
 import { PageUserEntity } from '../page-builder/entities/page-user.entity'
 import { PageUserOtpEntity } from '../page-builder/entities/page-user-otp.entity'
 import { FlobyteFlowEntity } from '../flobyte/entities/flobyte-flow.entity'
+import { FlobyteFlowVariableEntity } from '../flobyte/entities/flobyte-flow-variable.entity'
+import { FlobyteGlobalVariableEntity } from '../flobyte/entities/flobyte-global-variable.entity'
+import { FlobyteChatHistoryEntity } from '../flobyte/entities/flobyte-chat-history.entity'
+import { FlobyteFlowRunEntity } from '../flobyte/entities/flobyte-flow-run.entity'
 import { CustomBrandingEntity } from '../custom-features/branding/custom-branding-entity'
 import { CustomAuditLogEntity } from '../custom-features/audit-logs/custom-audit-log-entity'
 import { CustomFlowTemplateEntity } from '../custom-features/flow-templates/custom-flow-template-entity'
@@ -148,6 +152,10 @@ function getEntities(): EntitySchema<unknown>[] {
         PageUserOtpEntity,
         // Flowise
         FlobyteFlowEntity,
+        FlobyteFlowVariableEntity,
+        FlobyteGlobalVariableEntity,
+        FlobyteChatHistoryEntity,
+        FlobyteFlowRunEntity,
     ]
 
     switch (edition) {

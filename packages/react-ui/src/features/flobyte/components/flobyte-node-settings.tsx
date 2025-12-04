@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, createRef, useMemo } from 'react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,6 +17,12 @@ import { ReadMoreDescription } from '@/components/ui/read-more-description'
 import { FlobyteTextInputWithMentions } from './flobyte-text-input-with-mentions'
 import { Play, Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast'
+import { piecesApi } from '@/features/pieces/lib/pieces-api'
+import { useQuery, useMutation } from '@tanstack/react-query'
+import { PropertyType } from '@activepieces/pieces-framework'
+import { triggerEventsApi } from '@/features/flows/lib/trigger-events-api'
+import { FlowTriggerType, FlowActionType, PieceTrigger, PieceAction, apId, TriggerTestStrategy } from '@activepieces/shared'
+import { ActivepiecesNodeForm } from './activepieces-node-form'
 
 interface FlobyteNodeSettingsProps {
     nodeId: string | null
@@ -25,6 +31,8 @@ interface FlobyteNodeSettingsProps {
     onSave: (nodeId: string, data: any) => void
     nodes?: any[] // All nodes in the flow for variable references
     edges?: any[] // All edges in the flow for variable references
+    flowId?: string // Flow ID for testing triggers
+    onTestResult?: (nodeId: string, result: any) => void // Callback when test completes
 }
 
 export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
@@ -34,13 +42,151 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
     onSave,
     nodes = [],
     edges = [],
+    flowId,
+    onTestResult,
 }) => {
-    const { data: nodeDefinition, isLoading, error } = useFlobyteNode(nodeData?.name)
+    // Check if this is an Activepieces trigger or action (can't use Flobyte node API)
+    const isActivepiecesNode = nodeData?.source === 'activepieces' || nodeData?.pieceName
+    const isActivepiecesTrigger = isActivepiecesNode && (!!nodeData?.triggers || !!nodeData?.triggerName)
+    const isActivepiecesAction = isActivepiecesNode && (!!nodeData?.actions || !!nodeData?.actionName)
+    
+    // Fetch piece metadata for Activepieces nodes to get trigger/action properties
+    const { data: pieceMetadata, isLoading: isLoadingPieceMetadata, isFetching: isFetchingPieceMetadata } = useQuery({
+        queryKey: ['piece-metadata', nodeData?.pieceName, nodeData?.pieceVersion],
+        queryFn: async () => {
+            if (!nodeData?.pieceName || !nodeData?.pieceVersion) return null
+            return await piecesApi.get({
+                name: nodeData.pieceName,
+                version: nodeData.pieceVersion,
+            })
+        },
+        enabled: isActivepiecesNode && !!nodeData?.pieceName && !!nodeData?.pieceVersion,
+    })
+    
+    const isPieceMetadataLoading = isLoadingPieceMetadata || isFetchingPieceMetadata
+    
+    // Get triggers from piece metadata if available
+    // First try nodeData.triggers, then pieceMetadata.triggers, then empty array
+    const availableTriggers = useMemo(() => {
+        if (nodeData?.triggers && Array.isArray(nodeData.triggers) && nodeData.triggers.length > 0) {
+            return nodeData.triggers
+        }
+        if (pieceMetadata?.triggers) {
+            return Object.values(pieceMetadata.triggers)
+        }
+        return []
+    }, [nodeData?.triggers, pieceMetadata?.triggers])
+    
+    // Get actions from piece metadata if available
+    // First try nodeData.actions, then pieceMetadata.actions, then empty array
+    const availableActions = useMemo(() => {
+        if (nodeData?.actions && Array.isArray(nodeData.actions) && nodeData.actions.length > 0) {
+            return nodeData.actions
+        }
+        if (pieceMetadata?.actions) {
+            return Object.values(pieceMetadata.actions)
+        }
+        return []
+    }, [nodeData?.actions, pieceMetadata?.actions])
+    
+    // Only fetch Flobyte node definition if it's not an Activepieces trigger or action
+    const { data: nodeDefinition, isLoading, error } = useFlobyteNode(
+        (isActivepiecesTrigger || isActivepiecesAction) ? null : nodeData?.name
+    )
     const [formData, setFormData] = useState<Record<string, any>>({})
     const [asyncOptions, setAsyncOptions] = useState<Record<string, Array<{ label: string; value: string }>>>({})
     const [loadingOptions, setLoadingOptions] = useState<Record<string, boolean>>({})
     const { mutate: testNode, isPending: isTesting } = useTestFlobyteNode()
+    const { mutate: testActivepiecesTrigger, isPending: isTestingAPTrigger } = useMutation({
+        mutationFn: async (request: {
+            pieceName: string
+            pieceVersion: string
+            triggerName: string
+            inputs: Record<string, any>
+            testStrategy?: TriggerTestStrategy
+        }) => {
+            return flobyteApi.testActivepiecesTrigger(request)
+        },
+    })
     const [testResult, setTestResult] = useState<{ success: boolean; output?: any; error?: string } | null>(null)
+
+    // Clear test result when node changes (this also runs on mount when nodeId is first set)
+    useEffect(() => {
+        setTestResult(null)
+    }, [nodeId])
+
+    // Helper function to normalize property options to an array format
+    const normalizePropertyOptions = (options: any): Array<{ label: string; value: string }> => {
+        if (!options) return []
+        
+        // If it's already an array
+        if (Array.isArray(options)) {
+            return options.map((opt: any) => {
+                if (typeof opt === 'string') {
+                    return { label: opt, value: opt }
+                }
+                if (typeof opt === 'number') {
+                    return { label: String(opt), value: String(opt) }
+                }
+                if (typeof opt === 'object' && opt !== null) {
+                    // Handle object options with label/value properties
+                    // Try multiple common property names
+                    const label = opt.label || opt.name || opt.displayName || opt.title || opt.text || opt.value || String(opt)
+                    const value = opt.value !== undefined && opt.value !== null 
+                        ? String(opt.value) 
+                        : (opt.id !== undefined && opt.id !== null 
+                            ? String(opt.id) 
+                            : (opt.name || opt.key || String(opt)))
+                    
+                    // Ensure we don't return "[object Object]"
+                    const finalLabel = typeof label === 'object' ? JSON.stringify(label) : String(label)
+                    const finalValue = typeof value === 'object' ? JSON.stringify(value) : String(value)
+                    
+                    return { label: finalLabel, value: finalValue }
+                }
+                // Fallback for other types
+                return {
+                    label: String(opt),
+                    value: String(opt),
+                }
+            })
+        }
+        
+        // If it's an object (key-value pairs), convert to array
+        if (typeof options === 'object' && options !== null && !Array.isArray(options)) {
+            try {
+                return Object.entries(options).map(([key, value]) => {
+                    // If value is an object, try to extract label
+                    if (typeof value === 'object' && value !== null) {
+                        const label = (value as any).label || (value as any).name || (value as any).displayName || (value as any).title || key
+                        return { 
+                            label: typeof label === 'object' ? JSON.stringify(label) : String(label), 
+                            value: key 
+                        }
+                    }
+                    // If value is a primitive, use it as label
+                    const label = typeof value === 'string' ? value : (typeof value === 'number' ? String(value) : key)
+                    return {
+                        label: label || key,
+                        value: key,
+                    }
+                })
+            } catch (error) {
+                console.warn('[FlobyteNodeSettings] Error normalizing options object:', error, options)
+                return []
+            }
+        }
+        
+        // If it's a function, we can't call it here (would need context)
+        // Return empty array for now
+        if (typeof options === 'function') {
+            console.warn('[FlobyteNodeSettings] Options is a function, cannot resolve without context')
+            return []
+        }
+        
+        console.warn('[FlobyteNodeSettings] Unknown options type:', typeof options, options)
+        return []
+    }
 
     // Get credential names that this node requires
     const credentialNames = nodeDefinition?.credential?.credentialNames || []
@@ -182,24 +328,269 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
 
     // Debug: Log what we have
     if (nodeId && nodeData) {
+        const selectedTriggerName = formData.triggerName || nodeData?.triggerName
+        const selectedActionName = formData.actionName || nodeData?.actionName
+        const triggers = availableTriggers || []
+        const actions = availableActions || []
+        const selectedTrigger = selectedTriggerName ? triggers.find((t: any) => t.name === selectedTriggerName) : triggers[0]
+        const selectedAction = selectedActionName ? actions.find((a: any) => a.name === selectedActionName) : actions[0]
+        
         console.log('[FlobyteNodeSettings] Render state:', {
             nodeId,
             nodeDataName: nodeData?.name,
-            nodeDefinition: nodeDefinition ? {
-                name: nodeDefinition.name,
-                hasInputParams: !!nodeDefinition.inputParams,
-                inputParamsType: typeof nodeDefinition.inputParams,
-                inputParamsLength: Array.isArray(nodeDefinition.inputParams) ? nodeDefinition.inputParams.length : 'not array',
-                inputParams: nodeDefinition.inputParams,
+            pieceName: nodeData?.pieceName,
+            pieceVersion: nodeData?.pieceVersion,
+            isActivepiecesNode,
+            isActivepiecesTrigger,
+            isActivepiecesAction,
+            isPieceMetadataLoading,
+            pieceMetadata: pieceMetadata ? {
+                hasTriggers: !!pieceMetadata.triggers,
+                triggersKeys: pieceMetadata.triggers ? Object.keys(pieceMetadata.triggers) : [],
+                hasActions: !!pieceMetadata.actions,
+                actionsKeys: pieceMetadata.actions ? Object.keys(pieceMetadata.actions) : [],
             } : null,
-            isLoading,
-            error,
-            inputParamsLength: inputParams.length,
+            availableTriggers: availableTriggers?.length || 0,
+            availableActions: availableActions?.length || 0,
+            selectedTriggerName,
+            selectedTrigger: selectedTrigger ? {
+                name: selectedTrigger.name,
+                displayName: selectedTrigger.displayName,
+                hasProps: !!selectedTrigger.props,
+                propsKeys: selectedTrigger.props ? Object.keys(selectedTrigger.props) : [],
+                props: selectedTrigger.props,
+            } : null,
+            selectedActionName,
+            selectedAction: selectedAction ? {
+                name: selectedAction.name,
+                displayName: selectedAction.displayName,
+                hasProps: !!selectedAction.props,
+                propsKeys: selectedAction.props ? Object.keys(selectedAction.props) : [],
+                props: selectedAction.props,
+            } : null,
         })
     }
 
     if (!nodeId || !nodeData) {
         return null
+    }
+
+    // Render action variant selector for Activepieces actions
+    // Only show if action wasn't already selected via popup (no duplicate)
+    const renderActionVariantSelector = () => {
+        if (!isActivepiecesAction) {
+            return null
+        }
+
+        // Use availableActions which includes actions from piece metadata
+        const actions = availableActions || []
+        
+        // If no actions available, we can't show the selector
+        if (!actions || actions.length === 0) {
+            return null
+        }
+
+        // Get currently selected action
+        const selectedActionName = formData.actionName || nodeData.actionName
+        const selectedAction = selectedActionName 
+            ? actions.find((a: any) => a.name === selectedActionName) 
+            : actions[0]
+        
+        // If action is already selected via popup, skip the selector and go straight to configuration
+        if (selectedActionName && selectedAction) {
+            // Action already selected via popup - just show configuration (no action selector needed)
+            // Try multiple ways to get props: direct props, or from pieceMetadata
+            let actionProps = selectedAction?.props || {}
+            if (!actionProps || Object.keys(actionProps).length === 0) {
+                // Try getting from pieceMetadata directly
+                if (pieceMetadata?.actions && selectedActionName) {
+                    const actionFromMetadata = pieceMetadata.actions[selectedActionName]
+                    actionProps = actionFromMetadata?.props || {}
+                }
+            }
+            
+            console.log('[FlobyteNodeSettings] Action props:', {
+                selectedActionName,
+                selectedAction: selectedAction ? { name: selectedAction.name, hasProps: !!selectedAction.props } : null,
+                actionPropsKeys: Object.keys(actionProps),
+                actionProps,
+            })
+            
+            // Remove auth property from props (we'll handle it separately)
+            const actionPropsWithoutAuth = Object.fromEntries(
+                Object.entries(actionProps).filter(([key]) => key !== 'auth')
+            )
+            
+            // Check if connection/auth is needed
+            const showAuthForAction = selectedAction && (selectedAction.requireAuth ?? true)
+            const hasAuth = pieceMetadata?.auth !== undefined && pieceMetadata.auth !== null
+            
+            // Only render if there are properties to configure or auth is needed
+            if ((actionPropsWithoutAuth && typeof actionPropsWithoutAuth === 'object' && Object.keys(actionPropsWithoutAuth).length > 0) || (hasAuth && showAuthForAction)) {
+                return (
+                    <div className="flex flex-col gap-4 mb-4">
+                        <ActivepiecesNodeForm
+                            nodeData={nodeData}
+                            pieceMetadata={pieceMetadata || null}
+                            formData={formData}
+                            setFormData={setFormData}
+                            isAction={true}
+                            selectedActionName={selectedActionName}
+                            actionPropsWithoutAuth={actionPropsWithoutAuth}
+                            flowId={flowId}
+                        />
+                    </div>
+                )
+            }
+            // If no properties, return null (nothing to configure)
+            return null
+        }
+
+        // No action selected yet - show selector (shouldn't happen if popup worked, but fallback)
+        // This is a fallback in case the popup didn't set the actionName
+        return (
+            <div className="flex flex-col gap-4 mb-4">
+                <div className="p-4 bg-muted rounded-lg">
+                    <Label className="text-sm font-semibold">Action Type</Label>
+                    <p className="text-sm text-muted-foreground mb-2">
+                        Please select an action from the popup when adding the node, or select one below:
+                    </p>
+                    {actions.length > 1 ? (
+                        <SearchableSelect
+                            options={actions.map((action: any) => ({
+                                label: action.displayName || action.name,
+                                value: action.name,
+                            }))}
+                            value={selectedActionName || ''}
+                            onChange={(value) => {
+                                setFormData((prev) => ({
+                                    ...prev,
+                                    actionName: value,
+                                }))
+                            }}
+                            placeholder="Select action type"
+                        />
+                    ) : (
+                        <div className="text-sm text-muted-foreground p-2 bg-background rounded border mt-2">
+                            {selectedAction?.displayName || selectedAction?.name || 'Default action'}
+                        </div>
+                    )}
+                    {selectedAction?.description && (
+                        <div className="mt-2">
+                            <ReadMoreDescription text={selectedAction.description} />
+                        </div>
+                    )}
+                </div>
+            </div>
+        )
+    }
+
+    // Render trigger variant selector for Activepieces triggers
+    const renderTriggerVariantSelector = () => {
+        if (!isActivepiecesTrigger) {
+            return null
+        }
+
+        // Use availableTriggers which includes triggers from piece metadata
+        const triggers = availableTriggers || []
+        
+        // If no triggers available, we can't show the selector
+        if (!triggers || triggers.length === 0) {
+            return null
+        }
+
+        // Always show selector if there are multiple variants, or show selected one if single
+        const selectedTriggerName = formData.triggerName || nodeData.triggerName || triggers[0]?.name
+        const selectedTrigger = triggers.find((t: any) => t.name === selectedTriggerName) || triggers[0]
+        
+        // Get trigger properties if we have the selected trigger
+        // Try multiple ways to get props: direct props, or from pieceMetadata
+        let triggerProps = selectedTrigger?.props || {}
+        if (!triggerProps || Object.keys(triggerProps).length === 0) {
+            // Try getting from pieceMetadata directly
+            if (pieceMetadata?.triggers && selectedTriggerName) {
+                const triggerFromMetadata = pieceMetadata.triggers[selectedTriggerName]
+                triggerProps = triggerFromMetadata?.props || {}
+            }
+        }
+        
+        // Remove auth property from props (we'll handle it separately)
+        const triggerPropsWithoutAuth = Object.fromEntries(
+            Object.entries(triggerProps).filter(([key]) => key !== 'auth')
+        )
+        
+        // Check if connection/auth is needed
+        const showAuthForTrigger = selectedTrigger && (selectedTrigger.requireAuth ?? true)
+        const hasAuth = pieceMetadata?.auth !== undefined && pieceMetadata.auth !== null
+        
+        console.log('[FlobyteNodeSettings] Trigger props:', {
+            selectedTriggerName,
+            selectedTrigger: selectedTrigger ? { name: selectedTrigger.name, hasProps: !!selectedTrigger.props } : null,
+            triggerPropsKeys: Object.keys(triggerProps),
+            triggerPropsWithoutAuthKeys: Object.keys(triggerPropsWithoutAuth),
+            hasAuth,
+            showAuthForTrigger,
+        })
+
+        // Trigger already selected via popup - go straight to configuration
+        if (selectedTriggerName && selectedTrigger) {
+            // Only render if there are properties to configure or auth is needed
+            if ((triggerPropsWithoutAuth && typeof triggerPropsWithoutAuth === 'object' && Object.keys(triggerPropsWithoutAuth).length > 0) || (hasAuth && showAuthForTrigger)) {
+                return (
+                    <div className="flex flex-col gap-4 mb-4">
+                        <ActivepiecesNodeForm
+                            nodeData={nodeData}
+                            pieceMetadata={pieceMetadata || null}
+                            formData={formData}
+                            setFormData={setFormData}
+                            isAction={false}
+                            selectedTriggerName={selectedTriggerName}
+                            triggerPropsWithoutAuth={triggerPropsWithoutAuth}
+                            flowId={flowId}
+                        />
+                    </div>
+                )
+            }
+            // If no properties, return null (nothing to configure)
+            return null
+        }
+
+        // Fallback if trigger not selected via popup (shouldn't happen, but just in case)
+        return (
+            <div className="flex flex-col gap-4 mb-4">
+                <div className="p-4 bg-muted rounded-lg">
+                    <Label className="text-sm font-semibold">Trigger Type</Label>
+                    <p className="text-sm text-muted-foreground mb-2">
+                        Please select a trigger from the popup when adding the node, or select one below:
+                    </p>
+                    {triggers.length > 1 ? (
+                        <SearchableSelect
+                            options={triggers.map((trigger: any) => ({
+                                label: trigger.displayName || trigger.name,
+                                value: trigger.name,
+                            }))}
+                            value={selectedTriggerName || ''}
+                            onChange={(value) => {
+                                setFormData((prev) => ({
+                                    ...prev,
+                                    triggerName: value,
+                                }))
+                            }}
+                            placeholder="Select trigger type"
+                        />
+                    ) : (
+                        <div className="text-sm text-muted-foreground p-2 bg-background rounded border mt-2">
+                            {selectedTrigger?.displayName || selectedTrigger?.name || 'Default trigger'}
+                        </div>
+                    )}
+                    {selectedTrigger?.description && (
+                        <div className="mt-2">
+                            <ReadMoreDescription text={selectedTrigger.description} />
+                        </div>
+                    )}
+                </div>
+            </div>
+        )
     }
 
     const renderInputField = (param: any) => {
@@ -368,18 +759,24 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
                                     
                                     {fieldDef.type === 'options' ? (
                                         <SearchableSelect
-                                            options={(fieldDef.options || []).map((option: any) => {
-                                                const optionValue = typeof option === 'string' ? option : option.value || option.name
-                                                const optionLabel = typeof option === 'string' ? option : option.label || option.name || optionValue
-                                                return {
-                                                    value: optionValue,
-                                                    label: optionLabel,
-                                                }
-                                            })}
+                                            options={normalizePropertyOptions(fieldDef.options)}
                                             value={fieldValue}
                                             onChange={(value) => handleArrayItemChange(itemIndex, fieldDef.name, value)}
                                             placeholder={fieldDef.placeholder || 'Select an option'}
                                             showDeselect={fieldDef.optional}
+                                        />
+                                    ) : isValueField ? (
+                                        // Use mention input for value1 and value2 to enable data selector
+                                        // Check isValueField FIRST so it always uses FlobyteTextInputWithMentions
+                                        // regardless of field type (string, number, etc.)
+                                        <FlobyteTextInputWithMentions
+                                            initialValue={typeof fieldValue === 'string' ? fieldValue : String(fieldValue || '')}
+                                            onChange={(value) => handleArrayItemChange(itemIndex, fieldDef.name, value)}
+                                            placeholder={fieldDef.placeholder || ""} // Empty placeholder - data selector will appear on focus
+                                            disabled={false}
+                                            nodes={nodes}
+                                            currentNodeId={nodeId || undefined}
+                                            className="min-h-[36px]"
                                         />
                                     ) : fieldDef.type === 'number' ? (
                                         <Input
@@ -401,17 +798,6 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
                                                 {fieldDef.description || 'Enable'}
                                             </Label>
                                         </div>
-                                    ) : isValueField ? (
-                                        // Use mention input for value1 and value2 to enable data selector
-                                        <FlobyteTextInputWithMentions
-                                            initialValue={typeof fieldValue === 'string' ? fieldValue : String(fieldValue || '')}
-                                            onChange={(value) => handleArrayItemChange(itemIndex, fieldDef.name, value)}
-                                            placeholder="" // Empty placeholder - data selector will appear on focus
-                                            disabled={false}
-                                            nodes={nodes}
-                                            currentNodeId={nodeId || undefined}
-                                            className="min-h-[36px]"
-                                        />
                                     ) : (
                                         <Input
                                             id={`${paramName}-${itemIndex}-${fieldDef.name}`}
@@ -541,14 +927,7 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
                         {!param.optional && <span className="text-destructive ml-1">*</span>}
                     </Label>
                     <SearchableSelect
-                        options={options.map((option: any) => {
-                            const optionValue = typeof option === 'string' ? option : option.value || option.name
-                            const optionLabel = typeof option === 'string' ? option : option.label || option.name || optionValue
-                            return {
-                                value: optionValue,
-                                label: optionLabel,
-                            }
-                        })}
+                        options={normalizePropertyOptions(options)}
                         value={paramValue}
                         onChange={(value) =>
                             setFormData((prev) => ({
@@ -584,14 +963,7 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
                     </Label>
                     <MultiSelectPieceProperty
                         placeholder={param.placeholder || 'Select options'}
-                        options={options.map((option: any) => {
-                            const optionValue = typeof option === 'string' ? option : option.value || option.name
-                            const optionLabel = typeof option === 'string' ? option : option.label || option.name || optionValue
-                            return {
-                                value: optionValue,
-                                label: optionLabel,
-                            }
-                        })}
+                        options={normalizePropertyOptions(options)}
                         onChange={(values) =>
                             setFormData((prev) => ({
                                 ...prev,
@@ -836,7 +1208,31 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
             {/* Content */}
             <ScrollArea className="flex-1">
                 <div className="p-4 space-y-4">
-                    {inputParams.length === 0 ? (
+                    {/* Trigger variant selector for Activepieces triggers */}
+                    {renderTriggerVariantSelector()}
+                    {renderActionVariantSelector()}
+                    
+                    {/* Show loading only when piece metadata is actually loading */}
+                    {isActivepiecesTrigger && isPieceMetadataLoading ? (
+                        <p className="text-sm text-muted-foreground">
+                            Loading trigger configuration...
+                        </p>
+                    ) : isActivepiecesAction && isPieceMetadataLoading ? (
+                        <p className="text-sm text-muted-foreground">
+                            Loading action configuration...
+                        </p>
+                    ) : isActivepiecesTrigger && (!availableTriggers || availableTriggers.length === 0) && !isPieceMetadataLoading ? (
+                        <p className="text-sm text-muted-foreground">
+                            No triggers available for this piece.
+                        </p>
+                    ) : isActivepiecesAction && (!availableActions || availableActions.length === 0) && !isPieceMetadataLoading ? (
+                        <p className="text-sm text-muted-foreground">
+                            No actions available for this piece.
+                        </p>
+                    ) : (isActivepiecesTrigger && availableTriggers.length > 0) || (isActivepiecesAction && availableActions.length > 0) ? (
+                        // Activepieces triggers/actions are configured via renderTriggerVariantSelector/renderActionVariantSelector
+                        null // Already rendered above
+                    ) : inputParams.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             This node has no configurable parameters.
                         </p>
@@ -877,47 +1273,116 @@ export const FlobyteNodeSettings: React.FC<FlobyteNodeSettingsProps> = ({
                         variant="outline"
                         onClick={() => {
                             setTestResult(null)
-                            testNode(
-                                {
-                                    nodeName: nodeData.name,
-                                    request: {
-                                        inputs: formData,
-                                        credentials: nodeData.credential || {},
+                            
+                            if (isActivepiecesTrigger) {
+                                // Test Activepieces trigger using Flobyte test trigger API
+                                // Get the selected trigger configuration
+                                const selectedTriggerName = formData.triggerName || nodeData.triggerName || availableTriggers[0]?.name
+                                const selectedTrigger = availableTriggers.find((t: any) => t.name === selectedTriggerName) || availableTriggers[0]
+                                
+                                if (!selectedTrigger || !nodeData.pieceName || !nodeData.pieceVersion) {
+                                    toast({
+                                        title: 'Cannot Test Trigger',
+                                        description: 'Trigger configuration is incomplete. Please configure the trigger first.',
+                                        variant: 'destructive',
+                                    })
+                                    return
+                                }
+                                
+                                // Use SIMULATION strategy which uses sample data
+                                testActivepiecesTrigger(
+                                    {
+                                        pieceName: nodeData.pieceName,
+                                        pieceVersion: nodeData.pieceVersion,
+                                        triggerName: selectedTriggerName,
+                                        inputs: formData, // Use form data as trigger inputs
+                                        testStrategy: TriggerTestStrategy.SIMULATION,
                                     },
-                                },
-                                {
-                                    onSuccess: (result) => {
-                                        setTestResult(result)
-                                        if (result.success) {
-                                            toast({
-                                                title: 'Test Successful',
-                                                description: 'Node executed successfully',
+                                    {
+                                        onSuccess: (result) => {
+                                            const testResult = {
+                                                success: result.success !== false,
+                                                output: result.output || result.events || [],
+                                            }
+                                            setTestResult(testResult)
+                                            // Notify parent component of test result
+                                            if (nodeId && onTestResult) {
+                                                onTestResult(nodeId, testResult)
+                                            }
+                                            if (result.success !== false) {
+                                                toast({
+                                                    title: 'Test Successful',
+                                                    description: `Trigger executed successfully. Found ${(result.output || result.events || []).length} events.`,
+                                                })
+                                            } else {
+                                                toast({
+                                                    title: 'Test Failed',
+                                                    description: result.error || 'Trigger test failed',
+                                                    variant: 'destructive',
+                                                })
+                                            }
+                                        },
+                                        onError: (error: any) => {
+                                            setTestResult({
+                                                success: false,
+                                                error: error.message || 'Failed to test trigger',
                                             })
-                                        } else {
                                             toast({
                                                 title: 'Test Failed',
-                                                description: result.error || 'Node execution failed',
+                                                description: error.message || 'Failed to test trigger',
                                                 variant: 'destructive',
                                             })
-                                        }
+                                        },
+                                    }
+                                )
+                            } else {
+                                // Test Flobyte node
+                                testNode(
+                                    {
+                                        nodeName: nodeData.name,
+                                        request: {
+                                            inputs: formData,
+                                            credentials: nodeData.credential || {},
+                                        },
                                     },
-                                    onError: (error: any) => {
-                                        setTestResult({
-                                            success: false,
-                                            error: error.message || 'Failed to test node',
-                                        })
-                                        toast({
-                                            title: 'Test Failed',
-                                            description: error.message || 'Failed to test node',
-                                            variant: 'destructive',
-                                        })
-                                    },
-                                }
-                            )
+                                    {
+                                        onSuccess: (result) => {
+                                            setTestResult(result)
+                                            // Notify parent component of test result
+                                            if (nodeId && onTestResult) {
+                                                onTestResult(nodeId, result)
+                                            }
+                                            if (result.success) {
+                                                toast({
+                                                    title: 'Test Successful',
+                                                    description: 'Node executed successfully',
+                                                })
+                                            } else {
+                                                toast({
+                                                    title: 'Test Failed',
+                                                    description: result.error || 'Node execution failed',
+                                                    variant: 'destructive',
+                                                })
+                                            }
+                                        },
+                                        onError: (error: any) => {
+                                            setTestResult({
+                                                success: false,
+                                                error: error.message || 'Failed to test node',
+                                            })
+                                            toast({
+                                                title: 'Test Failed',
+                                                description: error.message || 'Failed to test node',
+                                                variant: 'destructive',
+                                            })
+                                        },
+                                    }
+                                )
+                            }
                         }}
-                        disabled={isTesting || !nodeData?.name}
+                        disabled={isTesting || isTestingAPTrigger || !nodeData?.name}
                     >
-                        {isTesting ? (
+                        {(isTesting || isTestingAPTrigger) ? (
                             <>
                                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                                 Testing...

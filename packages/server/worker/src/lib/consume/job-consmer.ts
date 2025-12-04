@@ -49,6 +49,12 @@ export const jobConsmer = (log: FastifyBaseLogger) => ({
                             span.setAttribute('worker.completed', true)
                             return response
                         }
+                        case WorkerJobType.EXECUTE_FLOBYTE_FLOW: {
+                            const { flobyteFlowJobExecutor } = await import('./executors/flobyte-flow-job-executor')
+                            const response = await flobyteFlowJobExecutor(log).executeFlow({ jobData, workerToken })
+                            span.setAttribute('worker.completed', true)
+                            return response
+                        }
                         case WorkerJobType.EXECUTE_POLLING: {
                             const response = await executeTriggerExecutor(log).executeTrigger({
                                 jobId,
@@ -97,6 +103,9 @@ const getTimeoutForWorkerJob = (jobType: WorkerJobType): number => {
         case WorkerJobType.EXECUTE_POLLING:
             return dayjs.duration(workerMachine.getSettings().TRIGGER_TIMEOUT_SECONDS, 'seconds').asSeconds()
         case WorkerJobType.EXECUTE_FLOW:
+        case WorkerJobType.EXECUTE_FLOBYTE_FLOW:
+            return dayjs.duration(workerMachine.getSettings().FLOW_TIMEOUT_SECONDS, 'seconds').asSeconds()
+        default:
             return dayjs.duration(workerMachine.getSettings().FLOW_TIMEOUT_SECONDS, 'seconds').asSeconds()
     }
 }

@@ -385,5 +385,6 @@ export const dataSelectorUtils = {
   ): node is DataSelectorTreeNode<DataSelectorTestNodeData> =>
     node.data.type === 'test',
   traverseStep,
+  traverseOutput,
   filterBy,
 };

@@ -43,6 +43,8 @@ export function getDefaultJobPriority(job: JobData): keyof typeof JOB_PRIORITY {
             return 'medium'
         case WorkerJobType.EXECUTE_FLOW:
             return getExecuteFlowPriority(job.environment, job.synchronousHandlerId)
+        case WorkerJobType.EXECUTE_FLOBYTE_FLOW:
+            return 'medium' // Similar priority to regular flows
         case WorkerJobType.EXECUTE_TOOL:
         case WorkerJobType.EXECUTE_PROPERTY:
         case WorkerJobType.EXECUTE_EXTRACT_PIECE_INFORMATION:
@@ -58,6 +60,7 @@ export enum WorkerJobType {
     EXECUTE_POLLING = 'EXECUTE_POLLING',
     EXECUTE_WEBHOOK = 'EXECUTE_WEBHOOK',
     EXECUTE_FLOW = 'EXECUTE_FLOW',
+    EXECUTE_FLOBYTE_FLOW = 'EXECUTE_FLOBYTE_FLOW',
     EXECUTE_VALIDATION = 'EXECUTE_VALIDATION',
     EXECUTE_TRIGGER_HOOK = 'EXECUTE_TRIGGER_HOOK',
     EXECUTE_PROPERTY = 'EXECUTE_PROPERTY',
@@ -211,6 +214,22 @@ export const ExecuteExtractPieceMetadataJobData = Type.Object({
 })
 export type ExecuteExtractPieceMetadataJobData = Static<typeof ExecuteExtractPieceMetadataJobData>
 
+// Never change without increasing LATEST_JOB_DATA_SCHEMA_VERSION, and adding a migration
+export const ExecuteFlobyteFlowJobData = Type.Object({
+    schemaVersion: Type.Number(),
+    projectId: Type.String(),
+    platformId: Type.String(),
+    flowId: Type.String(),
+    jobType: Type.Literal(WorkerJobType.EXECUTE_FLOBYTE_FLOW),
+    incomingInput: Type.Record(Type.String(), Type.Unknown()), // Question, history, etc.
+    chatId: Type.Optional(Type.String()),
+    synchronousHandlerId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+    httpRequestId: Type.Optional(Type.String()),
+    streaming: Type.Optional(Type.Boolean()),
+    traceContext: Type.Optional(Type.Record(Type.String(), Type.String())),
+})
+export type ExecuteFlobyteFlowJobData = Static<typeof ExecuteFlobyteFlowJobData>
+
 export const UserInteractionJobData = Type.Union([
     ExecuteValidateAuthJobData,
     ExecuteTriggerHookJobData,
@@ -233,6 +252,7 @@ export const JobData = Type.Union([
     PollingJobData,
     RenewWebhookJobData,
     ExecuteFlowJobData,
+    ExecuteFlobyteFlowJobData,
     WebhookJobData,
     UserInteractionJobData,
 ])

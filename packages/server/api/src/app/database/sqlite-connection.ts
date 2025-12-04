@@ -35,6 +35,11 @@ import { AddFlowPageDataTable1770000000000 } from './migration/common/1770000000
 import { AddFormViewTable1771000000000 } from './migration/common/1771000000000-AddFormViewTable'
 import { AddShowHeaderToPages1772000000000 } from './migration/common/1772000000000-AddShowHeaderToPages'
 import { AddFlobyteFlowTable1773000000000 } from './migration/common/1773000000000-AddFlobyteFlowTable'
+import { AddActivepiecesFlowIdToFlobyteFlow1774000000000 } from './migration/common/1774000000000-AddActivepiecesFlowIdToFlobyteFlow'
+import { AddStateToFlobyteFlow1775000000000 } from './migration/common/1775000000000-AddStateToFlobyteFlow'
+import { AddFlobyteVariableTables1776000000000 } from './migration/common/1776000000000-AddFlobyteVariableTables'
+import { AddFlobyteChatHistoryTable1777000000000 } from './migration/common/1777000000000-AddFlobyteChatHistoryTable'
+import { AddFlobyteFlowRunTable1778000000000 } from './migration/common/1778000000000-AddFlobyteFlowRunTable'
 import { AddPageDefinitionTable1766000000000 } from './migration/common/1766000000000-AddPageDefinitionTable'
 import { AddPageActiveAndNavigationFields1767000000000 } from './migration/common/1767000000000-AddPageActiveAndNavigationFields'
 import { AddPageUrlAndCustomDomainFields1768000000000 } from './migration/common/1768000000000-AddPageUrlAndCustomDomainFields'
@@ -342,6 +347,11 @@ const getMigrations = (): (new () => MigrationInterface)[] => {
         AddFormViewTable1771000000000,
         AddShowHeaderToPages1772000000000,
         AddFlobyteFlowTable1773000000000,
+        AddActivepiecesFlowIdToFlobyteFlow1774000000000,
+        AddStateToFlobyteFlow1775000000000,
+        AddFlobyteVariableTables1776000000000,
+        AddFlobyteChatHistoryTable1777000000000,
+        AddFlobyteFlowRunTable1778000000000,
         AddPageDefinitionTable1766000000000,
         AddPageActiveAndNavigationFields1767000000000,
         AddPageUrlAndCustomDomainFields1768000000000,

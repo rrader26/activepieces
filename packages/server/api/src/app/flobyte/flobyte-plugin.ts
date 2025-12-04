@@ -5,7 +5,14 @@ import { databaseConnection } from '../database/database-connection'
 import { FlobyteFlowService } from './services/flobyte-flow-service'
 import { FlobyteExecutionService } from './services/flobyte-execution-service'
 import { FlobyteNodesPool } from './services/flobyte-nodes-pool'
+import { FlobyteVariableService } from './services/flobyte-variable-service'
+import { FlobyteChatHistoryService } from './services/flobyte-chat-history-service'
+import { FlobyteFlowRunService } from './services/flobyte-flow-run-service'
 import { FlobyteController } from './controllers/flobyte-controller'
+
+let variableServiceInstance: FlobyteVariableService | null = null
+let chatHistoryServiceInstance: FlobyteChatHistoryService | null = null
+let flowRunServiceInstance: FlobyteFlowRunService | null = null
 
 export class FlobytePlugin extends ActivepiecesPlugin {
     metadata = {
@@ -38,11 +45,33 @@ export class FlobytePlugin extends ActivepiecesPlugin {
             // Initialize services
             this.flowService = new FlobyteFlowService(appDataSource, this.logger)
             
+            // Get socket.io server from app
+            const socketServer = (this.app as any).io || null
+            
+            // Initialize variable service (shared instance)
+            if (!variableServiceInstance) {
+                variableServiceInstance = new FlobyteVariableService(appDataSource, this.logger)
+            }
+
+            // Initialize chat history service (shared instance)
+            if (!chatHistoryServiceInstance) {
+                chatHistoryServiceInstance = new FlobyteChatHistoryService(appDataSource, this.logger)
+            }
+
+            // Initialize flow run service (shared instance)
+            if (!flowRunServiceInstance) {
+                flowRunServiceInstance = new FlobyteFlowRunService(appDataSource, this.logger)
+            }
+
             if (this.nodesPool) {
                 this.executionService = new FlobyteExecutionService(
                     this.nodesPool,
                     this.logger,
-                    appDataSource
+                    appDataSource,
+                    socketServer,
+                    variableServiceInstance,
+                    chatHistoryServiceInstance,
+                    flowRunServiceInstance
                 )
             } else {
                 // Create a minimal nodes pool if initialization failed
@@ -50,7 +79,11 @@ export class FlobytePlugin extends ActivepiecesPlugin {
                 this.executionService = new FlobyteExecutionService(
                     this.nodesPool,
                     this.logger,
-                    appDataSource
+                    appDataSource,
+                    socketServer,
+                    variableServiceInstance,
+                    chatHistoryServiceInstance,
+                    flowRunServiceInstance
                 )
             }
 
@@ -59,7 +92,11 @@ export class FlobytePlugin extends ActivepiecesPlugin {
                 this.flowService,
                 this.executionService,
                 this.nodesPool,
-                appDataSource
+                appDataSource,
+                variableServiceInstance,
+                chatHistoryServiceInstance,
+                flowRunServiceInstance,
+                this.logger
             )
 
             // Register routes

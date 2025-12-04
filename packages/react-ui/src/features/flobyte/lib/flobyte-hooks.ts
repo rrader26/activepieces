@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { flobyteApi, FlobyteFlow, CreateFlobyteFlowRequest, UpdateFlobyteFlowRequest, ExecuteFlowRequest } from './flobyte-api'
+import { flobyteApi, FlobyteFlow, CreateFlobyteFlowRequest, UpdateFlobyteFlowRequest, ExecuteFlowRequest, FlobyteFlowVariable, FlobyteGlobalVariable, CreateFlobyteVariableRequest, UpdateFlobyteVariableRequest, FlobyteFlowRun, ListFlobyteFlowRunsRequest, FlobyteFlowRunStatus, FlobyteFlowStatistics } from './flobyte-api'
 
 const flobyteKeys = {
     all: ['flobyte'] as const,
@@ -7,6 +7,9 @@ const flobyteKeys = {
     flow: (id: string) => [...flobyteKeys.flows(), id] as const,
     nodes: () => [...flobyteKeys.all, 'nodes'] as const,
     credentials: () => [...flobyteKeys.all, 'credentials'] as const,
+    flowRuns: () => [...flobyteKeys.all, 'flow-runs'] as const,
+    flowRun: (id: string) => [...flobyteKeys.flowRuns(), id] as const,
+    flowStatistics: (flowId: string) => [...flobyteKeys.flow(flowId), 'statistics'] as const,
 }
 
 /**
@@ -148,6 +151,203 @@ export const useFlobyteConnections = (pieceName?: string) => {
     return useQuery({
         queryKey: [...flobyteKeys.all, 'connections', pieceName],
         queryFn: () => flobyteApi.getConnections(pieceName),
+    })
+}
+
+/**
+ * Hook to publish a Flobyte flow
+ */
+export const usePublishFlobyteFlow = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => flobyteApi.publishFlow(id),
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: flobyteKeys.flows() })
+            queryClient.invalidateQueries({ queryKey: flobyteKeys.flow(data.id) })
+        },
+    })
+}
+
+/**
+ * Hook to unpublish a Flobyte flow
+ */
+export const useUnpublishFlobyteFlow = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => flobyteApi.unpublishFlow(id),
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: flobyteKeys.flows() })
+            queryClient.invalidateQueries({ queryKey: flobyteKeys.flow(data.id) })
+        },
+    })
+}
+
+// ========== Flow Variables ==========
+
+const flowVariableKeys = {
+    all: (flowId: string) => [...flobyteKeys.flow(flowId), 'variables'] as const,
+}
+
+/**
+ * Hook to list flow variables
+ */
+export const useFlobyteFlowVariables = (flowId: string | undefined) => {
+    return useQuery({
+        queryKey: flowVariableKeys.all(flowId || ''),
+        queryFn: () => flobyteApi.listFlowVariables(flowId!),
+        enabled: !!flowId,
+    })
+}
+
+/**
+ * Hook to create a flow variable
+ */
+export const useCreateFlobyteFlowVariable = (flowId: string) => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (request: CreateFlobyteVariableRequest) => flobyteApi.createFlowVariable(flowId, request),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: flowVariableKeys.all(flowId) })
+        },
+    })
+}
+
+/**
+ * Hook to update a flow variable
+ */
+export const useUpdateFlobyteFlowVariable = (flowId: string) => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ id, request }: { id: string; request: UpdateFlobyteVariableRequest }) =>
+            flobyteApi.updateFlowVariable(flowId, id, request),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: flowVariableKeys.all(flowId) })
+        },
+    })
+}
+
+/**
+ * Hook to delete a flow variable
+ */
+export const useDeleteFlobyteFlowVariable = (flowId: string) => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => flobyteApi.deleteFlowVariable(flowId, id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: flowVariableKeys.all(flowId) })
+        },
+    })
+}
+
+// ========== Global Variables ==========
+
+const globalVariableKeys = {
+    all: () => [...flobyteKeys.all, 'variables', 'global'] as const,
+}
+
+/**
+ * Hook to list global variables
+ */
+export const useFlobyteGlobalVariables = () => {
+    return useQuery({
+        queryKey: globalVariableKeys.all(),
+        queryFn: () => flobyteApi.listGlobalVariables(),
+    })
+}
+
+/**
+ * Hook to create a global variable
+ */
+export const useCreateFlobyteGlobalVariable = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (request: CreateFlobyteVariableRequest) => flobyteApi.createGlobalVariable(request),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: globalVariableKeys.all() })
+        },
+    })
+}
+
+/**
+ * Hook to update a global variable
+ */
+export const useUpdateFlobyteGlobalVariable = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ id, request }: { id: string; request: UpdateFlobyteVariableRequest }) =>
+            flobyteApi.updateGlobalVariable(id, request),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: globalVariableKeys.all() })
+        },
+    })
+}
+
+/**
+ * Hook to delete a global variable
+ */
+export const useDeleteFlobyteGlobalVariable = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => flobyteApi.deleteGlobalVariable(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: globalVariableKeys.all() })
+        },
+    })
+}
+
+// ========== Flow Runs ==========
+
+/**
+ * Hook to list flow runs
+ */
+export const useFlobyteFlowRuns = (request: ListFlobyteFlowRunsRequest = {}) => {
+    return useQuery({
+        queryKey: [...flobyteKeys.flowRuns(), request],
+        queryFn: () => flobyteApi.listFlowRuns(request),
+    })
+}
+
+/**
+ * Hook to get a specific flow run
+ */
+export const useFlobyteFlowRun = (id: string | undefined) => {
+    return useQuery({
+        queryKey: flobyteKeys.flowRun(id || ''),
+        queryFn: () => flobyteApi.getFlowRun(id!),
+        enabled: !!id,
+    })
+}
+
+/**
+ * Hook to get flow statistics
+ */
+export const useFlobyteFlowStatistics = (flowId: string | undefined) => {
+    return useQuery({
+        queryKey: flobyteKeys.flowStatistics(flowId || ''),
+        queryFn: () => flobyteApi.getFlowStatistics(flowId!),
+        enabled: !!flowId,
+    })
+}
+
+/**
+ * Hook to delete a flow run
+ */
+export const useDeleteFlobyteFlowRun = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: string) => flobyteApi.deleteFlowRun(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: flobyteKeys.flowRuns() })
+        },
     })
 }
 
